@@ -13,7 +13,6 @@ import pytest
 
 import scripts.check_proven as checker
 import scripts.sync_tool_tables as tables
-from scripts.sync_tool_tables import render_group, sync
 from scripts.tool_catalogue import GROUPS, build_of, load, passing_cases, validate
 
 # `tested_of` is aliased because pytest collects any module-level function whose name
@@ -345,7 +344,7 @@ class TestRender:
         # The entry states no description, so the cell is `tools.py`'s text for that
         # tool rather than a second copy in the data.
         del catalog["tools"][0]["description"]
-        text = render_group(catalog, "Features")
+        text = tables.render_group(catalog, "Features")
 
         assert _cells(text.splitlines()[0]) == [
             "Tool",
@@ -365,7 +364,7 @@ class TestRender:
             cases=[{"case": "all", "tested": False, "note": "not exercised"}]
         )
 
-        cells = _cells(_row(render_group(catalog, "Features"), "fillet"))
+        cells = _cells(_row(tables.render_group(catalog, "Features"), "fillet"))
 
         assert cells[1] == "❌"
         assert cells[2] == "—"
@@ -375,14 +374,14 @@ class TestRender:
         catalog = _catalog()
         catalog["tools"][0]["cases"][0]["case"] = "a | b"
 
-        row = _row(render_group(catalog, "Features"), "fillet")
+        row = _row(tables.render_group(catalog, "Features"), "fillet")
 
         assert "a \\| b" in row
         # Five cells however the label is spelled: six unescaped pipes fence them.
         assert row.count("|") - row.count("\\|") == 6
 
     def test_the_record_block_carries_the_measurement_verbatim(self):
-        text = render_group(_catalog(), "Features")
+        text = tables.render_group(_catalog(), "Features")
 
         assert "<details>" in text
         assert (
@@ -394,7 +393,7 @@ class TestRender:
         catalog = _catalog()
         del catalog["tools"][0]["cases"][0]["measured"]
 
-        text = render_group(catalog, "Features")
+        text = tables.render_group(catalog, "Features")
 
         assert "**`fillet`** — 2026-11-26, `2706.1.17`, #158\n" in text
 
@@ -404,9 +403,9 @@ class TestRender:
             for index in range(10)
         ]
 
-        cell = _cells(_row(render_group(_catalog(cases=cases), "Features"), "fillet"))[
-            3
-        ]
+        cell = _cells(
+            _row(tables.render_group(_catalog(cases=cases), "Features"), "fillet")
+        )[3]
 
         assert cell.count("<br>") == 8  # eight cases and the note that says how many
         assert cell.endswith("… and 2 more (see `docs/tool-evidence.json`)")
@@ -415,7 +414,7 @@ class TestRender:
         catalog = _catalog()
         del catalog["tools"][0]["description"]
 
-        text = render_group(
+        text = tables.render_group(
             catalog, "Features", descriptions={"fillet": "A test description"}
         )
 
@@ -425,7 +424,7 @@ class TestRender:
         """`tools.py`'s text is a prompt for a caller; the row prints the summary."""
         catalog = _catalog(description="File an issue in two calls")
 
-        text = render_group(catalog, "Features")
+        text = tables.render_group(catalog, "Features")
 
         assert _cells(_row(text, "fillet"))[4] == "File an issue in two calls"
         assert "Round edges of a body" not in text
@@ -433,12 +432,12 @@ class TestRender:
     def test_a_blank_description_falls_back_to_the_tool_prompt(self):
         catalog = _catalog(description="  ")
 
-        text = render_group(catalog, "Features")
+        text = tables.render_group(catalog, "Features")
 
         assert _cells(_row(text, "fillet"))[4].startswith("Round edges of a body")
 
     def test_rendering_the_same_catalog_twice_is_byte_identical(self):
-        assert render_group(_catalog(), "Features") == render_group(
+        assert tables.render_group(_catalog(), "Features") == tables.render_group(
             _catalog(), "Features"
         )
 
@@ -454,7 +453,7 @@ class TestRender:
 
         rows = [
             line
-            for line in render_group(catalog, "Features").splitlines()
+            for line in tables.render_group(catalog, "Features").splitlines()
             if line.startswith("|")
         ]
 
@@ -466,7 +465,7 @@ class TestRender:
         measured = " ".join(["mass 625.49 -> 623.14 g"] * 8)
         catalog["tools"][0]["cases"][0]["measured"] = measured
 
-        record = render_group(catalog, "Features").split("</summary>\n\n", 1)[1]
+        record = tables.render_group(catalog, "Features").split("</summary>\n\n", 1)[1]
         record = record.split("\n\n</details>", 1)[0]
         lines = record.splitlines()
 
@@ -485,26 +484,26 @@ class TestSync:
     )
 
     def test_text_between_the_markers_is_replaced_and_the_rest_is_kept(self):
-        out = sync(self.DOCUMENT, _catalog())
+        out = tables.sync(self.DOCUMENT, _catalog())
 
         assert "Hand-written prose." in out and "Trailing prose." in out
         assert "stale" not in out
         assert "| Tool" in out
 
     def test_syncing_twice_changes_nothing_the_second_time(self):
-        once = sync(self.DOCUMENT, _catalog())
+        once = tables.sync(self.DOCUMENT, _catalog())
 
-        assert sync(once, _catalog()) == once
+        assert tables.sync(once, _catalog()) == once
 
     def test_a_missing_marker_pair_is_reported_not_invented(self):
         with pytest.raises(SystemExit, match="Features"):
-            sync("# Tools\n\nno markers here\n", _catalog())
+            tables.sync("# Tools\n\nno markers here\n", _catalog())
 
     def test_a_repeated_marker_pair_is_refused(self):
         document = self.DOCUMENT + self.DOCUMENT.split("\n\n", 1)[1]
 
         with pytest.raises(SystemExit, match="found 2"):
-            sync(document, _catalog())
+            tables.sync(document, _catalog())
 
 
 def _written(tmp_path, monkeypatch, catalog, document_text):
