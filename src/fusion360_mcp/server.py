@@ -148,6 +148,10 @@ def _fusion_error_result(name: str, exc: FusionError) -> types.CallToolResult:
     if exc.hints:
         lines.append("  hints:")
         lines.extend(f"    - {h}" for h in exc.hints)
+    if exc.traceback:
+        lines.append("")
+        lines.append("traceback:")
+        lines.append(exc.traceback)
     return types.CallToolResult(
         content=[types.TextContent(type="text", text="\n".join(lines))],
         isError=True,

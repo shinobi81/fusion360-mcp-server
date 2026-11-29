@@ -331,6 +331,25 @@ class TestStructuredErrors:
         is_error = result.get("status") == "error" or "error" in result
         assert not is_error
 
+    def test_a_structured_error_renders_the_traceback(self):
+        from fusion360_mcp.connection import FusionError
+        from fusion360_mcp.server import _fusion_error_result
+
+        result = _fusion_error_result(
+            "fillet",
+            FusionError(
+                "boom",
+                "REGEN_FAILED",
+                ["try again"],
+                "Traceback (most recent call last):\n  boom",
+            ),
+        )
+
+        assert result.isError is True
+        text = result.content[0].text
+        assert "traceback:" in text
+        assert "  boom" in text
+
 
 class TestPortOption:
     """Verify the --port option propagates."""

@@ -66,14 +66,24 @@ _RETRY_DELAY = 1.0  # seconds between reconnect attempts
 
 
 class FusionError(RuntimeError):
-    """Structured error reported by the add-in (or a timed-out command)."""
+    """Structured error reported by the add-in (or a timed-out command).
+
+    ``traceback`` is the add-in's own, when the envelope carried one: it names the
+    add-in line that failed, which no client-side traceback can.  A socket timeout has
+    no envelope to take one from, so it keeps the empty default.
+    """
 
     def __init__(
-        self, message: str, error_kind: str = "UNKNOWN", hints: list[str] | None = None
+        self,
+        message: str,
+        error_kind: str = "UNKNOWN",
+        hints: list[str] | None = None,
+        traceback: str = "",
     ):
         super().__init__(message)
         self.error_kind = error_kind
         self.hints = hints or []
+        self.traceback = traceback
 
 
 class Fusion360Connection:
@@ -230,7 +240,12 @@ class Fusion360Connection:
                 kind, classified_hints = _classify(message)
                 if hints is None:
                     hints = classified_hints
-            raise FusionError(message, error_kind=kind, hints=hints)
+            raise FusionError(
+                message,
+                error_kind=kind,
+                hints=hints,
+                traceback=response.get("traceback") or "",
+            )
 
         return response.get("result", {})
 
