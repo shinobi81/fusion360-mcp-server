@@ -1,5 +1,7 @@
 """The journal, the scrubber and the draft: what is kept, and what leaves it."""
 
+import hashlib
+
 import pytest
 
 from fusion360_mcp import reporting
@@ -380,6 +382,21 @@ class TestDraft:
         assert "✗" in draft["body"]
         assert draft["redactions"], "a scrub that happened must be listed"
         assert draft["redactions"][0] == "home directory → ~ (2)"
+        assert "bob" not in draft["steps"][0], "the step leaves the draft too"
+
+    def test_the_returned_steps_are_scrubbed_like_the_body(self):
+        """`template_url` scrubs nothing, so a raw home path here would reach GitHub."""
+        entries = [
+            {
+                "tool": "ping",
+                "params": {"note": "C:/Users/bob/Desktop/x.txt"},
+                "ok": True,
+            }
+        ]
+
+        assert _draft(entries, home="C:/Users/bob")["steps"] == [
+            'ping(note="~/Desktop/x.txt")'
+        ]
 
     def test_the_envelope_carries_the_hints_and_the_traceback(self):
         entries = [
@@ -427,12 +444,41 @@ class TestDraft:
         assert "Traceback (most recent call last):" not in body
 
     def test_no_image_data_survives_a_render(self):
-        entries = [{"tool": "render_view", "params": {"preset": "iso"}, "ok": True}]
+        entries = [
+            {
+                "tool": "render_view",
+                "params": {"image_base64": "AAAA" * 50},
+                "ok": True,
+            }
+        ]
 
-        body = _draft(entries)["body"]
+        draft = _draft(entries)
 
-        assert "image_base64" not in body
-        assert "AAAA" not in body
+        assert "image_base64" not in draft["body"]
+        assert "AAAA" not in draft["body"]
+        assert draft["steps"] == ["render_view()"]
+
+    def test_a_draft_with_no_failure_carries_no_fingerprint(self):
+        """Two "the geometry came out wrong" reports are two problems, both filed."""
+        entries = [{"tool": "ping", "params": {}, "ok": True}]
+
+        assert _draft(entries)["fingerprint"] is None
+
+    def test_a_recorded_failure_carries_the_raw_fingerprint(self):
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "TIMEOUT",
+                "error_message": "no answer",
+            }
+        ]
+
+        assert (
+            _draft(entries)["fingerprint"]
+            == hashlib.sha256(b"fillet\x00TIMEOUT\x00no answer").hexdigest()[:16]
+        )
 
     def test_the_would_run_line_names_the_repo_and_not_the_body(self):
         entries = [{"tool": "ping", "params": {}, "ok": True}]

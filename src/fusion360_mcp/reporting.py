@@ -213,10 +213,9 @@ def scrub(
 
 # How many calls the body lists, and how much of one call's arguments it shows. A step
 # reads as the call it was (`draw_rectangle(width=5, height=3)`), because that is what
-# the human retypes; `PARAM_LIMIT` is the plan's name for the same cap the renderer
-# applies once, to the whole set of arguments a step shows (`STEP_PARAM_LIMIT`).
+# the human retypes; `STEP_PARAM_LIMIT` caps the arguments of one step, applied once in
+# `_render_params`.
 STEPS_LIMIT: int = 10
-PARAM_LIMIT: int = 2000
 STEP_PARAM_LIMIT: int = 2000
 
 _TRUNCATED = "… (truncated)"
@@ -379,10 +378,13 @@ def build_draft(
     and ``failure_index``. The last three keyword arguments are the scrubber's own, so a
     test can hand it paths that are not this machine's.
 
-    The whole assembled body and the title go through ``scrub`` once each — the agent's
-    prose included, since a leak the tests cannot see is the failure this feature would
-    be blamed for. ``**Redacted:**`` is appended afterwards, so its placeholders are
-    never counted as their own redaction.
+    The whole assembled body, the title and each returned step go through ``scrub`` once
+    each — the agent's prose included, since a leak the tests cannot see is the failure
+    this feature would be blamed for. ``**Redacted:**`` is appended afterwards, so its
+    placeholders are never counted as their own redaction.
+
+    A draft with no failure in ``entries`` carries ``fingerprint: None``: there is no
+    failure to deduplicate, so every such report files.
     """
     positions = [
         index for index, entry in enumerate(entries) if entry.get("ok") is False
@@ -428,6 +430,12 @@ def build_draft(
     title = _title(failure, summary)
     body, body_counts = scrub(body, home=home, user=user, host=host)
     title, title_counts = scrub(title, home=home, user=user, host=host)
+    # `steps` and `title` leave the draft as fields of their own, and `template_url`
+    # scrubs nothing, so each of them is scrubbed here too — a raw home path in a step
+    # argument would otherwise land in a GitHub form URL. A step is one line of the
+    # body scrubbed above, so its counts are already in `body_counts`; counting them
+    # again would report the same redaction twice.
+    steps = [scrub(step, home=home, user=user, host=host)[0] for step in steps]
     counts = {
         key: body_counts.get(key, 0) + title_counts.get(key, 0)
         for key in REDACTION_LABELS
@@ -438,13 +446,18 @@ def build_draft(
         body = f"{body}\n\n**Redacted:** {', '.join(redactions)}"
 
     # Raw values, before the scrub: dedupe answers "this session already filed this
-    # one", which must not move when the redaction table does.
-    tool = str(failure.get("tool") or "") if failure else ""
-    error_kind = str(failure.get("error_kind") or "") if failure else ""
-    error_message = str(failure.get("error_message") or "") if failure else ""
-    fingerprint = hashlib.sha256(
-        f"{tool}\x00{error_kind}\x00{error_message[:200]}".encode()
-    ).hexdigest()[:16]
+    # one", which must not move when the redaction table does. A draft with no failure
+    # carries no fingerprint at all: every such report would otherwise share one key,
+    # and the second "the geometry came out wrong" of a session would be answered as
+    # already filed instead of filing.
+    fingerprint: str | None = None
+    if failure is not None:
+        tool = str(failure.get("tool") or "")
+        error_kind = str(failure.get("error_kind") or "")
+        error_message = str(failure.get("error_message") or "")[:200]
+        fingerprint = hashlib.sha256(
+            f"{tool}\x00{error_kind}\x00{error_message}".encode()
+        ).hexdigest()[:16]
 
     return {
         "ok": True,
