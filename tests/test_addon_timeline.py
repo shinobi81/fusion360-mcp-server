@@ -22,8 +22,9 @@ from __future__ import annotations
 import pytest
 
 from addon.server import hints as addon_hints
+from tests.fakes.bodies import FakeBody
 from tests.fakes.design import FakeDesign
-from tests.fakes.runtime import DIRECT
+from tests.fakes.runtime import DIRECT, FakeMatrix3D
 
 
 class TestGetTimeline:
@@ -302,3 +303,35 @@ class TestDeleteFeature:
 
         assert out["timeline_count_after"] == 0
         assert design.timeline.markerPosition == 0
+
+
+class TestBodiesVisible:
+    """A design's bodies can live in components, which the root does not count.
+
+    Measured on 2706.1.17, on a 62-entry design whose five bodies all sit inside
+    occurrences: the first version of ``set_timeline_position`` reported
+    ``bodies_visible: 0`` while the same reply's deltas said five bodies came back —
+    the same trap ``get_scene_info`` has, and the number a caller uses to decide
+    whether the rollback hid everything.
+    """
+
+    def _design_with_a_nested_body(self):
+        design = FakeDesign(features=2)
+        occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+        occurrence.component.bRepBodies.add(FakeBody("NestedBody"))
+        for body in design.rootComponent.bRepBodies:
+            design.rootComponent.bRepBodies.remove(body)
+        return design
+
+    def test_counts_bodies_inside_occurrences(self, bound_handler):
+        design = self._design_with_a_nested_body()
+        assert design.rootComponent.bRepBodies.count == 0
+
+        out = bound_handler(design).set_timeline_position(position=1)
+
+        assert out["bodies_visible"] == 1
+
+    def test_reports_the_root_count_when_that_is_all_there_is(self, bound_handler):
+        out = bound_handler(FakeDesign(features=2)).set_timeline_position(position=1)
+
+        assert out["bodies_visible"] == 1

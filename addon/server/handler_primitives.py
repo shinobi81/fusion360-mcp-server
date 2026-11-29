@@ -278,7 +278,7 @@ class PrimitiveCommands(_Contract):
             raise refusal
 
         marker_before = timeline.markerPosition
-        bodies_visible = design.rootComponent.bRepBodies.count
+        bodies_visible = self._body_count()
         if marker == marker_before:
             return {
                 "moved": False,
@@ -337,7 +337,7 @@ class PrimitiveCommands(_Contract):
             "direction": "back" if marker_after < marker_before else "forward",
             "timeline_count": count,
             "feature_at_cursor": self._timeline_name_at(timeline, marker_after),
-            "bodies_visible": design.rootComponent.bRepBodies.count,
+            "bodies_visible": self._body_count(),
         }
 
     def _resolve_timeline_index(self, timeline, index, feature_name) -> int:
