@@ -9,6 +9,10 @@ cell is derived from it.  The ``Tested`` tick, the ``Build`` and the list of use
 come from the same case list the record beneath each table prints, so no cell can
 disagree with the record beside it.
 
+An entry carries the short ``Description`` a reader scans.  ``tools.py``'s own text is
+the prompt an MCP caller reads - hundreds of characters for ``report_issue`` - so it
+stands in only for an entry that states no description of its own.
+
 Each section is fenced by a marker pair::
 
     <!-- catalogue:start Features -->
@@ -105,12 +109,13 @@ def _markers(group: str) -> tuple[str, str]:
 
 
 def _descriptions(descriptions: dict[str, str] | None) -> dict[str, str]:
-    """The text each row's ``Description`` cell carries.
+    """What each row's ``Description`` cell falls back to when its entry has none.
 
-    ``tools.py`` is where a tool's own description lives, so the default reads it from
-    there: a copy in the data file would be a second spelling of the same sentence, and
-    the register is the one that reaches a caller.  A caller that passes a mapping has
-    the last word, which is how a test pins the cell without pinning the schema.
+    ``tools.py``'s description is the prompt an MCP caller reads, so it is not what a
+    catalogue row should carry; the entry's own ``description`` is, and ``_row`` prefers
+    it.  This mapping is the default for an entry that has none, and a caller that
+    passes one has the last word, which is how a test pins the cell without pinning the
+    schema.
     """
     if descriptions is not None:
         return descriptions
@@ -154,6 +159,19 @@ def _cases_cell(entry: dict) -> str:
     return "<br>".join(cells)
 
 
+def _description(entry: dict, descriptions: dict[str, str]) -> str:
+    """The summary *entry*'s row carries: its own, or the fallback for that tool.
+
+    The catalogue owns what a reader scans, so an entry that states its own
+    ``description`` is printed as it stands; ``descriptions`` answers only for an entry
+    that has none, or whose text is blank.
+    """
+    own = entry.get("description")
+    if isinstance(own, str) and own.strip():
+        return own
+    return descriptions.get(entry["tool"], "")
+
+
 def _row(entry: dict, descriptions: dict[str, str]) -> list[str]:
     """One tool's cells, in ``COLUMNS`` order."""
     name = entry["tool"]
@@ -162,7 +180,7 @@ def _row(entry: dict, descriptions: dict[str, str]) -> list[str]:
         _cell(PASS if tested_of(entry) else FAIL),
         _cell(build_of(entry)),
         _cell(_cases_cell(entry)),
-        _cell(descriptions.get(name, "")),
+        _cell(_description(entry, descriptions)),
     ]
 
 

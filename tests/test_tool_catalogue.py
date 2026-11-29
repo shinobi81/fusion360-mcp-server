@@ -311,7 +311,8 @@ class TestRender:
         assert cells[1] == "✅"
         assert cells[2] == "2706.1.17"
         assert cells[3] == "✅ four top edges at r=0.3"
-        # The description is `tools.py`'s for that tool, not a second copy in the data.
+        # The fixture entry states no description, so the cell is `tools.py`'s text for
+        # that tool rather than a second copy in the data.
         assert cells[4].startswith("Round edges of a body")
 
     def test_an_all_failed_tool_renders_untested_and_dash(self):
@@ -371,6 +372,22 @@ class TestRender:
         )
 
         assert _cells(_row(text, "fillet"))[4] == "A test description"
+
+    def test_an_entry_carries_its_own_description_over_the_tool_prompt(self):
+        """`tools.py`'s text is a prompt for a caller; the row prints the summary."""
+        catalog = _catalog(description="File an issue in two calls")
+
+        text = render_group(catalog, "Features")
+
+        assert _cells(_row(text, "fillet"))[4] == "File an issue in two calls"
+        assert "Round edges of a body" not in text
+
+    def test_a_blank_description_falls_back_to_the_tool_prompt(self):
+        catalog = _catalog(description="  ")
+
+        text = render_group(catalog, "Features")
+
+        assert _cells(_row(text, "fillet"))[4].startswith("Round edges of a body")
 
     def test_rendering_the_same_catalog_twice_is_byte_identical(self):
         assert render_group(_catalog(), "Features") == render_group(
