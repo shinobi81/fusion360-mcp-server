@@ -165,6 +165,51 @@ class TestScrub:
         assert text == url
         assert counts == {}
 
+    def test_a_drive_path_after_a_scheme_colon_still_becomes_a_placeholder(self):
+        """A colon before a drive root is a scheme's, not the root's (RFC 8089)."""
+        cases = (
+            ("saved file:C:/proj/Bracket v3.f3d", "saved <path>"),
+            (r"saved file:C:\proj\Bracket v3.f3d", "saved <path>"),
+            (
+                "import_mesh file_path:C:/proj/Bracket v3.f3d",
+                "import_mesh file_path:<path>",
+            ),
+        )
+        for text, expected in cases:
+            scrubbed, counts = reporting.scrub(
+                text, home=self.HOME, user="bob", host="bobsdesktop"
+            )
+
+            assert scrubbed == expected
+            assert "Bracket" not in scrubbed
+            assert counts == {"design": 1}
+
+    def test_a_posix_design_behind_a_file_scheme_becomes_a_placeholder(self):
+        """`file://` names a volume and a project, so it is a design path too."""
+        text, counts = reporting.scrub(
+            "opened file:///Volumes/Work/Bracket v3.f3d",
+            home="/Users/bob",
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "opened <path>"
+        assert "Volumes" not in text
+        assert counts == {"design": 1}
+
+    def test_a_path_on_a_network_share_keeps_only_its_file_name(self):
+        """A journalled import path names a server and a share, not just a file."""
+        text, counts = reporting.scrub(
+            r"import_mesh failed for \\fileserver\share\notes.txt",
+            home=self.HOME,
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "import_mesh failed for notes.txt"
+        assert "fileserver" not in text
+        assert counts == {"path": 1}
+
     def test_the_labels_cover_every_count_key(self):
         """A count the draft cannot label would vanish from the human's screen."""
         assert set(reporting.REDACTION_LABELS) == {

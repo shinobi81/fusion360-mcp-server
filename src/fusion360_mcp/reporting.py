@@ -47,17 +47,20 @@ REDACTION_LABELS: dict[str, str] = {
 # apostrophe in it ("Bracket v3.f3d", "Bob's Bracket.f3d") is the normal case, not the
 # exception, so the body stops only at a double quote or a newline. A design on a
 # network share arrives as a UNC root, which has neither drive letter nor tilde, and
-# it is the server or share name that would otherwise escape. IGNORECASE because the
-# extension of a `.F3D` on a case-insensitive filesystem is the same design. The
-# lookbehind keeps a root from being the tail of something else: `:` in both, because
-# `https://x.test/a.f3d` is a URL, not a path. The POSIX form also excludes `/`, since
-# its root is a bare `/` and the second `/` of a URL's `//` would otherwise start a
-# match; a drive root needs no such guard — `X:/` after a slash is still a path, and
-# `file:///D:/proj/Bob's Bracket.f3d` is one that must be scrubbed.
+# it is the server or share name that would otherwise escape. A `file:` URI, RFC 8089's
+# relative and absolute forms alike, is named as a design path even when the path behind
+# it is a POSIX one. IGNORECASE because the extension of a `.F3D` on a case-insensitive
+# filesystem is the same design. The lookbehind keeps a root from being the tail of
+# something else: the drive form excludes `/` as well as `:`, since `X:/` after a slash
+# is still a path and `file:///D:/proj/Bob's Bracket.f3d` is one that must be scrubbed,
+# while the POSIX form excludes both, since its root is a bare `/` and the `//` of a URL
+# is not a path root. Only the POSIX form needs `:` to keep `https://x.test/a.f3d` a
+# URL: the drive form's `\w` already refuses the `s:/` of `https://`, and a `:` in front
+# of a drive root is a scheme's colon (`file:C:/proj/Bracket v3.f3d`), not the root's.
 _DESIGN_PATTERNS = (
     re.compile(
-        r'(?<![\w.~:-])(?:[A-Za-z]:[\\/]|~[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])[^"\n]*?'
-        r"\.(?:f3d|f3z|f3dhub)\b",
+        r"(?<![\w.~-])(?:[A-Za-z]:[\\/]|~[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/]|file:(?://)?)"
+        r'[^"\n]*?\.(?:f3d|f3z|f3dhub)\b',
         re.IGNORECASE,
     ),
     re.compile(r'(?<![\w.~:/-])(?:~/|/)[^"\n]*?\.(?:f3d|f3z|f3dhub)\b', re.IGNORECASE),
@@ -66,9 +69,12 @@ _DESIGN_PATTERNS = (
 # Any other absolute path keeps only its last component: the file name is what makes a
 # traceback readable, the directories above it are what name a person or a project.
 # `~` is excluded because the home pass already left it there on purpose — the tilde
-# says "under home" without saying whose.
+# says "under home" without saying whose. A UNC root is absolute too, and the server and
+# the share above the file name are network identity, so it is reduced the same way.
 _PATH_PATTERNS = (
-    re.compile(r'(?<![~\w])[A-Za-z]:[\\/][^\s"\']*[^\s"\'\\/]'),
+    re.compile(
+        r'(?<![~\w])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])[^\s"\']*[^\s"\'\\/]'
+    ),
     re.compile(r'(?<![\w.~:/-])/(?:[^/\s"\']+/)+[^\s"\'/\]]*'),
 )
 
