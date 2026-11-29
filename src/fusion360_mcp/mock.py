@@ -38,6 +38,8 @@ from ._rules import (
     construction_plane_angle_refusal,
     construction_plane_name_refusal,
     construction_plane_tangent_refusal,
+    delete_index_refusal,
+    delete_selector_refusal,
     document_untitled_refusal,
     edge_selector_refusal,
     export_body_refusal,
@@ -1644,6 +1646,83 @@ def _set_timeline_position(p: dict) -> dict:
     }
 
 
+def _delete_selector_error(p: dict) -> dict | None:
+    """The add-in's refusal of a ``delete_feature`` selector, or None."""
+    refusal = delete_selector_refusal(p)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _delete_index_error(p: dict, count: int) -> dict | None:
+    """The add-in's refusal of a delete index outside ``0..count - 1``, or None."""
+    index = p.get("index")
+    if isinstance(index, bool) or not isinstance(index, int):
+        return None
+    refusal = delete_index_refusal(index, count)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _delete_feature(p: dict) -> dict:
+    """The envelope ``delete_feature`` answers, over the mock's four entries.
+
+    Mock mode keeps no state, so what it reports is the *judgement* the add-in makes
+    plus the counts a last-entry delete produces.  A cascade is not simulated - the
+    refusal is, because that is the branch a caller rehearses not to hit.
+    """
+    if refused := _delete_selector_error(p):
+        return refused
+    count = len(_MOCK_TIMELINE)
+    name = p.get("feature_name")
+    if name is not None:
+        if name not in _MOCK_TIMELINE:
+            return _refusal_error(
+                Refusal(
+                    "NAME_NOT_FOUND",
+                    f"Feature '{name}' not found in timeline",
+                    hints=(
+                        "Call get_timeline for the timeline names and their indexes.",
+                    ),
+                )
+            )
+        # The add-in takes the first entry carrying the name; these are unique.
+        target = _MOCK_TIMELINE.index(name)
+    else:
+        if refused := _delete_index_error(p, count):
+            return refused
+        asked = p.get("index")
+        # The selector rule refused a non-integer index and the range rule above
+        # refused one outside 0..count - 1, so what is left is an index in range.
+        assert isinstance(asked, int) and not isinstance(asked, bool)
+        target = asked
+    followers = count - 1 - target
+    if followers and not p.get("allow_cascade"):
+        plural = "entry" if followers == 1 else "entries"
+        return _refusal_error(
+            Refusal(
+                "INVALID_INPUT",
+                f"'{_MOCK_TIMELINE[target]}' is followed by {followers} timeline "
+                f"{plural}: deleting it can delete them too, which Fusion does "
+                "silently and cannot undo.",
+                hints=(
+                    "delete_feature(allow_cascade=True) accepts that.",
+                    "suppress_feature(feature_name) disables it reversibly instead.",
+                    "get_timeline names the entries after it.",
+                ),
+            )
+        )
+    return {
+        "deleted": True,
+        "feature": _MOCK_TIMELINE[target],
+        "timeline_count_before": count,
+        "timeline_count_after": count - 1,
+        "marker_position": count - 1,
+        "also_deleted": [],
+    }
+
+
 def _suppress_feature(p: dict) -> dict:
     return {
         "feature_name": p.get("feature_name", "Feature1"),
@@ -2164,6 +2243,7 @@ _DISPATCH: dict[str, Any] = {
     # timeline control
     "get_timeline": _get_timeline,
     "set_timeline_position": _set_timeline_position,
+    "delete_feature": _delete_feature,
     "suppress_feature": _suppress_feature,
     "unsuppress_feature": _unsuppress_feature,
     # surface operations

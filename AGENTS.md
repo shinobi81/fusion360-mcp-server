@@ -2,7 +2,7 @@
 
 ## Overview
 
-An MCP server (103 tools) connecting AI coding agents to Autodesk Fusion 360 for CAD
+An MCP server (104 tools) connecting AI coding agents to Autodesk Fusion 360 for CAD
 automation. Two pieces:
 
 1. **MCP server** (this repo) — speaks MCP over stdio, forwards commands over TCP
@@ -177,7 +177,7 @@ red `threads` check is never "fine, merge anyway", and failing to _query_ thread
 failure too: an unchecked merge is not a clean merge. Bot findings are review threads
 too — fix each one, or record in the thread why it does not apply.
 
-## Available tools (103)
+## Available tools (104)
 
 Grouped by area; `docs/TOOLS.md` has the argument-level description of each tool and
 `src/fusion360_mcp/tools.py` is the schema. A name not in this table is not a tool:
@@ -193,7 +193,7 @@ nothing has, and the build in the `Proven` cell beside it.
 | Sketching | `create_sketch`, `draw_rectangle`, `draw_circle`, `draw_line`, `draw_arc`, `draw_spline`, `create_polygon`, `draw_circles`, `add_constraint`, `auto_constrain`, `add_dimension`, `offset_curve`, `trim_curve`, `extend_curve`, `project_geometry` |
 | Features | `extrude`, `revolve`, `sweep`, `loft`, `fillet`, `chamfer`, `shell`, `mirror`, `create_hole`, `rectangular_pattern`, `circular_pattern`, `create_thread`, `draft_faces`, `split_body`, `split_face`, `offset_faces`, `scale_body`, `suppress_feature`, `unsuppress_feature` |
 | Body Operations | `move_body`, `rename_body`, `boolean_operation`, `delete_all`, `undo` |
-| Timeline | `get_timeline`, `set_timeline_position` |
+| Timeline | `get_timeline`, `set_timeline_position`, `delete_feature` |
 | Direct Primitives | `create_box`, `create_cylinder`, `create_sphere`, `create_torus`, `create_box_parametric` |
 | Surface Operations | `patch_surface`, `stitch_surfaces`, `thicken_surface`, `ruled_surface`, `trim_surface` |
 | Sheet Metal | `create_flange`, `create_bend`, `flat_pattern`, `unfold` |
@@ -296,7 +296,7 @@ that with `keep_tool=True` the body count does not drop even when the cut worked
 `mass_g_delta`. A mutation whose
 count, mass _and_ bbox all come back identical carries a `warning` saying so ("nothing
 changed in the snapshot: …"), so a no-op is visible without reading three numbers; a
-command exempt from that judgement (eleven today — `docs/TOOLS.md` lists them and
+command exempt from that judgement (twelve today — `docs/TOOLS.md` lists them and
 `addon/server/mutation_commands.py` records a reason for each) never carries the key.
 Each `mass_g_*` field is `null` when its own side's mass could not be read — the side
 that was read keeps its number, and the delta is `null` whenever either is. That is not

@@ -163,6 +163,7 @@ _EXEMPT = {
     "create_thread",
     "create_ucs",
     "delete_all",
+    "delete_feature",
     "move_body",
     "set_color",
     "set_parameter",

@@ -67,6 +67,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "unfold",
         # scene-wide
         "delete_all",
+        "delete_feature",
         "undo",
         # parametric & agent-authored changes
         "set_parameter",
@@ -101,6 +102,11 @@ NO_OP_EXEMPT: dict[str, str] = {
         "it removes sketches, joints, construction geometry and timeline entries - a "
         "design with no bodies has nothing left that the snapshot counts, so a sweep "
         "of a sketch-only design measured nothing"
+    ),
+    "delete_feature": (
+        "a deleted sketch or a suppressed feature leaves mass, count and box the same, "
+        "and the delete's own reply - also_deleted and timeline_count_after - is the "
+        "evidence that it happened"
     ),
     "move_body": (
         "a successful move always translates a body - Fusion refuses a zero "

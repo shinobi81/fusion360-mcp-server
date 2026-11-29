@@ -181,3 +181,111 @@ class TestSetTimelinePosition:
         out = bound_handler(design).set_timeline_position(feature_name="Feature2")
 
         assert out["marker_position"] == 2
+
+
+class TestDeleteFeature:
+    def test_the_last_entry_deletes_without_the_flag(self, bound_handler):
+        design = FakeDesign(features=3)
+
+        out = bound_handler(design).delete_feature(feature_name="Feature3")
+
+        assert out["deleted"] is True
+        assert out["feature"] == "Feature3"
+        assert (out["timeline_count_before"], out["timeline_count_after"]) == (3, 2)
+        assert out["also_deleted"] == []
+        assert "warning" not in out
+        assert design.timeline_count == 2
+
+    def test_a_mid_history_delete_is_refused_by_default(self, bound_handler):
+        """The whole point of policy 3: a delete that can cascade needs saying so."""
+        design = FakeDesign(features=3)
+
+        with pytest.raises(RuntimeError, match="followed by 2") as raised:
+            bound_handler(design).delete_feature(feature_name="Feature1")
+
+        assert addon_hints.classify(raised.value)[0] == "INVALID_INPUT"
+        assert design.timeline_count == 3, "a refusal deletes nothing"
+        assert design.marker_writes == []
+
+    def test_allow_cascade_deletes_a_mid_history_entry(self, bound_handler):
+        design = FakeDesign(features=3)
+
+        out = bound_handler(design).delete_feature(
+            feature_name="Feature1", allow_cascade=True
+        )
+
+        assert out["timeline_count_after"] == 2
+        assert design.timeline_count == 2
+
+    def test_a_cascade_is_named_and_warned(self, bound_handler):
+        """Fusion deletes the dependents silently; the reply must not."""
+        design = FakeDesign(features=3)
+        doomed = design.timeline_entries[0]
+        follower = design.timeline_entries[1]
+
+        def remove():  # what Fusion does to a dependent, measured on 2706.1.17
+            design.timeline_entries.remove(doomed)
+            design.timeline_entries.remove(follower)
+
+        doomed.entity._remove = remove
+
+        out = bound_handler(design).delete_feature(
+            feature_name="Feature1", allow_cascade=True
+        )
+
+        assert out["also_deleted"] == ["Feature2"]
+        assert out["timeline_count_after"] == 1
+        assert "Feature2" in out["warning"]
+
+    def test_deleting_by_index_works(self, bound_handler):
+        design = FakeDesign(features=3)
+
+        out = bound_handler(design).delete_feature(index=2)
+
+        assert out["feature"] == "Feature3"
+        assert out["timeline_count_after"] == 2
+
+    def test_an_unknown_name_is_not_found(self, bound_handler):
+        with pytest.raises(RuntimeError, match="not found") as raised:
+            bound_handler(FakeDesign(features=2)).delete_feature(feature_name="Nope")
+
+        assert addon_hints.classify(raised.value)[0] == "NAME_NOT_FOUND"
+
+    def test_an_out_of_range_index_is_refused(self, bound_handler):
+        design = FakeDesign(features=3)
+
+        with pytest.raises(RuntimeError, match=r"0\.\.2") as raised:
+            bound_handler(design).delete_feature(index=9)
+
+        assert addon_hints.classify(raised.value)[0] == "INVALID_INPUT"
+        assert design.timeline_count == 3
+
+    def test_a_direct_design_is_refused(self, bound_handler):
+        with pytest.raises(RuntimeError, match="no timeline") as raised:
+            bound_handler(FakeDesign(design_type=DIRECT)).delete_feature(index=0)
+
+        assert addon_hints.classify(raised.value)[0] == "DESIGN_TYPE_MISMATCH"
+
+    def test_the_first_of_two_identical_names_is_the_one_deleted(self, bound_handler):
+        """Two features named alike: the first match is the target, never both."""
+        design = FakeDesign(features=3)
+        follower = design.timeline_entries[1]
+        follower.entity.name = "Feature1"
+
+        out = bound_handler(design).delete_feature(
+            feature_name="Feature1", allow_cascade=True
+        )
+
+        assert out["feature"] == "Feature1"
+        assert out["timeline_count_after"] == 2
+        # Identity, not name: the survivor is the entry that carried the name second,
+        # which is how a caller can tell the first match was the one deleted.
+        assert design.timeline_entries[0] is follower
+
+    def test_deleting_the_only_entry_leaves_an_empty_timeline(self, bound_handler):
+        design = FakeDesign(features=1)
+
+        out = bound_handler(design).delete_feature(index=0)
+
+        assert out["timeline_count_after"] == 0
+        assert design.timeline.markerPosition == 0

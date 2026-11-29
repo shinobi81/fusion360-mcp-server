@@ -969,6 +969,32 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
+    def test_delete_feature_last_entry(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature4"})
+
+        assert result["deleted"] is True
+        assert result["feature"] == "Feature4"
+        assert (result["timeline_count_before"], result["timeline_count_after"]) == (
+            4,
+            3,
+        )
+        assert result["also_deleted"] == []
+
+    def test_delete_feature_refuses_a_mid_history_entry(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature1"})
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+        assert "followed by 3" in result["error_message"]
+
+    def test_delete_feature_accepts_a_cascade_when_asked(self):
+        result = mock_command(
+            "delete_feature", {"feature_name": "Feature1", "allow_cascade": True}
+        )
+
+        assert result["deleted"] is True
+        assert result["feature"] == "Feature1"
+
     def test_set_timeline_position(self):
         result = mock_command("set_timeline_position", {"position": 2})
 

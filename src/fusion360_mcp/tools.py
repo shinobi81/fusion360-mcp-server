@@ -2112,6 +2112,29 @@ TOOLS: list[dict] = [
         },
     ),
     _tool(
+        "delete_feature",
+        "Delete Feature",
+        (
+            "Delete one timeline feature. Refused by default when anything follows "
+            "it, because Fusion deletes the dependent features silently and cannot "
+            "undo it; allow_cascade=True accepts that, and the reply names every "
+            "entry the delete took with it"
+        ),
+        feature_name={"type": "string", "description": ("Timeline entry to delete")},
+        index={
+            "type": "integer",
+            "minimum": 0,
+            "description": "Entry index instead of a name; shifts after any delete",
+        },
+        allow_cascade={
+            "type": "boolean",
+            "default": False,
+            "description": (
+                "Delete a mid-history entry even though later entries may go with it"
+            ),
+        },
+    ),
+    _tool(
         "suppress_feature",
         "Suppress Feature",
         "Suppress (disable) a feature in the timeline",
@@ -2775,7 +2798,7 @@ _READ_ONLY = {
     "render_view",
     "get_timeline",
 }
-_DESTRUCTIVE = {"delete_all", "delete_parameter", "execute_code"}
+_DESTRUCTIVE = {"delete_all", "delete_parameter", "delete_feature", "execute_code"}
 # Every read-only tool is also idempotent (repeating a read changes nothing),
 # plus the setters whose second application lands on the same state.
 _IDEMPOTENT = _READ_ONLY | {

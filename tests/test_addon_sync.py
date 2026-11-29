@@ -142,6 +142,7 @@ _MUTATION_CONTRACT = {
     "create_torus",
     "create_ucs",
     "delete_all",
+    "delete_feature",
     "draft_faces",
     "execute_code",
     "extrude",

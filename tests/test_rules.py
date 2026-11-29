@@ -1496,6 +1496,40 @@ def test_a_usable_timeline_selector_is_refused_by_neither_side():
         assert mock._timeline_selector_error(params) is None
 
 
+#: Refused from the parameters alone, exactly like the timeline selector above.
+BAD_DELETE_SELECTORS = [
+    {},  # neither selector
+    {"index": 1, "feature_name": "Feature1"},  # both
+    {"index": True},  # a bool is an int in Python, not an entry index
+    {"index": "1"},
+]
+
+
+@pytest.mark.parametrize("params", BAD_DELETE_SELECTORS)
+def test_the_handler_and_the_mock_refuse_a_delete_selector_alike(bare_handler, params):
+    """``delete_feature`` names one entry, by name or by index, and never both."""
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bare_handler.delete_feature(**params)
+
+    refused = mock._delete_selector_error(params)
+
+    assert refused is not None
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+def test_the_delete_range_refusal_is_one_message_for_both_sides():
+    refusal = rules.delete_index_refusal(3, 3)
+    refused = mock._delete_index_error({"index": 3}, 3)
+
+    assert refusal is not None
+    assert refused is not None
+    assert refused["error_kind"] == refusal.error_kind
+    assert refused["error_message"] == str(refusal)
+    assert rules.delete_index_refusal(2, 3) is None
+    assert mock._delete_index_error({"index": 2}, 3) is None
+
+
 def test_the_timeline_range_refusal_is_one_message_for_both_sides():
     """The range depends on the design, so the count is passed in, not looked up."""
     refusal = rules.timeline_position_refusal(4, 3)

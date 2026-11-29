@@ -127,6 +127,7 @@ class HandlerBase:
             "unsuppress_feature",
             "get_timeline",
             "set_timeline_position",
+            "delete_feature",
             # body operations
             "move_body",
             "rename_body",

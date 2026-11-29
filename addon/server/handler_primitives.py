@@ -332,6 +332,100 @@ class PrimitiveCommands(_Contract):
             "bodies_visible": design.rootComponent.bRepBodies.count,
         }
 
+    def _resolve_timeline_index(self, timeline, index, feature_name) -> int:
+        """The entry index a delete selector names, or a ``NAME_NOT_FOUND`` refusal.
+
+        A name takes the **first** entry that carries it: Fusion lets a user rename two
+        features alike, and deleting both because one was named would be a different
+        operation from the one asked for.
+        """
+        if feature_name is None:
+            # ``delete_selector_refusal`` already refused a non-integer index.
+            assert isinstance(index, int) and not isinstance(index, bool)
+            return index
+        for row in self._timeline_entries(timeline):
+            if row["name"] and row["name"] == feature_name:
+                return int(row["index"])
+        raise _hints.Refusal(
+            "NAME_NOT_FOUND",
+            f"Feature '{feature_name}' not found in timeline",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+
+    def delete_feature(self, feature_name=None, index=None, allow_cascade=False):
+        """Delete one timeline feature, and refuse to do it by accident.
+
+        Measured on 2706.1.17: ``deleteMe()`` on a mid-history feature also deletes the
+        features that depend on it - no exception, no unhealthy feature left behind,
+        and no API path back.  Fusion exposes no dependency list, so the only knowable
+        fact is whether anything *follows* the target; when it does, the delete is
+        refused unless the caller passes ``allow_cascade``.  A cascade that happens
+        anyway is named in ``also_deleted``, because Silent is the one thing this tool
+        must not be.
+        """
+        refusal = _rules.delete_selector_refusal(
+            {"index": index, "feature_name": feature_name}
+        )
+        if refusal is not None:
+            raise refusal
+
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        target = self._resolve_timeline_index(timeline, index, feature_name)
+        refusal = _rules.delete_index_refusal(target, count)
+        if refusal is not None:
+            raise refusal
+
+        name = self._timeline_name_at(timeline, target + 1) or ""
+        followers = count - 1 - target
+        if followers and not allow_cascade:
+            plural = "entry" if followers == 1 else "entries"
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"'{name}' is followed by {followers} timeline {plural}: deleting it "
+                "can delete them too, which Fusion does silently and cannot undo.",
+                hints=(
+                    "delete_feature(allow_cascade=True) accepts that.",
+                    "suppress_feature(feature_name) disables it reversibly instead.",
+                    "get_timeline names the entries after it.",
+                ),
+            )
+
+        item = timeline.item(target)
+        entity = getattr(item, "entity", None)
+        if entity is None:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"Entry {target} wraps no entity: it is a timeline group, not a "
+                "feature, and this tool deletes features.",
+                hints=("Delete the group in the Fusion UI.",),
+            )
+
+        names_before = [row["name"] for row in self._timeline_entries(timeline)]
+        entity.deleteMe()
+        adsk.doEvents()
+        names_after = {row["name"] for row in self._timeline_entries(timeline)}
+        also_deleted = [
+            other
+            for other in names_before
+            if other not in names_after and other != name
+        ]
+        result = {
+            "deleted": True,
+            "feature": name,
+            "timeline_count_before": count,
+            "timeline_count_after": timeline.count,
+            "marker_position": timeline.markerPosition,
+            "also_deleted": also_deleted,
+        }
+        if also_deleted:
+            plural = "feature" if len(also_deleted) == 1 else "features"
+            result["warning"] = (
+                f"the delete also removed {len(also_deleted)} later {plural}: "
+                f"{', '.join(also_deleted)}"
+            )
+        return result
+
     def undo(self):
         """Step the design back one operation.
 

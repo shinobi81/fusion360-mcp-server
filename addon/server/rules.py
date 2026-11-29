@@ -1015,6 +1015,49 @@ def timeline_position_refusal(position: int, count: int) -> _hints.Refusal | Non
     )
 
 
+def delete_selector_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a ``delete_feature`` selector earns, or None.
+
+    Judged from the parameters alone, so mock mode refuses the same calls.  A bool is
+    not an index: ``isinstance(True, int)`` is True in Python, and deleting entry 1
+    when the caller meant "no index" would remove work nobody named.
+    """
+    index = params.get("index")
+    feature_name = params.get("feature_name")
+    if index is None and feature_name is None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "delete_feature needs feature_name or index",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+    if index is not None and feature_name is not None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "delete_feature takes feature_name or index, not both",
+        )
+    whole = not isinstance(index, bool) and isinstance(index, int)
+    if index is not None and not whole:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "index must be a whole number of timeline entries",
+        )
+    return None
+
+
+def delete_index_refusal(index: int, count: int) -> _hints.Refusal | None:
+    """The refusal an index outside ``0..count - 1`` earns, or None.
+
+    The count is passed in for the same reason the marker range takes one: the handler
+    knows the real timeline and mock mode its own, and neither can guess the other's.
+    """
+    if 0 <= index < count:
+        return None
+    return _hints.Refusal(
+        "INVALID_INPUT",
+        f"index {index} is outside this timeline: valid values are 0..{count - 1}",
+    )
+
+
 def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """The refusal a ``trim_surface`` tool choice earns, or None when it has one.
 
