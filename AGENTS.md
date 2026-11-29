@@ -282,10 +282,11 @@ Five measured behaviours, worth reading instead of guessing:
 - **`undo` steps the timeline back and says whether it could verify that.** Measured on
   Fusion 2706: on a parametric design the marker moves back one step synchronously and the
   reply is `{undone: true, verified: true, marker_position: n, timeline_count: m}` — the
-  feature is suppressed, not deleted, so `timeline_count` does not drop. `{undone: false,
-  verified: true, reason: ...}` means nothing was left to undo. Direct designs have no
-  timeline, so the undo is asynchronous: `{undone: "issued", verified: false}`, to be
-  confirmed with `get_scene_info`.
+  feature stays in the timeline, rolled back rather than suppressed (`applied: false`,
+  `is_suppressed: false`, `health: healthy`, measured), so `timeline_count` does not drop.
+  `{undone: false, verified: true, reason: ...}` means nothing was left to undo. Direct
+  designs have no timeline, so the undo is asynchronous: `{undone: "issued", verified:
+  false}`, to be confirmed with `get_scene_info`.
 
 Read the deltas before rendering. `body_count_delta: 0, mass_g_delta: 0` means the
 operation moved nothing **by those two measures** — read the bbox before concluding it did

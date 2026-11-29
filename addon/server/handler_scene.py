@@ -91,14 +91,9 @@ class SceneCommands(_Contract):
         # empty design.  The count below is derived from this list, not counted again:
         # two walks can disagree, and a list that is shorter than its own count is the
         # bug this replies to.
-        try:
-            for occ in root.allOccurrences:
-                for i in range(occ.bRepBodies.count):
-                    bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
-        except Exception as exc:
-            # ``allOccurrences`` can fail on an empty design; an unreadable subtree
-            # must not turn a read-only command into an exception.
-            log.debug("occurrence bodies not listed: %s", exc)
+        for occ in root.allOccurrences:
+            for i in range(occ.bRepBodies.count):
+                bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
 
         sketches = []
         for i in range(root.sketches.count):
@@ -144,9 +139,11 @@ class SceneCommands(_Contract):
                 "component": component,
             }
 
-        # bodies: the root's own, then every occurrence's — a name get_scene_info just
-        # listed must resolve here, and ``_body_or_index`` (list_edges/list_faces) has
-        # always walked occurrences too.
+        # bodies: the root's own, then every occurrence's, in the order
+        # ``_body_by_name`` walks them (so list_edges and list_faces agree).  A name is
+        # not an identity — measured on 2706.1.17: this design's five bodies are *all*
+        # called "Body1" and are told apart only by ``component`` — so this answers the
+        # first match, and the reply says which component it came from.
         for i in range(root.bRepBodies.count):
             b = root.bRepBodies.item(i)
             if b.name == name:

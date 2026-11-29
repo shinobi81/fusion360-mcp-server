@@ -214,7 +214,11 @@ def _health(_p: dict) -> dict:
 
 def _get_scene_info(_p: dict) -> dict:
     # A summary on purpose: mock mode has no bodies to measure, so it reports names and
-    # a count instead of the per-body rows real mode builds from the model tree.
+    # a count instead of the per-body rows real mode builds from the model tree.  The
+    # keys that differ from real mode, named so a rehearsal is not surprised:
+    # ``bodies`` and ``sketches`` are lists of names (real mode: rows of dicts, with
+    # ``component``), and ``design_type``, ``sketches_count``, ``features_count``,
+    # ``timeline_count`` and ``camera`` are absent.
     return {
         "design_name": "MockDesign",
         "bodies": ["Body1"],
@@ -1728,11 +1732,18 @@ def _delete_feature(p: dict) -> dict:
     if not followers:
         # Only a last-entry delete is modelled: the marker sits at the end of the mock
         # timeline, so deleting the entry it follows pulls it back — measured on
-        # 2706.1.17, 5 -> 4 on a 5-entry timeline.  A cascade would leave counts this
-        # state cannot know, so those fields are omitted rather than invented.
+        # 2706.1.17, 5 -> 4 on a 5-entry timeline.
         result["previous_marker_position"] = count
         result["marker_position"] = count - 1
         result["bodies_visible"] = 1 if count - 1 else 0
+    else:
+        # A cascade is not simulated, so say which of these numbers are fictions rather
+        # than inventing them silently: the marker fields are omitted, and the counts
+        # below are the last-entry ones, not what a cascade would leave.
+        result["note"] = (
+            "mock mode does not simulate a cascade: also_deleted is empty and "
+            "timeline_count_after is what deleting the last entry would give"
+        )
     return result
 
 

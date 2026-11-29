@@ -561,28 +561,41 @@ def test_health_with_no_document_and_no_bridge_answers_with_nulls(bound_handler)
     assert reply["app_version"] == "2706.1.17"
 
 
-def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler):
-    """A body inside an occurrence is a body in the design.
-
-    Measured on 2706.1.17, on a 62-feature design whose five bodies all sat in
-    occurrences: ``get_scene_info`` answered ``bodies_count: 0`` with an empty list
-    while the mutation snapshot counted five, and a caller reading it concluded the
-    design was empty.  ``HandlerBase._body_count`` is that same recursive count.
-    """
+def _nested_body_design():
+    """One body on the root and one inside a component called Housing."""
     design = FakeDesign(features=1)
     occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
     occurrence.component.name = "Housing"
     occurrence.component.bRepBodies.add(FakeBody("Nested"))
+    return design
+
+
+def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler):
+    """A body inside an occurrence is a body in the design.
+
+    Measured on 2706.1.17, on a design whose five bodies all sat in occurrences:
+    ``get_scene_info`` answered ``bodies_count: 0`` with an empty list while the
+    mutation snapshot counted five, and a caller reading it concluded the design was
+    empty.  The count is now the length of the rows listed, so the two cannot disagree.
+    """
+    design = _nested_body_design()
 
     out = bound_handler(design).get_scene_info()
 
-    assert out["bodies_count"] == 1 + design.rootComponent.bRepBodies.count
-    assert "Nested" in [body["name"] for body in out["bodies"]]
+    assert out["bodies_count"] == len(out["bodies"]) == 2
     nested = next(body for body in out["bodies"] if body["name"] == "Nested")
     assert nested["component"] == "Housing"
 
-    # The name the scene just listed must resolve: a by-name read that only walks the
-    # root answers found: false for a body the caller was told about.
+
+def test_get_object_info_resolves_a_body_inside_a_component(bound_handler):
+    """The by-name read reaches what the scene listed — and says where it found it.
+
+    A name is not an identity: Fusion names every component's first body ``Body1``, so
+    the reply carries ``component`` for the caller to check it got the one they meant.
+    This is the call the scene listing invites, so it is pinned separately from it.
+    """
+    design = _nested_body_design()
+
     info = bound_handler(design).get_object_info("Nested")
 
     assert info["found"] is True

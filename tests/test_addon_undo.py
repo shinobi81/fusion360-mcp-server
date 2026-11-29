@@ -81,7 +81,7 @@ class TestParametricUndo:
         result = handler.undo()
 
         assert design.timeline_count == 2, "the feature must not be deleted"
-        assert "rolled back" in result["note"].lower()
+        assert "applied: false" in result["note"]
         assert "is_suppressed: false" in result["note"]
         assert result["timeline_count"] == 2
 

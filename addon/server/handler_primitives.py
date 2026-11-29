@@ -19,10 +19,11 @@ log = get_logger("handler")
 
 #: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  The enum
 #: has six values, read from the binding on 2706.1.17: 0 healthy, 1 warning, 2 error,
-#: 3 suppressed, 4 rolled_back, 5 unknown.  Two shapes are captured in the live proof:
+#: 3 suppressed, 4 rolled_back, 5 unknown.  What the artifacts in the live proof show:
 #: entries behind the marker report 0 (healthy, *not* 4), and component-occurrence
-#: entries report no ``healthState`` at all (``None``), which is ``unknown``.  Nothing
-#: is guessed: an ordinal outside this map is ``unknown`` too.
+#: entries have **no ``healthState`` attribute at all** (measured: five of them,
+#: attribute missing), which ``getattr`` turns into ``unknown``.  The rest comes from
+#: the binding, not from a call; an ordinal outside this map is ``unknown`` too.
 _HEALTH_WORDS: dict[int, str] = {
     0: "healthy",
     1: "warning",

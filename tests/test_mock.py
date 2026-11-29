@@ -969,7 +969,12 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
-    """The timeline mocks carry the fields real mode returns, or a rehearsal lies."""
+    """The timeline mocks carry real mode's fields for the paths they model.
+
+    Two paths are deliberately not modelled — a cascade's counts and a marker the mock
+    keeps no state for — and each says so in its own test and docstring rather than
+    inventing numbers a rehearsal would then trust.
+    """
 
     def test_set_timeline_position_has_the_keys_real_mode_returns(self):
         result = mock_command("set_timeline_position", {"position": 2})

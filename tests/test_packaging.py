@@ -1978,6 +1978,8 @@ def test_the_prose_tool_count_matches_the_registry():
             f"{count} tools in",
         ),
         "docs/TOOLS.md": (f"All {count} tools this server exposes",),
+        "llms.txt": (f"all {count} tools",),
+        ".github/ISSUE_TEMPLATE/config.yml": (f"the {count} tools",),
         "src/fusion360_mcp/tools.py": (
             f"all {count} of them share",
             f"rather than {count} schema edits",

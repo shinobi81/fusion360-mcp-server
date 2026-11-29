@@ -63,8 +63,8 @@ The tables are not column-padded, so a row can be edited without touching its ne
 | ---- | ---- | ---- | ---- |
 | `ping` | ✅ answered `{status: pong}` | 2706.1.17 | Health check (instant, no Fusion API) |
 | `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
-| `get_scene_info` | ✅ reported a 62-feature design's 5 bodies, each with the component that holds it (#205) | 2706.1.17 | Design name, bodies (root and per component, with `component`), sketches, features, camera |
-| `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox | 2706.1.17 | Detailed info about a named body or sketch |
+| `get_scene_info` | ✅ reported a 62-entry timeline's 5 bodies, each with the component that holds it (#205) | 2706.1.17 | Design name, bodies (the root's own and every occurrence's, with `component`), sketches, features, camera |
+| `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox, naming its `component` (#205) | 2706.1.17 | Detailed info about a named body or sketch; bodies are found in the root and in every occurrence, and `component` says which |
 | `list_edges` | ✅ answered a box's twelve edges with index and midpoint | 2706.1.17 | A body's edges: index, endpoints, midpoint, length, curve type |
 | `list_faces` | ✅ answered a box's six faces with index | 2706.1.17 | A body's faces: index, surface type, planarity, area, centroid, and normal when planar |
 | `get_bounding_box` | ✅ answered a box's min/max/size/center | 2706.1.17 | Axis-aligned bbox (min/max/size/center) for body or component; unions all bodies when called on a component |
@@ -82,10 +82,17 @@ hand-off and the depth it reads are pinned by `tests/test_addon_bridge.py`,
 `tests/test_addon_importable.py` and `tests/test_addon_scene_reads.py`
 
 **`get_scene_info`** — 2026-11-26, `2706.1.17`, #158: reported a one-body parametric
-design's bodies, counts and camera; 2026-11-29, #205: reported all five bodies of a
-62-feature design, which live in occurrences, each row naming its component — before
-that it answered `bodies_count: 0` for the same design, because it counted only the
-root's own bodies
+design's bodies, counts and camera. 2026-11-29, #205: reported all five bodies of a
+62-entry timeline (`features_count: 0`), each row naming the component that holds it,
+with `bodies_count: 5` derived from the rows listed — all five live in occurrences,
+which a root-only walk counts as 0.
+
+**`get_object_info`** — 2026-11-26, `2706.1.17`, #158: answered a body's counts, volume
+and box. 2026-11-29, #205: the same call on a body inside a component answers with
+`component` naming it, walking the root first and then every occurrence — the order
+`list_edges`/`list_faces` already used. A name is not an identity: all five bodies of
+that design are called `Body1`, and `get_object_info("Body1")` answers the first match
+(`component: "Base"`), which is what the reply's `component` key is for.
 
 **`get_object_info`** — 2026-11-26, `2706.1.17`, #158: answered a body's
 face/edge/vertex counts, volume and bbox
@@ -380,9 +387,12 @@ reported what it removed (#157)
 **`get_timeline`** — 2026-11-29, `2706.1.17`, #205: read all 62 entries of a design at
 marker 62 and again at marker 30, each row carrying its index, name, type, `applied` and
 health, with `marker_feature` `Fillet3`; `limit=3` answered `truncated: true` with
-`timeline_count: 62`. The health word maps Fusion's six `FeatureHealthStates` ordinals —
-a rolled-back entry can report 4 (`rolled_back`), and a design's five base features
-report no `healthState` at all, which reads `unknown` rather than a guessed word.
+`timeline_count: 62`. The health word maps Fusion's six `FeatureHealthStates` ordinals,
+read from the binding (0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled_back,
+5 unknown). Two shapes are captured: entries behind the marker read `applied: false,
+health: healthy` (never 4), and this design's five occurrence entries have no
+`healthState` attribute at all, which reads `unknown`. Ordinal 4 was not reproducible on
+this build, so `rolled_back` is mapped but unobserved.
 
 **`set_timeline_position`** — 2026-11-29, `2706.1.17`, #205: rolled 62 → 30
 (`bodies_visible` 5 → 1, mass 1445.2 → 954.5 g, `feature_at_cursor` `Extrude12`) and back
@@ -391,8 +401,10 @@ to 62 (`bodies_visible` 5, `Fillet3`), each `moved: true` after the marker was r
 
 **`delete_feature`** — 2026-11-29, `2706.1.17`, #205: deleted the last entry of a 7-entry
 scratch timeline (`timeline_count_before` 7, `timeline_count_after` 6,
-`also_deleted: []`); a mid-history name was refused with `INVALID_INPUT` naming the six
-entries after it, which is the policy, not a failure.
+`also_deleted: []`), and later the last entry of a 5-entry one with the marker at the end
+(`previous_marker_position` 5 → `marker_position` 4, `index` 4, `bodies_visible` 1 — the
+delete pulls the marker back with the entry). A mid-history name was refused with
+`INVALID_INPUT` naming the six entries after it, which is the policy, not a failure.
 
 </details>
 

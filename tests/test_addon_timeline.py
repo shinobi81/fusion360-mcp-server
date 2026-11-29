@@ -93,6 +93,22 @@ class TestGetTimeline:
 
         assert bound_handler(design).get_timeline()["items"][0]["health"] == word
 
+    def test_a_parametric_design_that_reports_no_timeline_is_fusion_refused(
+        self, bound_handler
+    ):
+        """The design *is* parametric, so this cannot be DESIGN_TYPE_MISMATCH.
+
+        A caller branching on that kind would call set_design_type('parametric') — the
+        one thing that cannot help a design that already is.
+        """
+        design = FakeDesign(features=2, timeline_raises=False)
+        design._timeline = None
+
+        with pytest.raises(RuntimeError, match="no timeline object") as raised:
+            bound_handler(design).get_timeline()
+
+        assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
+
     def test_a_direct_design_is_refused(self, bound_handler):
         """Direct mode has no timeline; an empty list would read as an empty history."""
         with pytest.raises(RuntimeError, match="no timeline") as raised:
@@ -415,22 +431,6 @@ class TestDeleteEdgeCases:
         assert out["also_deleted"] == ["Feature1"], (
             "the follower's name, once, even though it matches the target's"
         )
-
-    def test_a_parametric_design_that_reports_no_timeline_is_fusion_refused(
-        self, bound_handler
-    ):
-        """The design *is* parametric, so this cannot be DESIGN_TYPE_MISMATCH.
-
-        A caller branching on that kind would call set_design_type('parametric') — the
-        one thing that cannot help a design that already is.
-        """
-        design = FakeDesign(features=2, timeline_raises=False)
-        design._timeline = None
-
-        with pytest.raises(RuntimeError, match="no timeline object") as raised:
-            bound_handler(design).get_timeline()
-
-        assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
 
     def test_deleting_from_an_empty_timeline_says_so(self, bound_handler):
         """``0..-1`` is not a range; a fresh document has nothing to delete."""

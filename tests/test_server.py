@@ -381,10 +381,13 @@ class TestToolAnnotations:
     def test_idempotent_tools(self):
         """The third annotation, pinned for every tool like the other two.
 
-        Both directions, because a one-sided check leaves most tools unjudged: a tool
-        whose second call lands on a different state must not carry `idempotentHint`
-        (`delete_feature`'s second call is `NAME_NOT_FOUND`), and every read-only tool
-        plus the setters that land on the same state must.
+        This pins the *membership*, not a criterion: `idempotentHint` is a claim about
+        repeating a call, and two members here answer a repeat differently while staying
+        in the set — `rename_body` takes the body's current name, so a second identical
+        call is `BODY_NOT_FOUND`, and it has been pinned `True` since before this table
+        existed. Moving it, or `set_joint_value`, is its own change to a shipped tool's
+        annotation, so this test holds the line at what is there and a change has to be
+        made deliberately in both places.
         """
         from fusion360_mcp.tools import TOOLS
 
