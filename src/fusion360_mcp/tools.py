@@ -2088,6 +2088,30 @@ TOOLS: list[dict] = [
         },
     ),
     _tool(
+        "set_timeline_position",
+        "Set Timeline Position",
+        (
+            "Move the timeline marker to a position or a named feature, so later "
+            "features are rolled back out of the model (kept in the timeline, not "
+            "deleted) or rolled forward in again. Verified by reading the marker "
+            "back"
+        ),
+        position={
+            "type": "integer",
+            "minimum": 0,
+            "description": (
+                "Number of features applied: 0 is before all of them, "
+                "timeline_count is all applied"
+            ),
+        },
+        feature_name={
+            "type": "string",
+            "description": (
+                "Put the marker just after this feature, so it stays applied"
+            ),
+        },
+    ),
+    _tool(
         "suppress_feature",
         "Suppress Feature",
         "Suppress (disable) a feature in the timeline",
@@ -2760,6 +2784,7 @@ _IDEMPOTENT = _READ_ONLY | {
     "set_color",
     "set_design_type",
     "rename_body",
+    "set_timeline_position",
 }
 
 for _t in TOOLS:

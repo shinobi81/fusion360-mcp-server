@@ -1534,6 +1534,9 @@ class FakeDesign:
         self.isValid = True
         self.compute_all_calls = 0
         self.marker_writes: list[int] = []
+        #: A marker write Fusion accepts but does not apply — the state a caller must be
+        #: able to tell apart from a move, because a read-back is the only proof.
+        self.marker_ignores_write = False
         self.parentDocument = type("FakeDocument", (), {"name": "fake-design"})()
         self.exportManager = FakeExportManager()
 
@@ -1573,7 +1576,15 @@ class FakeDesign:
         self.compute_all_calls += 1
 
     def set_marker(self, value: int) -> None:
+        # Measured on 2706.1.17: the marker takes 0..count inclusive and answers
+        # "3 : Bad position argument" outside it, so the fake refuses the same writes
+        # rather than storing a position Fusion would never hold.
+        in_range = isinstance(value, int) and not isinstance(value, bool)
+        if not in_range or not 0 <= value <= self.timeline_count:
+            raise RuntimeError("3 : Bad position argument")
         self.marker_writes.append(value)
+        if self.marker_ignores_write:
+            return
         self.marker = value
         if self.marker_switches_type:
             self.designType = DIRECT

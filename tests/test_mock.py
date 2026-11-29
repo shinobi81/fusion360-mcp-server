@@ -969,6 +969,24 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
+    def test_set_timeline_position(self):
+        result = mock_command("set_timeline_position", {"position": 2})
+
+        assert result["marker_position"] == 2
+        assert result["previous_marker_position"] == 4
+        assert result["direction"] == "back"
+        # A rollback removes bodies: the synthetic "body appeared" deltas would
+        # describe the opposite of what happened.
+        assert "deltas" not in result
+
+    def test_set_timeline_position_refuses_two_selectors(self):
+        result = mock_command(
+            "set_timeline_position", {"position": 1, "feature_name": "Feature1"}
+        )
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+
     def test_get_timeline(self):
         result = mock_command("get_timeline")
 

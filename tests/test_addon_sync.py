@@ -158,6 +158,7 @@ _MUTATION_CONTRACT = {
     "scale_body",
     "set_color",
     "set_parameter",
+    "set_timeline_position",
     "shell",
     "split_body",
     "split_face",

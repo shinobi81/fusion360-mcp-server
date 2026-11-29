@@ -970,6 +970,51 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
     )
 
 
+def timeline_selector_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a ``set_timeline_position`` selector earns, or None.
+
+    Judged from the parameters alone, so mock mode refuses the same calls instead of
+    rehearsing one the add-in answers with a refusal.  A bool is not a position:
+    ``isinstance(True, int)`` is True in Python, and writing ``True`` would land on
+    marker 1 while the caller thinks it asked for something else.
+    """
+    position = params.get("position")
+    feature_name = params.get("feature_name")
+    if position is None and feature_name is None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "set_timeline_position needs position or feature_name",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+    if position is not None and feature_name is not None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "set_timeline_position takes position or feature_name, not both",
+        )
+    whole = not isinstance(position, bool) and isinstance(position, int)
+    if position is not None and not whole:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "position must be a whole number of timeline entries",
+        )
+    return None
+
+
+def timeline_position_refusal(position: int, count: int) -> _hints.Refusal | None:
+    """The refusal a marker position outside ``0..count`` earns, or None.
+
+    The range depends on the design, so the count is passed in rather than looked up:
+    the handler hands over the real one and mock mode its own, and the message is the
+    same sentence either way.
+    """
+    if 0 <= position <= count:
+        return None
+    return _hints.Refusal(
+        "INVALID_INPUT",
+        f"position {position} is outside this timeline: valid values are 0..{count}",
+    )
+
+
 def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """The refusal a ``trim_surface`` tool choice earns, or None when it has one.
 

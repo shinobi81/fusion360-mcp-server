@@ -45,6 +45,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "scale_body",
         "suppress_feature",
         "unsuppress_feature",
+        "set_timeline_position",
         # body ops
         "move_body",
         "boolean_operation",

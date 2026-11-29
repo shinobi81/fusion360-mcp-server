@@ -78,6 +78,22 @@ class TestParametricUndo:
         assert "suppressed" in result["note"].lower()
         assert result["timeline_count"] == 2
 
+    def test_the_note_names_the_tool_that_rolls_forward(self, rig):
+        """The note used to send a caller to execute_code, and to the wrong claim.
+
+        Measured on 2706.1.17: creating a feature while rolled back inserts it at the
+        marker and keeps the later entries - a chain of three survived an insert. So
+        the note must name ``set_timeline_position`` and must not say a rolled-back
+        creation discards what follows.
+        """
+        _, handler = rig(FakeDesign(features=2))
+
+        note = handler.undo()["note"]
+
+        assert "set_timeline_position" in note
+        assert "execute_code" not in note
+        assert "discard" not in note.lower()
+
     def test_does_not_use_the_async_ui_command(self, rig):
         design, handler = rig(FakeDesign(features=2))
 

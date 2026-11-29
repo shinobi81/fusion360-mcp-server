@@ -53,6 +53,8 @@ from ._rules import (
     surface_tool_refusal,
     symmetry_line_refusal,
     target_body_refusal,
+    timeline_position_refusal,
+    timeline_selector_refusal,
 )
 from .hints import Refusal
 from .hints import classify as _classify
@@ -61,6 +63,14 @@ from .hints import classify as _classify
 # the add-in's, imported by the package, so mock mode cannot attach deltas to a
 # command real mode treats as read-only.
 _MUTATION_MOCKS = MUTATION_COMMANDS
+
+#: Mutations whose answer *removes* something, so the synthetic "body appeared" deltas
+#: would claim the opposite of what happened: ``undo`` and ``set_timeline_position``
+#: roll the timeline back, which can hide every body, and ``delete_feature`` removes
+#: one.  A caller reading growth here would learn the reverse of the truth.
+_NO_SYNTHETIC_DELTAS: frozenset[str] = frozenset(
+    {"undo", "set_timeline_position", "delete_feature"}
+)
 
 #: The box mock's one body occupies - ``_MOCK_DELTAS`` grows into it, and the unchanged
 #: deltas below sit on it.
@@ -166,7 +176,7 @@ def mock_command(command_type: str, params: dict[str, Any] | None = None) -> dic
         result["ok"]
         and command_type in _MUTATION_MOCKS
         and "deltas" not in result
-        and command_type != "undo"
+        and command_type not in _NO_SYNTHETIC_DELTAS
     ):
         deltas = dict(
             _NO_CHANGE_DELTAS if command_type == "execute_code" else _MOCK_DELTAS
@@ -1565,6 +1575,75 @@ def _get_timeline(p: dict) -> dict:
     }
 
 
+def _timeline_selector_error(p: dict) -> dict | None:
+    """The add-in's refusal of a ``set_timeline_position`` selector, or None.
+
+    The choice is the caller's argument, not something Fusion decides, so mock mode
+    judges it with the same function the handler does: echoing an accepted call here
+    would rehearse a call the add-in refuses.
+    """
+    refusal = timeline_selector_refusal(p)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _timeline_position_error(p: dict, count: int) -> dict | None:
+    """The add-in's refusal of a marker position outside ``0..count``, or None.
+
+    A non-integer position is the selector rule's to refuse, so it answers None here
+    rather than comparing a string against a range.
+    """
+    position = p.get("position")
+    if isinstance(position, bool) or not isinstance(position, int):
+        return None
+    refusal = timeline_position_refusal(position, count)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _set_timeline_position(p: dict) -> dict:
+    """The envelope ``set_timeline_position`` answers, over the mock's four entries."""
+    if refused := _timeline_selector_error(p):
+        return refused
+    count = len(_MOCK_TIMELINE)
+    name = p.get("feature_name")
+    if name is not None:
+        if name not in _MOCK_TIMELINE:
+            return _refusal_error(
+                Refusal(
+                    "NAME_NOT_FOUND",
+                    f"Feature '{name}' not found in timeline",
+                    hints=(
+                        "Call get_timeline for the timeline names and their indexes.",
+                    ),
+                )
+            )
+        # A name places the marker *after* the entry, so the entry stays applied.
+        marker = _MOCK_TIMELINE.index(name) + 1
+    else:
+        if refused := _timeline_position_error(p, count):
+            return refused
+        asked = p.get("position")
+        # The selector rule refused a non-integer position and the range rule above
+        # refused one outside 0..count, so what is left is a whole number in range.
+        assert isinstance(asked, int) and not isinstance(asked, bool)
+        marker = asked
+    previous = count
+    return {
+        "moved": marker != previous,
+        "previous_marker_position": previous,
+        "marker_position": marker,
+        "direction": (
+            "none" if marker == previous else "back" if marker < previous else "forward"
+        ),
+        "timeline_count": count,
+        "feature_at_cursor": _MOCK_TIMELINE[marker - 1] if marker else None,
+        "bodies_visible": 1,
+    }
+
+
 def _suppress_feature(p: dict) -> dict:
     return {
         "feature_name": p.get("feature_name", "Feature1"),
@@ -2084,6 +2163,7 @@ _DISPATCH: dict[str, Any] = {
     "project_geometry": _project_geometry,
     # timeline control
     "get_timeline": _get_timeline,
+    "set_timeline_position": _set_timeline_position,
     "suppress_feature": _suppress_feature,
     "unsuppress_feature": _unsuppress_feature,
     # surface operations

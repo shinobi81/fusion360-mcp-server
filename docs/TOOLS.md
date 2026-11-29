@@ -369,6 +369,7 @@ reported what it removed (#157)
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
 | `get_timeline` | ❌ no passing run yet — proof lands in this PR's live pass | — | Read the timeline: entries, applied state, health, marker |
+| `set_timeline_position` | ❌ no passing run yet — proof lands in this PR's live pass | — | Move the timeline marker to a position or a named feature, verified |
 
 <details><summary>Record</summary>
 

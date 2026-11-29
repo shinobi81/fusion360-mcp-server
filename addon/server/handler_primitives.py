@@ -11,6 +11,7 @@ from . import fusion_api as adsk
 from . import get_logger
 from . import hints as _hints
 from . import parameter_units as _param_units
+from . import rules as _rules
 
 log = get_logger("handler")
 
@@ -217,6 +218,120 @@ class PrimitiveCommands(_Contract):
             "items": self._timeline_entries(timeline)[:limit],
         }
 
+    @staticmethod
+    def _timeline_name_at(timeline, marker: int):
+        """The entry's name at *marker*, where a marker of n means n are applied."""
+        if not 0 < marker <= timeline.count:
+            return None
+        entity = getattr(timeline.item(marker - 1), "entity", None)
+        return getattr(entity, "name", "") or None
+
+    def _resolve_timeline_marker(self, timeline, position, feature_name) -> int:
+        """The marker position a selector asks for, or a ``NAME_NOT_FOUND`` refusal.
+
+        A name resolves to its entry's index + 1, so the named feature stays applied.
+        An entry with no entity has no name to match, so a group can never be named.
+        """
+        if feature_name is None:
+            return position
+        for row in self._timeline_entries(timeline):
+            if row["name"] and row["name"] == feature_name:
+                return int(row["index"]) + 1
+        raise _hints.Refusal(
+            "NAME_NOT_FOUND",
+            f"Feature '{feature_name}' not found in timeline",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+
+    def set_timeline_position(self, position=None, feature_name=None):
+        """Move the timeline marker, and prove the move by reading it back.
+
+        ``position`` counts applied features — 0 is before every one of them, ``count``
+        is all applied — which is Fusion's own meaning of ``markerPosition``.
+        ``feature_name`` resolves to that entry and places the marker *after* it, so the
+        named feature stays applied; "before feature X" is ``position`` = X's index.
+
+        The write is synchronous on 2706.1.17, so a mismatch on read-back is a real
+        failure and is reported as one rather than as a move nobody made.
+        """
+        refusal = _rules.timeline_selector_refusal(
+            {"position": position, "feature_name": feature_name}
+        )
+        if refusal is not None:
+            raise refusal
+
+        design = self._design()
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        marker = self._resolve_timeline_marker(timeline, position, feature_name)
+
+        refusal = _rules.timeline_position_refusal(marker, count)
+        if refusal is not None:
+            raise refusal
+
+        marker_before = timeline.markerPosition
+        bodies_visible = design.rootComponent.bRepBodies.count
+        if marker == marker_before:
+            return {
+                "moved": False,
+                "previous_marker_position": marker_before,
+                "marker_position": marker_before,
+                "direction": "none",
+                "timeline_count": count,
+                "feature_at_cursor": self._timeline_name_at(timeline, marker_before),
+                "bodies_visible": bodies_visible,
+            }
+
+        type_before = design.designType
+        timeline.markerPosition = marker
+        adsk.doEvents()
+        marker_after = timeline.markerPosition
+
+        if design.designType != type_before:
+            # A rollback that leaves direct mode is worse than the failure it reports:
+            # put the marker and the type back before saying anything.
+            try:
+                timeline.markerPosition = marker_before
+            except Exception as exc:
+                log.error("Could not restore the timeline marker: %s", exc)
+            try:
+                design.designType = type_before
+            except Exception as exc:
+                log.error(
+                    "Could not restore the design type after an aborted move: %s", exc
+                )
+            adsk.doEvents()
+            raise _hints.Refusal(
+                "FUSION_REFUSED",
+                f"Rolling the timeline to {marker} changed the design type; the "
+                "marker was restored.",
+                hints=(
+                    "If the design is stuck in direct mode, call "
+                    "set_design_type('parametric') first.",
+                ),
+            )
+
+        if marker_after != marker:
+            raise _hints.Refusal(
+                "FUSION_REFUSED",
+                f"The timeline marker did not move: asked {marker}, it reads "
+                f"{marker_after}.",
+                hints=(
+                    "Retry once; if the marker still does not move, Fusion's main "
+                    "thread is busy — check health, then move it in the UI.",
+                ),
+            )
+
+        return {
+            "moved": True,
+            "previous_marker_position": marker_before,
+            "marker_position": marker_after,
+            "direction": "back" if marker_after < marker_before else "forward",
+            "timeline_count": count,
+            "feature_at_cursor": self._timeline_name_at(timeline, marker_after),
+            "bodies_visible": design.rootComponent.bRepBodies.count,
+        }
+
     def undo(self):
         """Step the design back one operation.
 
@@ -323,10 +438,10 @@ class PrimitiveCommands(_Contract):
             "timeline_count": timeline.count,
             "note": (
                 "Timeline stepped back one feature; it stays in the timeline "
-                "suppressed rather than being deleted. Rolling the marker "
-                "forward restores it (execute_code: "
-                "design.timeline.markerPosition = N) — but creating a new "
-                "feature while rolled back discards the suppressed ones."
+                "suppressed rather than being deleted. Roll it forward again with "
+                "set_timeline_position(position=N) — creating a feature while "
+                "rolled back inserts it at the marker and keeps the later "
+                "features (measured on 2706.1.17)."
             ),
         }
 

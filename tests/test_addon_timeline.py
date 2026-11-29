@@ -82,3 +82,102 @@ class TestGetTimeline:
             bound_handler(FakeDesign(design_type=DIRECT)).get_timeline()
 
         assert addon_hints.classify(raised.value)[0] == "DESIGN_TYPE_MISMATCH"
+
+
+class TestSetTimelinePosition:
+    def test_moves_the_marker_by_position_and_verifies_it(self, bound_handler):
+        design = FakeDesign(features=5)
+
+        out = bound_handler(design).set_timeline_position(position=2)
+
+        assert (
+            out["moved"],
+            out["previous_marker_position"],
+            out["marker_position"],
+        ) == (True, 5, 2)
+        assert out["direction"] == "back"
+        assert out["feature_at_cursor"] == "Feature2"
+        assert out["timeline_count"] == 5
+        assert design.marker_writes == [2]
+
+    def test_a_feature_name_places_the_marker_after_it(self, bound_handler):
+        out = bound_handler(FakeDesign(features=5)).set_timeline_position(
+            feature_name="Feature3"
+        )
+
+        # After, not before: the named feature stays applied, which is what a caller
+        # asking for "roll to Feature3" means ("before" is position = its index).
+        assert out["marker_position"] == 3
+        assert out["direction"] == "back"
+        assert out["feature_at_cursor"] == "Feature3"
+
+    def test_rolling_forward_reports_forward(self, bound_handler):
+        out = bound_handler(FakeDesign(features=3, marker=1)).set_timeline_position(
+            position=3
+        )
+
+        assert out["direction"] == "forward"
+
+    def test_moving_to_where_it_already_is_writes_nothing(self, bound_handler):
+        design = FakeDesign(features=3)
+
+        out = bound_handler(design).set_timeline_position(position=3)
+
+        assert out["moved"] is False
+        assert out["direction"] == "none"
+        assert design.marker_writes == []
+
+    def test_a_write_that_does_not_take_is_refused(self, bound_handler):
+        design = FakeDesign(features=3)
+        design.marker_ignores_write = True
+
+        with pytest.raises(RuntimeError, match="did not move") as raised:
+            bound_handler(design).set_timeline_position(position=1)
+
+        assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
+
+    def test_a_move_that_switches_design_type_is_rolled_back(self, bound_handler):
+        design = FakeDesign(features=3, marker_switches_type=True)
+
+        with pytest.raises(RuntimeError, match="changed the design type"):
+            bound_handler(design).set_timeline_position(position=1)
+
+        # The write, then the restore: a rollback that leaves direct mode is worse
+        # than the failure it reported.
+        assert design.marker_writes == [1, 3]
+        assert design.marker == 3
+
+    def test_an_out_of_range_position_is_refused_and_nothing_is_written(
+        self, bound_handler
+    ):
+        design = FakeDesign(features=3)
+
+        with pytest.raises(RuntimeError, match=r"0\.\.3") as raised:
+            bound_handler(design).set_timeline_position(position=4)
+
+        assert addon_hints.classify(raised.value)[0] == "INVALID_INPUT"
+        assert design.marker_writes == []
+
+    def test_an_unknown_feature_name_is_not_found(self, bound_handler):
+        with pytest.raises(RuntimeError, match="not found") as raised:
+            bound_handler(FakeDesign(features=2)).set_timeline_position(
+                feature_name="Nope"
+            )
+
+        assert addon_hints.classify(raised.value)[0] == "NAME_NOT_FOUND"
+
+    def test_a_direct_design_is_refused(self, bound_handler):
+        with pytest.raises(RuntimeError, match="no timeline") as raised:
+            bound_handler(FakeDesign(design_type=DIRECT)).set_timeline_position(
+                position=1
+            )
+
+        assert addon_hints.classify(raised.value)[0] == "DESIGN_TYPE_MISMATCH"
+
+    def test_an_entry_with_no_entity_is_skipped_by_name(self, bound_handler):
+        design = FakeDesign(features=2)
+        vars(design.timeline_entries[0]).pop("entity")
+
+        out = bound_handler(design).set_timeline_position(feature_name="Feature2")
+
+        assert out["marker_position"] == 2
