@@ -6,6 +6,8 @@ label that would break a row, and these tests pin the row it becomes.
 """
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -18,12 +20,20 @@ from scripts.tool_catalogue import GROUPS, build_of, load, passing_cases, valida
 # starts with `test`, and a name imported here is module-level here.
 from scripts.tool_catalogue import tested_of as is_tested
 
+#: The files this repository ships, for the rules a fixture cannot prove: the suite
+#: runs from the checkout, so a test may read what it ships.  ``tables``/``checker``
+#: find them from their own constants; these tests name one directly.
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS_MD = ROOT / "docs" / "TOOLS.md"
+EVIDENCE_JSON = ROOT / "docs" / "tool-evidence.json"
+
 
 def _catalog(**overrides):
     entry = {
         "tool": "fillet",
         "group": "Features",
         "order": 5,
+        "description": "Round the edges of a body",
         "cases": [
             {
                 "case": "four top edges at r=0.3",
@@ -112,6 +122,7 @@ class TestValidate:
                 "tool": "chamfer",
                 "group": "Features",
                 "order": 5,
+                "description": "Chamfer the edges of a body",
                 "cases": [{"case": "one edge", "tested": False, "note": "not run"}],
             }
         )
@@ -142,6 +153,26 @@ class TestValidate:
         errors = validate(catalog, {"fillet"})
 
         assert any("control" in error for error in errors), errors
+
+    def test_a_missing_description_is_an_error(self):
+        catalog = _catalog()
+        del catalog["tools"][0]["description"]
+
+        errors = validate(catalog, {"fillet"})
+
+        assert any("fillet: no description" in error for error in errors), errors
+
+    def test_a_blank_description_is_an_error(self):
+        errors = validate(_catalog(description="   "), {"fillet"})
+
+        assert any("fillet: no description" in error for error in errors), errors
+
+    def test_a_control_character_in_a_description_is_refused(self):
+        errors = validate(_catalog(description="Round the\nedges"), {"fillet"})
+
+        assert any(
+            "description carries a control character" in error for error in errors
+        ), errors
 
     def test_a_tested_flag_that_is_not_a_bool_is_an_error(self):
         catalog = _catalog()
@@ -299,7 +330,11 @@ def _pipe_columns(line):
 
 class TestRender:
     def test_the_table_carries_the_five_columns_and_one_line_per_case(self):
-        text = render_group(_catalog(), "Features")
+        catalog = _catalog()
+        # The entry states no description, so the cell is `tools.py`'s text for that
+        # tool rather than a second copy in the data.
+        del catalog["tools"][0]["description"]
+        text = render_group(catalog, "Features")
 
         assert _cells(text.splitlines()[0]) == [
             "Tool",
@@ -312,8 +347,6 @@ class TestRender:
         assert cells[1] == "✅"
         assert cells[2] == "2706.1.17"
         assert cells[3] == "✅ four top edges at r=0.3"
-        # The fixture entry states no description, so the cell is `tools.py`'s text for
-        # that tool rather than a second copy in the data.
         assert cells[4].startswith("Round edges of a body")
 
     def test_an_all_failed_tool_renders_untested_and_dash(self):
@@ -368,8 +401,11 @@ class TestRender:
         assert cell.endswith("… and 2 more (see `docs/tool-evidence.json`)")
 
     def test_descriptions_may_be_injected(self):
+        catalog = _catalog()
+        del catalog["tools"][0]["description"]
+
         text = render_group(
-            _catalog(), "Features", descriptions={"fillet": "A test description"}
+            catalog, "Features", descriptions={"fillet": "A test description"}
         )
 
         assert _cells(_row(text, "fillet"))[4] == "A test description"
@@ -534,6 +570,32 @@ def test_the_committed_document_matches_the_committed_data(capsys):
     assert "the tables match the catalogue" in capsys.readouterr().out
 
 
+def test_the_real_catalogue_leaves_exactly_one_tool_untested():
+    """`AGENTS.md` says one tool is a backlog; a second would be drift."""
+    catalog = load(EVIDENCE_JSON)
+
+    untested = [entry["tool"] for entry in catalog["tools"] if not is_tested(entry)]
+
+    assert untested == ["auto_constrain"]
+
+
+#: A rendered block's first marker: the whole line, as ``sync`` matches it.
+_START_MARKER = re.compile(r"^<!-- catalogue:start (.+) -->$", re.MULTILINE)
+
+
+def test_the_documents_sections_are_the_declared_groups_in_order():
+    """``GROUPS`` claims to be the document's sections in file order.
+
+    Nothing else checks the document itself: a section moved, renamed or dropped while
+    ``GROUPS`` kept the old order would render every table into a pair the reader no
+    longer expects, and the sync would still exit 0.  Only a marker at the start of a
+    line counts - a prose mention of the pair sits mid-line.
+    """
+    document = TOOLS_MD.read_text(encoding="utf-8")
+
+    assert _START_MARKER.findall(document) == list(GROUPS)
+
+
 def _checked(tmp_path, monkeypatch, catalog):
     """A catalogue on disk, pointed at by the checker's own constant."""
     path = tmp_path / "tool-evidence.json"
@@ -613,3 +675,11 @@ class TestCheckProven:
         )
 
         assert checker.not_probed({}, catalog) == []
+
+    def test_the_real_catalogue_has_no_placeholder_note(self):
+        """The placeholder rule is this script's own, so the shipped file is its gate.
+
+        ``validate`` refuses an untested case with no note; the one rule it leaves out
+        is a note that is there and says nothing, which is what a real file can carry.
+        """
+        assert checker.main([]) == 0

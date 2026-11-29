@@ -3,15 +3,16 @@
 ``docs/TOOLS.md`` records, per tool, which Fusion answered it and what it answered, and
 that record is the table's evidence — the reason ``scripts/check_proven.py`` exists.  It
 lives here as data (``docs/tool-evidence.json``) rather than as four hand-typed cells in
-a markdown row, because three of the columns are *derived* from the same facts:
+a markdown row, because two of the columns are *derived* from the same facts, and so is
+the tool's state:
 
 * ``Tested`` — does the tool have a case a real Fusion answered?
 * ``Build`` — the ``app.version`` of the newest such case.
 * the tool's state — ``proven`` or ``unproven``, which follows from the first two.
 
-``passing_cases`` sorts once and ``tested_of``/``build_of`` read it, so the three
-columns cannot disagree with each other or with the case list a reader can see.  Nothing
-in the rendered table is stored twice.
+``passing_cases`` sorts once and ``tested_of``/``build_of`` read it, so the two
+columns and the state cannot disagree with each other or with the case list a reader
+can see.  Nothing in the rendered table is stored twice.
 
 This module is the data model: load, validate and derive.  Nothing here writes a file,
 so what the table says is decided before anything is rendered.
@@ -62,7 +63,8 @@ _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 #: ``2706`` names no build anybody can point at.
 _BUILD_RE = re.compile(r"\d+(?:\.\d+)+")
 
-#: A label reaches a markdown row, so a newline or tab in one breaks the table it is in.
+#: A label or a description reaches a markdown row, so a newline or tab in one breaks
+#: the table it is in.
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -75,10 +77,12 @@ def passing_cases(entry: dict) -> list[dict]:
     """The entry's cases a real Fusion answered, newest ``date`` first.
 
     Ties on ``date`` break by ``pr`` descending, so a re-measurement on the same day is
-    the one that names the build.  A case that does not say ``tested: true`` is not a
-    pass, and an entry with no cases at all has none.  A pass carries ``date`` and
-    ``pr`` — ``validate`` is what makes that true — so the sort indexes them rather
-    than inventing a default that would place an unrecorded case somewhere.
+    the one that names the build; a tie on both keeps the entry's own order, since
+    ``sorted`` is stable, so the case listed first is the one that names it.  A case
+    that does not say ``tested: true`` is not a pass, and an entry with no cases at all
+    has none.  A pass carries ``date`` and ``pr`` — ``validate`` is what makes that true
+    — so the sort indexes them rather than inventing a default that would place an
+    unrecorded case somewhere.
     """
     passed = [case for case in entry.get("cases", []) if case.get("tested") is True]
     return sorted(passed, key=lambda case: (case["date"], case["pr"]), reverse=True)
@@ -114,9 +118,9 @@ def validate(catalog: dict, tool_names: set[str]) -> list[str]:
     """Every problem the catalogue has, one sentence each, in a stable order.
 
     The order is the order a reader fixes them in: the entries that should not exist or
-    do not, then each entry's group and order, then each case, then the declaration of
-    the groups themselves.  An empty list means the catalogue can be rendered as it
-    stands.
+    do not, then each entry's group, order and description, then each case, then the
+    declaration of the groups themselves.  An empty list means the catalogue can be
+    rendered as it stands.
 
     The declaration is checked, not the population: a group with no entry is legal —
     a fixture with one tool declares all eighteen — while a JSON that disagrees with
@@ -145,6 +149,16 @@ def validate(catalog: dict, tool_names: set[str]) -> list[str]:
 
     rows: dict[tuple[object, object], str] = {}
     for name, entry in zip(names, entries, strict=True):
+        description = entry.get("description")
+        if not isinstance(description, str) or not description.strip():
+            problems.append(
+                f"{name}: no description — a row shows the short text a caller scans"
+            )
+        elif _CONTROL_RE.search(description):
+            problems.append(
+                f"{name}: its description carries a control character — a row is one "
+                "line"
+            )
         group = entry.get("group")
         # ``declared`` is keyed by name, so a hand-typed list or object would raise
         # ``TypeError: unhashable type`` there instead of being reported.

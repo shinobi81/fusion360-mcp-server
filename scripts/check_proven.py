@@ -26,6 +26,10 @@ catalogue is then out of date, not wrong). It is a subset on purpose: most mutat
 cannot be smoke-called without arguments, and a mutation's evidence is a measured
 envelope in a PR body, not something this script can reproduce. A *tested* tool it sends
 no call to is reported as not probed, never as passing.
+
+Two of those probes touch the session: ``cam_list_setups`` activates the Manufacture
+workspace, and ``render_view`` repositions the camera for its capture and restores it
+before returning.
 """
 
 from __future__ import annotations

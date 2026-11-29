@@ -595,11 +595,6 @@
           "case": "radius above half an edge",
           "tested": false,
           "note": "`3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE -   The fillet/chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191)"
-        },
-        {
-          "case": "tapered face",
-          "tested": false,
-          "note": "never exercised — named in the design's example, no envelope captured"
         }
       ]
     },
