@@ -563,6 +563,17 @@ class TestCheckProven:
             problems
         )
 
+    def test_a_malformed_pass_is_reported_rather_than_raised(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # A pass with no date: `tested_of` indexes the field the case is missing, so a
+        # summary derived before the problems are printed raises over the sentence that
+        # names the problem instead of printing it.
+        _checked(tmp_path, monkeypatch, _catalog(cases=[{"case": "x", "tested": True}]))
+
+        assert checker.main([]) == 1
+        assert "needs a date" in capsys.readouterr().err
+
     def test_live_mismatch_when_the_catalog_says_untested_and_the_call_answers(self):
         catalog = _catalog(
             cases=[{"case": "all", "tested": False, "note": "not exercised"}]

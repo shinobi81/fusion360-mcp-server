@@ -147,9 +147,8 @@ def _send(connection, tool: str, params: dict) -> dict:
 
     Three exceptions, because the client raises all three: ``FusionError`` for a
     structured refusal, ``ConnectionError`` when a *read-only* command's retries are
-    exhausted - a wedged main thread, which is exactly the case where the catalogue's
-    own problems still deserve printing - and ``ValueError`` when the reply line is not
-    JSON.
+    exhausted - a wedged main thread, which is a failed probe rather than a reason to
+    traceback out of one - and ``ValueError`` when the reply line is not JSON.
     """
     from fusion360_mcp.connection import FusionError
 
@@ -167,7 +166,8 @@ def _send(connection, tool: str, params: dict) -> dict:
 
 def probe(host: str | None, port: int | None) -> dict[str, dict] | None:
     """Send the read-only calls to Fusion; return tool -> its reply, or None if there is
-    no add-in to ask.  ``main`` prints the catalogue's own problems either way."""
+    no add-in to ask.  ``main`` probes only a catalogue ``check`` found no problems in,
+    because every verdict below is read off the state those problems would spoil."""
     from fusion360_mcp.connection import Fusion360Connection
 
     if host is not None and port is not None:
@@ -237,6 +237,13 @@ def not_probed(replies: dict[str, dict], catalog: dict) -> list[str]:
     ]
 
 
+def _report_problems(problems: list[str]) -> None:
+    """The problem sentences and their count, on stderr."""
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    print(f"{len(problems)} problem(s)", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Validate docs/tool-evidence.json against the tools."
@@ -259,6 +266,14 @@ def main(argv: list[str] | None = None) -> int:
 
     catalog = _MODEL.load(JSON_PATH)
     problems = check(catalog)
+    if problems:
+        # Reported before anything is derived from the catalogue: `tested_of` indexes a
+        # pass's `date`, which is what a malformed pass lacks, so a summary derived
+        # first would raise over the sentences that name the problem.  `--live` waits
+        # for a valid catalogue too - a probe's verdicts are read off the same state.
+        _report_problems(problems)
+        return 1
+
     entries = catalog.get("tools", [])
     tested = sum(1 for entry in entries if _MODEL.tested_of(entry))
     print(
@@ -278,10 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                 "--live could not reach Fusion; the catalogue was checked alone"
             )
 
-    for problem in problems:
-        print(problem, file=sys.stderr)
     if problems:
-        print(f"{len(problems)} problem(s)", file=sys.stderr)
+        _report_problems(problems)
         return 1
     print(json.dumps({"entries": len(entries), "tested": tested, "ok": True}))
     return 0
