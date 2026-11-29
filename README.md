@@ -26,7 +26,9 @@ uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.12.1' fusio
 claude mcp add fusion360 -- uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.12.1' fusion360-mcp-server --mode socket
 ```
 
-Then call `ping` — `{"ok": true, "status": "pong"}` means you are connected.
+Then call `health` — `{"ok": true, "app_version": "2706.1.17", …}` means the add-in is
+running, and it names the document and how many commands are queued. `ping` is the cheaper
+liveness check; `health` is the one to paste into a bug report.
 
 Requirements: Python 3.14+ ([uv](https://docs.astral.sh/uv/) installs it for you),
 Autodesk Fusion 360, and any MCP client (Claude Code, Codex, Cursor, VS Code, …).
@@ -34,7 +36,7 @@ Autodesk Fusion 360, and any MCP client (Claude Code, Codex, Cursor, VS Code, �
 ## What it can do
 
 101 tools in 18 groups — the full catalogue with descriptions is in
-**[docs/TOOLS.md](docs/TOOLS.md)**.
+**[docs/TOOLS.md](docs/TOOLS.md)**. The rows below are a sample.
 
 | Group | Examples |
 | --- | --- |
@@ -47,9 +49,22 @@ Autodesk Fusion 360, and any MCP client (Claude Code, Codex, Cursor, VS Code, �
 | Construction | `create_construction_plane`, `create_construction_axis`, `create_ucs` |
 | Assembly | `create_component`, `add_joint`, `set_joint_value`, `create_rigid_group` |
 | Inspection | `measure_distance`, `measure_angle`, `check_interference`, `get_physical_properties` |
-| CAM | `cam_create_setup`, `cam_create_operation`, `cam_post_process` |
+| CAM | `cam_create_setup`, `cam_create_operation`, `cam_generate_toolpath`, `cam_post_process` |
 | Import / export | `import_mesh`, `export_stl`, `export_step`, `export_f3d`, `export_view_sheet` |
 | Perception & code | `render_view` (PNG of the viewport), `execute_code` |
+| Health & diagnostics | `health` (app version, document, queue depth), `report_issue` |
+
+### Reporting a failure without leaving the chat
+
+`report_issue` turns a failure the session recorded into a GitHub issue, under your own
+credentials and only with your consent. The first call is a draft: it returns the exact
+title and body that would be filed — the session's calls in order, the failing one marked,
+the envelope and the environment — plus a `draft_id`. Only a second call carrying that id
+and `confirmed=true` files it. Personal paths, the machine name and the user name are
+scrubbed first, and everything removed is counted under **Redacted:**. It files through
+`gh` if that is authenticated, else through `GH_TOKEN`/`GITHUB_TOKEN`, and otherwise hands
+back a prefilled GitHub form link, so a machine with no credential ends with an artefact
+rather than an error.
 
 ## How it works
 
@@ -69,6 +84,13 @@ Step 1 of the Quick start copies the add-in out of the release's wheel into Fusi
 AddIns folder; pass `--addin-dir PATH` to install it somewhere else. Start it with
 **Shift+S → Add-Ins → Fusion360MCP → Run**. Set it to run at startup so the port is there
 when your client connects.
+
+**Run step 1 from the tag you point your client at.** The add-in and the server are a
+pair: `--install-addon` copies the add-in out of that same wheel, so two different tags
+leave two halves that nothing checks against each other, and the symptom of a mismatch is
+a refusal that reads like a bug. Each release publishes the wheel, the sdist, an
+[SBOM](https://github.com/shinobi81/fusion360-mcp-server/releases) and a sigstore
+test-build-provenance attestation for exactly this reason.
 
 **Working on the add-in.** From a clone, `./scripts/install-addon.sh` symlinks `addon/`
 into Fusion's AddIns directory, so edits are picked up on the next add-in restart. A
@@ -207,7 +229,7 @@ call is safe.
 ## Development
 
 ```bash
-uv sync --dev --locked          # deps; refuses a stale lock
+uv sync --locked                # deps; refuses a stale lock
 uv run pytest -q                 # full suite, no Fusion needed
 uv run ruff check src/ tests/ fuzz/ addon/ scripts/    # lint (what CI runs)
 uv run ruff format --check src/ tests/ fuzz/ scripts/  # format gate (what CI runs)
@@ -240,7 +262,9 @@ questions belong in this repo's
 reports go through [SECURITY.md](SECURITY.md).
 
 If you are an AI coding agent, read [AGENTS.md](AGENTS.md) — commands, conventions and
-boundaries in one place. [llms.txt](llms.txt) is the index for crawlers.
+boundaries in one place. [llms.txt](llms.txt) is the index for crawlers, and
+[CHANGELOG.md](CHANGELOG.md) is what changed between tags — read it before upgrading a
+pin.
 
 ## Acknowledgements
 
