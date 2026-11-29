@@ -39,22 +39,22 @@ explains most of the system's design:
 | `src/fusion360_mcp/server.py` | MCP surface: stdio transport, tools, resources, prompts, result formatting |
 | `src/fusion360_mcp/connection.py` | TCP client, newline-delimited JSON, per-command timeouts |
 | `src/fusion360_mcp/tools.py` | tool schemas — the contract agents read |
-| `src/fusion360_mcp/hints.py` | error-kind table (generated from the add-in's by `scripts/sync_mirrors.py`) |
-| `src/fusion360_mcp/_mutation_commands.py` | mutation set, the no-op exemptions and their judgement (generated the same way) |
-| `src/fusion360_mcp/_rules.py` | validation the add-in and mock mode share: refusals, and the sketch-plane `z` note (generated the same way) |
+| `src/fusion360_mcp/hints.py` | error-kind table, imported from the add-in's by `_canonical.py` |
+| `src/fusion360_mcp/_mutation_commands.py` | mutation set, the no-op exemptions and their judgement (imported the same way) |
+| `src/fusion360_mcp/_rules.py` | validation the add-in and mock mode share: refusals, and the sketch-plane `z` note (imported the same way) |
 | `src/fusion360_mcp/mock.py` | `--mode mock` responses, so the envelope is testable without Fusion |
 | `addon/server/socket_server.py` | listener, per-client threads, framing, malformed-input handling |
 | `addon/server/event_bridge.py` | CustomEvent bridge and the work queue |
 | `addon/server/command_handler.py` | the composed `CommandHandler`: `HandlerBase` plus one class per domain, declaring no command itself |
 | `addon/server/handler_base.py` | dispatch (`__init__`, `execute_command`), the attribute tables, and every helper two domains call |
 | `addon/server/handler_*.py` | one module per domain — the list is `COMMAND_MODULES` in `event_bridge.py` — holding its commands and the helpers only they call |
-| `addon/server/{hints,rules,mutation_commands}.py` | the canonical error table, validation rules and mutation set; every `src/` copy above is generated from these |
+| `addon/server/{hints,rules,mutation_commands}.py` | the canonical error table, validation rules and mutation set; each `src/` module above imports its file by path |
 
 `addon/` and `src/` are separate installables: the add-in is copied into Fusion's AddIns
-directory and cannot import from the package, which is why the hint table, the mutation
-list and the validation rules exist twice — each `src/` copy is generated from the add-in's
-file, and the generated mirror check (`tests/test_addon_sync.py`, `sync_mirrors.py
---check`) fails on a stale one.
+directory and cannot import from the package, so `src/fusion360_mcp/_canonical.py` finds
+the add-in's `server/` directory and imports the three tables through it — beside the
+package inside a wheel, two levels above `src/` in a checkout. They are one object, not
+a copy, and `tests/test_shared_tables.py` fails if a copy ever comes back.
 
 ## The error envelope
 
@@ -67,8 +67,7 @@ Failures are data, not exceptions:
 `error_kind` comes from `hints.py`: a raised `Refusal` carries its own kind and only
 asks the table for hints, while any other exception is matched by regex against its text,
 in order — first match wins. Adding a failure mode means adding a rule to
-`addon/server/hints.py` and running `uv run python scripts/sync_mirrors.py` to regenerate
-`src/fusion360_mcp/hints.py`, plus a test; several kinds exist purely so an agent can
+`addon/server/hints.py`, plus a test; several kinds exist purely so an agent can
 branch instead of parsing prose (`TIMEOUT`, `NOT_ENTITLED`, `DESIGN_TYPE_MISMATCH`).
 
 Mutations additionally carry `deltas` (body count, mass, bbox before/after) so a no-op

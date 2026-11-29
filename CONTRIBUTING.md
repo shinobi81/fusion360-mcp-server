@@ -73,9 +73,8 @@ Guidelines that actually get followed here:
   command list and `tools.py` drift apart.
 - **Errors are data.** Return `{"ok": false, "error_kind": ..., "hints": [...]}`, don't
   raise through the bridge. New failure modes get a rule in `addon/server/hints.py` — the
-  canonical table, since the add-in cannot import this package — then
-  `uv run python scripts/sync_mirrors.py` regenerates `src/fusion360_mcp/hints.py`.
-  `tests/test_addon_sync.py` fails while the generated copy is stale.
+  canonical table, since the add-in cannot import this package — which
+  `src/fusion360_mcp/hints.py` imports by path, so there is no second copy to drift.
 - **Units are centimetres.** Fusion's internal unit. Not millimetres.
 
 ## Commit messages
