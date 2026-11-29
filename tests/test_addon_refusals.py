@@ -6,8 +6,8 @@ keeps it.  The table stays for Fusion's own messages, which arrive as plain exce
 and plain strings and have no kind to state.
 
 These import the canonical module (``addon.server.hints``) rather than the package's
-name for it: this is the module the add-in raises from, and importing the file here
-gives it a ``Refusal`` class of its own.  ``fusion360_mcp.hints`` reaches the same file
+name for it: this is the file the add-in raises from, and importing it here gives the
+test a ``Refusal`` class of its own.  ``fusion360_mcp.hints`` reaches the same file
 through a shim, so a test that used that name would classify the shim's class, not the
 add-in's.  Reached through the module object, not by name, because ``reload_handler``
 re-executes that module and replaces the class — a by-name import kept pointing at the

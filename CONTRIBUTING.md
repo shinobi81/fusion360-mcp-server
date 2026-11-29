@@ -73,9 +73,9 @@ Guidelines that actually get followed here:
   command list and `tools.py` drift apart.
 - **Errors are data.** Return `{"ok": false, "error_kind": ..., "hints": [...]}`, don't
   raise through the bridge. New failure modes get a rule in `addon/server/hints.py` — the
-  canonical table, since the add-in cannot import this package; `src/fusion360_mcp/hints.py`
-  imports it by path, so there is no second copy to drift, and
-  `tests/test_shared_tables.py` fails if one comes back.
+  canonical table, since the add-in cannot import this package;
+  `src/fusion360_mcp/hints.py` imports it by path, so there is no second copy to drift,
+  and `tests/test_shared_tables.py` fails if the two ever become two objects.
 - **Units are centimetres.** Fusion's internal unit. Not millimetres.
 
 ## Commit messages

@@ -584,7 +584,7 @@ def test_the_export_target_refusal_keeps_both_sentences(params, message):
     assert str(refusal) == message
 
 
-def test_the_package_rules_carries_the_same_validation():
+def test_the_package_rules_carry_the_same_validation():
     """The package's ``_rules`` reaches the add-in's file; this pins the behaviour.
 
     The two module objects hold two ``Refusal`` classes, so only the text is

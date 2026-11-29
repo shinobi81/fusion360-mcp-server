@@ -991,8 +991,8 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
 
 #: What ``int()`` raises for a value that is not an index.  A tuple in a name,
 #: not ``except (TypeError, ValueError):``: ``addon/`` is exempt from ``ruff format``
-#: (Fusion's interpreter is older than ``requires-python``), so nothing rewrites this
-#: file today - but the formatter once did, and its PEP 758 pass produces
+#: (Fusion's interpreter is older than ``requires-python``), so the gates we run never
+#: touch it - but the formatter once did, and its PEP 758 pass produces
 #: ``except TypeError, ValueError:``, which Fusion rejects.
 #: ``tests/test_addon_sources.py`` fails the suite on that form, which is what keeps
 #: the parentheses.

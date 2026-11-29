@@ -12,8 +12,8 @@ from ._canonical import adopt
 
 if TYPE_CHECKING:
     # For the checker only: these names arrive at runtime through ``adopt`` below.
-    # ``import *`` skips ``_hints``, the sibling module ``rules.py`` builds its
-    # refusals with, so it is bound by name here.
+    # ``import *`` skips ``_hints``, the sibling module ``rules.py`` builds its refusals
+    # with, so it is bound by name here; `tests/test_shared_tables.py` reads it.
     from addon.server import rules as _canonical_rules
     from addon.server.rules import *  # noqa: F403
 

@@ -736,7 +736,7 @@ def test_the_edge_selection_enum_agrees_in_all_three_places():
     """The schema advertises the validator's set, not a second copy of it.
 
     Three places read one tuple: the add-in's ``rules.EDGE_SELECTIONS`` refuses an
-    unknown selection, the package's ``_rules`` is that same module object, and
+    unknown selection, the package's ``_rules`` executes that same file, and
     ``tools.py`` reads it for the schema enum — so a fifth selection is one edit, and
     mock mode refuses it because it refuses with the same function.
     """

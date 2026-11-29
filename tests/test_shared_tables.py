@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import importlib
+import os
 import subprocess
 import sys
 import tomllib
@@ -122,11 +124,79 @@ def test_a_refusal_rules_builds_is_the_class_hints_classifies():
 
 
 def test_the_shim_keeps_its_own_identity_so_a_reload_reexecutes_it():
-    """``_SKIP`` names the four keys a namespace copy must not steal."""
+    """``_SKIP`` names the four keys ``adopt`` must not steal from the shim."""
     assert hints.__name__ == "fusion360_mcp.hints"
-    assert hints.__spec__ is not None
-    assert hints.__spec__.name == "fusion360_mcp.hints"
-    assert hints.__loader__ is not None
+    assert hints.__package__ == "fusion360_mcp"
+    assert hints.__spec__ is not None and hints.__spec__.name == "fusion360_mcp.hints"
+
+    importlib.reload(hints)
+
+    assert hints.classify is _canonical.load("hints").classify, "reload lost the table"
+
+
+def test_the_type_gate_is_configured_for_the_canonical_tables():
+    """The two strings the checker needs; the probe below proves they work."""
+    configuration = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    assert configuration["tool"]["mypy"]["mypy_path"] == ["$MYPY_CONFIG_FILE_DIR"]
+
+    shims = {
+        "hints": "hints.py",
+        "rules": "_rules.py",
+        "mutation_commands": "_mutation_commands.py",
+    }
+    for name, filename in shims.items():
+        path = REPO_ROOT / "src" / "fusion360_mcp" / filename
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        guarded = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.If) and _is_type_checking(node.test)
+        ]
+        imported = [
+            statement.module
+            for block in guarded
+            for statement in block.body
+            if isinstance(statement, ast.ImportFrom)
+        ]
+        assert f"addon.server.{name}" in imported, path
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    """``TYPE_CHECKING`` or ``typing.TYPE_CHECKING`` - both mean the same thing."""
+    if isinstance(test, ast.Name):
+        return test.id == "TYPE_CHECKING"
+    return isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+
+
+def test_the_type_gate_sees_the_tables_rather_than_any():
+    """`ignore_missing_imports` turns a table into `Any` and still prints Success."""
+    probe = (
+        "from fusion360_mcp.hints import _KIND_HINTS, classify;"
+        "reveal_type(classify);"
+        "reveal_type(_KIND_HINTS)"
+    )
+
+    done = subprocess.run(
+        [sys.executable, "-m", "mypy", "-c", probe],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "MYPYPATH": "src"},
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "def (exc: BaseException | str) -> tuple[str, list[str]]" in done.stdout
+    assert "dict[str, tuple[str, ...]]" in done.stdout, done.stdout
+
+
+def test_a_shallow_package_dir_is_refused_the_same_way():
+    """`server_dir` refuses by name, whatever the depth of the path it is handed."""
+    with pytest.raises(ImportError) as refused:
+        _canonical.server_dir(Path("/a"))
+
+    message = str(refused.value)
+    assert "addon" in message
+    assert str(Path("/a").resolve() / "addon" / "server") in message
 
 
 def test_every_name_the_canonical_module_exports_is_the_shims_object():
@@ -138,42 +208,3 @@ def test_every_name_the_canonical_module_exports_is_the_shims_object():
             if key in _canonical._SKIP:
                 continue
             assert getattr(shim, key) is value, (name, key)
-
-
-def test_the_type_gate_can_see_the_canonical_tables():
-    """Without these four strings mypy answers ``Any`` and the gate stays green."""
-    configuration = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
-    assert configuration["tool"]["mypy"]["mypy_path"] == ["$MYPY_CONFIG_FILE_DIR"]
-
-    shims = {
-        "hints": REPO_ROOT / "src" / "fusion360_mcp" / "hints.py",
-        "rules": REPO_ROOT / "src" / "fusion360_mcp" / "_rules.py",
-        "mutation_commands": REPO_ROOT
-        / "src"
-        / "fusion360_mcp"
-        / "_mutation_commands.py",
-    }
-    for name, path in shims.items():
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        guarded = [
-            node
-            for node in tree.body
-            if isinstance(node, ast.If)
-            and isinstance(node.test, ast.Name)
-            and node.test.id == "TYPE_CHECKING"
-        ]
-        imported = [
-            statement.module
-            for block in guarded
-            for statement in block.body
-            if isinstance(statement, ast.ImportFrom)
-        ]
-        assert f"addon.server.{name}" in imported, path
-
-
-def test_a_shallow_package_dir_is_refused_the_same_way():
-    """`server_dir` refuses by name, whatever the depth of the path it is handed."""
-    with pytest.raises(ImportError) as refused:
-        _canonical.server_dir(Path("/a"))
-
-    assert "addon" in str(refused.value)

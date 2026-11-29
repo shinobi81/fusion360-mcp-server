@@ -54,8 +54,8 @@ explains most of the system's design:
 `addon/` and `src/` are separate installables: the add-in is copied into Fusion's AddIns
 directory and cannot import from the package, so `src/fusion360_mcp/_canonical.py` finds
 the add-in's `server/` directory and imports the three tables through it — beside the
-package inside a wheel, beside `src/` in a checkout. They are one object, not a copy, and
-`tests/test_shared_tables.py` fails if a copy ever comes back.
+package inside a wheel, beside `src/` in a checkout. They are one object, not a copy,
+and `tests/test_shared_tables.py` fails if the two ever become two objects.
 
 ## The error envelope
 
