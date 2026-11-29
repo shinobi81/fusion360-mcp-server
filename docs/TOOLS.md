@@ -105,7 +105,7 @@ min/max/size/center
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `new_document` | ✅ created an active parametric design document | 2706.1.17 | Create a design document and make it active — the way in from a cold start |
+| `new_document` | ✅ created an active parametric design document | 2706.1.17 | Create a design document and make it active — the way in from a cold start; a document made in Fusion's UI is not the same thing and rejects `addNewComponent` |
 | `save_document` | ✅ refused an untitled document with no name (nothing written) | 2706.1.17 | Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored` |
 | `get_design_type` | ✅ answered `parametric` with `design_type_id` | 2706.1.17 | Check if the design is parametric or direct |
 | `set_design_type` | ✅ switched parametric -> direct -> parametric | 2706.1.17 | Switch design type (parametric/direct recovery) |
