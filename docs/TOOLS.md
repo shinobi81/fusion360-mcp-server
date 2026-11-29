@@ -30,7 +30,9 @@ Each row is one tool, across five columns:
   from the cases, never typed.
 - **Build** — the `app.version` the newest passing case answered on, or `—` when there
   is no passing case to name.
-- **Use cases** — one line per case, `✅` or `❌`, with an optional `— <why>` note.
+- **Use cases** — one line per case, `✅` or `❌`, with `— <why>` on every `❌`; a case
+  without one fails `scripts/check_proven.py`, and a `✅` prints only its label. Past
+  eight cases the cell clips, and the count points at `docs/tool-evidence.json`.
 - **Description** — what the tool does, in the short form a caller scans.
 
 `✅` means a passing envelope exists for that case, and the data file says when, against

@@ -81,8 +81,9 @@ can demonstrate is not one to merge.
    and the connection read; `tests/test_addon_sync.py` fails while any mirror is stale
 5. Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`
 6. A case in `docs/tool-evidence.json` and the name in the index in this file — the
-   index is guarded, the description is not — carrying the label, the date, the build
-   and the PR from step 8, then `uv run python scripts/sync_tool_tables.py` to render
+   index is guarded, the description is not — carrying its `group` and `order`, plus the
+   label, the date, the build and the PR from step 8, then
+   `uv run python scripts/sync_tool_tables.py` to render
    `docs/TOOLS.md` from it
 7. A behavioural mock test (`tests/test_mock.py`); the tool count and each tool's argument
    count are pinned in `tests/test_tools.py`

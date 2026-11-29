@@ -19,7 +19,8 @@ loaded is part of the work, not an optional extra:
 - A round that touched `addon/` reloads the add-in (`scripts/reload_addin.py`) and
   re-probes at the new head before the next round.
 - An item that cannot be proven live stays **open**: name the call that is unproven and
-  why, and record it in the `Evidence` column of `docs/TOOLS.md`.
+  why, then add the case to `docs/tool-evidence.json` and run
+  `uv run python scripts/sync_tool_tables.py`.
 - If Fusion is down, the item stays open, recorded unproven, and the next item starts.
 
 ## The review loop
