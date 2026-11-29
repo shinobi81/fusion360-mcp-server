@@ -8,6 +8,7 @@ Supports ``--mode mock`` for testing without Fusion running.
 import json
 import logging
 import re
+import traceback
 from pathlib import Path
 
 import anyio
@@ -185,12 +186,14 @@ def _send(
             # The one route that never touches Fusion, and so the one place a raise
             # must not reach `call_tool`'s generic handler: that answers "make sure
             # Fusion 360 is running" and resets a connection this path never opened.
+            # The traceback is the one the hint tells the human to report, and a bare
+            # exception carries no text, so its type name stands in for one.
             return {
                 "ok": False,
                 "error_kind": "INTERNAL_ERROR",
-                "error_message": str(exc),
+                "error_message": str(exc) or type(exc).__name__,
                 "hints": list(_hints._KIND_HINTS["INTERNAL_ERROR"]),
-                "traceback": "",
+                "traceback": traceback.format_exc(),
             }
     try:
         result = _deliver(mode, command_type, params, host=host, port=port)

@@ -269,9 +269,25 @@ class TestSendJournals:
         assert result["ok"] is False
         assert result["error_kind"] == "INTERNAL_ERROR"
         assert result["error_message"] == "draft assembly failed"
+        assert "RuntimeError: draft assembly failed" in result["traceback"], (
+            "the hint tells the human to report the traceback, so it carries one"
+        )
         assert result["hints"] == list(hints._KIND_HINTS["INTERNAL_ERROR"])
         assert reset_calls == []
         assert reporting.journal() == []
+
+    def test_a_bare_exception_still_names_its_type(self, monkeypatch):
+        """``str(exc)`` is empty for a bare raise, which would read as no reason."""
+
+        def _raise(*_args, **_kwargs):
+            raise RuntimeError
+
+        monkeypatch.setattr(reporting, "handle", _raise)
+
+        result = _send("mock", "report_issue", {})
+
+        assert result["error_message"] == "RuntimeError"
+        assert "RuntimeError" in result["traceback"]
 
 
 class TestMockResources:

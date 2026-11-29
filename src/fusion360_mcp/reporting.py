@@ -12,8 +12,9 @@ shown to a human or leaves the process. Nothing leaves the process at all until 
 user confirms a draft (``confirmed=true`` with a live draft id), which ``handle`` —
 the two-phase gate at the end of this module — enforces.
 
-``build_draft`` turns the journal into the title and body a human approves: one scrub
-pass over the assembled text, so the agent's own prose is covered like the envelope.
+``build_draft`` turns the journal into the title and body a human approves: the body,
+the title and each returned step go through ``scrub`` once each, so the agent's own
+prose is covered like the envelope.
 
 ``file_issue`` files an approved draft through ``gh``, then a token, then nothing — the
 prefilled form link — so every outcome leaves the human a usable issue.
@@ -69,12 +70,13 @@ REDACTION_LABELS: dict[str, str] = {
 # relative and absolute forms alike, is named as a design path even when the path behind
 # it is a POSIX one. IGNORECASE because the extension of a `.F3D` on a case-insensitive
 # filesystem is the same design. The lookbehind keeps a root from being the tail of
-# something else: the drive form excludes `/` as well as `:`, since `X:/` after a slash
-# is still a path and `file:///D:/proj/Bob's Bracket.f3d` is one that must be scrubbed,
-# while the POSIX form excludes both, since its root is a bare `/` and the `//` of a URL
-# is not a path root. Only the POSIX form needs `:` to keep `https://x.test/a.f3d` a
-# URL: the drive form's `\w` already refuses the `s:/` of `https://`, and a `:` in front
-# of a drive root is a scheme's colon (`file:C:/proj/Bracket v3.f3d`), not the root's.
+# something else, and the two forms need different sets. The drive form excludes
+# `\w . ~ -` — the `s` of `https://` is the case that carries it — but deliberately
+# neither `/` nor `:`, since `X:/` after a slash is still a path
+# (`file:///D:/proj/Bob's Bracket.f3d`) and a `:` in front of a drive root is a scheme's
+# colon (`file:C:/proj/Bracket v3.f3d`), not the root's. The POSIX form excludes both,
+# since its root is a bare `/` and the `//` of a URL is not a path root; its `:` is what
+# keeps `https://x.test/a.f3d` a URL.
 _DESIGN_PATTERNS = (
     re.compile(
         r"(?<![\w.~-])(?:[A-Za-z]:[\\/]|~[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/]|file:(?://)?)"
@@ -89,11 +91,16 @@ _DESIGN_PATTERNS = (
 # `~` is excluded because the home pass already left it there on purpose — the tilde
 # says "under home" without saying whose. A UNC root is absolute too, and the server and
 # the share above the file name are network identity, so it is reduced the same way.
+# A directory with a space in it is the normal case on Windows (`My Client`,
+# `Autodesk Fusion 360`), so the directories above the file name stop at a quote or a
+# newline rather than at whitespace: a pattern that stopped at the first space would
+# leave the rest of the directory behind, which is the leak it exists to close.
 _PATH_PATTERNS = (
     re.compile(
-        r'(?<![~\w])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])[^\s"\']*[^\s"\'\\/]'
+        r"(?<![~\w])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])"
+        r'(?:[^"\n]*[\\/])?[^\s"\'\\/]*'
     ),
-    re.compile(r'(?<![\w.~:/-])/(?:[^/\s"\']+/)+[^\s"\'/\]]*'),
+    re.compile(r'(?<![\w.~:/-])/(?:[^"\n]*/)?[^\s"\'/\]]*'),
 )
 
 
@@ -115,37 +122,46 @@ def record(
     tree — with one exception, ``app_version``: one version string from ``health``,
     which the issue body needs to name the Fusion build.
     """
-    stored = {key: value for key, value in params.items() if key != "image_base64"}
-    app_version = str(result.get("app_version") or "") if result is not None else ""
+    # A journal entry is never worth failing a tool call over. This runs on the hot path
+    # of every routed call, outside any `try`: a raise here would reach `call_tool`'s
+    # generic handler and answer "make sure Fusion 360 is running" — plus a dropped
+    # connection — for a call that had already succeeded. A reply whose `hints` is not
+    # a list is such a raise (`list(7)`), and so is anything else unforeseen below.
+    try:
+        stored = {key: value for key, value in params.items() if key != "image_base64"}
+        app_version = str(result.get("app_version") or "") if result is not None else ""
 
-    if result is not None:
-        # A handler failure arrives as `ok: false` inside a successful reply, never as
-        # an exception: its envelope is the only place the add-in's traceback exists.
-        ok = result.get("ok") is not False
-        if not ok:
-            error_kind = str(result.get("error_kind") or "")
-            error_message = str(result.get("error_message") or "")
-            hints = list(result.get("hints") or [])
-            traceback_text = str(result.get("traceback") or "")
-    else:
-        ok = error_kind == ""
+        if result is not None:
+            # A handler failure arrives as `ok: false` inside a successful reply, never
+            # as an exception: its envelope is the only place the add-in's traceback
+            # exists.
+            ok = result.get("ok") is not False
+            if not ok:
+                error_kind = str(result.get("error_kind") or "")
+                error_message = str(result.get("error_message") or "")
+                hints = list(result.get("hints") or [])
+                traceback_text = str(result.get("traceback") or "")
+        else:
+            ok = error_kind == ""
 
-    if ok:
-        error_kind, error_message, hints, traceback_text = "", "", [], ""
+        if ok:
+            error_kind, error_message, hints, traceback_text = "", "", [], ""
 
-    entry: dict[str, Any] = {
-        "tool": tool,
-        "params": stored,
-        "ok": ok,
-        "error_kind": error_kind,
-        "error_message": error_message,
-        "hints": list(hints or []),
-        "traceback": traceback_text,
-        "ts": time.time(),
-    }
-    if app_version:
-        entry["app_version"] = app_version
-    _journal.append(entry)
+        entry: dict[str, Any] = {
+            "tool": tool,
+            "params": stored,
+            "ok": ok,
+            "error_kind": error_kind,
+            "error_message": error_message,
+            "hints": list(hints or []),
+            "traceback": traceback_text,
+            "ts": time.time(),
+        }
+        if app_version:
+            entry["app_version"] = app_version
+        _journal.append(entry)
+    except Exception:
+        return
 
 
 def journal() -> list[dict[str, Any]]:
@@ -547,6 +563,9 @@ FILE_TIMEOUT: float = 20.0
 _REASON_LIMIT = 500
 _ISSUE_URL = re.compile(r"https://\S+/issues/(\d+)")
 _NO_CREDENTIALS = "no gh on PATH and no GH_TOKEN or GITHUB_TOKEN"
+# The other way to hold no credential: `gh` is installed and `gh auth status` refused,
+# so there is something to fix that `_NO_CREDENTIALS` would send the human past.
+_NOT_AUTHENTICATED = "gh is not authenticated, and no GH_TOKEN or GITHUB_TOKEN is set"
 
 RunResult = subprocess.CompletedProcess[str]
 PostResult = tuple[int, dict[str, Any]]
@@ -635,10 +654,16 @@ def _not_filed(
 
 
 def _authenticated(run: Callable[[list[str]], RunResult], gh_path: str) -> bool:
-    """Whether ``gh auth status`` answers clean. A binary that cannot run is not."""
+    """Whether ``gh auth status`` answers clean. A binary that cannot run is not.
+
+    ``ValueError`` as well as ``OSError`` because ``subprocess.run(text=True)`` decodes
+    the child's output with the locale's encoding: a ``gh`` that writes a byte the
+    console's cp1252 cannot decode raises ``UnicodeDecodeError``, a ``ValueError``,
+    out of the run.
+    """
     try:
         return run([gh_path, "auth", "status"]).returncode == 0
-    except OSError, subprocess.SubprocessError:
+    except OSError, subprocess.SubprocessError, ValueError:
         return False
 
 
@@ -682,7 +707,7 @@ def file_issue(
                     body,
                 ]
             )
-        except (OSError, subprocess.SubprocessError) as error:
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
             return _not_filed(f"gh could not run: {error}", "gh", url)
         match = _ISSUE_URL.search(completed.stdout)
         if completed.returncode == 0 and match:
@@ -700,7 +725,10 @@ def file_issue(
 
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
-        return _not_filed(_NO_CREDENTIALS, "none", url)
+        # `gh_path` is set here, so `gh` is installed and its auth check refused: the
+        # reason names the thing the human can fix, which is not `gh`'s absence.
+        reason = _NOT_AUTHENTICATED if gh_path else _NO_CREDENTIALS
+        return _not_filed(reason, "none", url)
 
     try:
         status, answer = post(
@@ -869,7 +897,10 @@ def handle(
             post=post,
         )
 
-    if result.get("filed") and fingerprint:
-        _filed[fingerprint] = str(result.get("url") or "")
+    # An empty URL remembers nothing: a filing this session cannot name is not one the
+    # next draft may answer as already filed, so a second attempt is still allowed.
+    filed_url = str(result.get("url") or "")
+    if result.get("filed") and fingerprint and filed_url:
+        _filed[fingerprint] = filed_url
         _trim(_filed, FILED_LIMIT)
     return result

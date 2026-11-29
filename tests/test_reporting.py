@@ -79,6 +79,18 @@ class TestJournal:
 
         assert len(reporting.journal()) == 1
 
+    def test_a_non_iterable_hints_field_is_never_a_raise(self):
+        """`record` runs on every routed call's hot path, outside any `try`."""
+        reporting.record("ping", {}, result={"ok": True}, hints=7)
+
+        assert reporting.journal()[-1]["hints"] == [], "a success still records"
+
+        reporting.record("fillet", {}, result={"ok": False, "hints": 7})
+
+        assert reporting.journal()[-1]["tool"] == "ping", (
+            "an envelope the journal cannot read is dropped, not raised"
+        )
+
 
 class TestScrub:
     HOME = "C:\\Users\\bob"
@@ -211,6 +223,32 @@ class TestScrub:
 
         assert text == "import_mesh failed for notes.txt"
         assert "fileserver" not in text
+        assert counts == {"path": 1}
+
+    def test_a_path_in_a_directory_with_a_space_keeps_only_its_file_name(self):
+        """A client's name is the directory above the file (`My Client`), not a file."""
+        text, counts = reporting.scrub(
+            r"opened D:\Projects\My Client\x.py",
+            home=self.HOME,
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "opened x.py"
+        assert "My Client" not in text
+        assert counts == {"path": 1}
+
+    def test_a_shared_path_whose_share_has_a_space_keeps_only_its_file_name(self):
+        """The share name is network identity, and it can carry a space."""
+        text, counts = reporting.scrub(
+            r"import_mesh failed for \\fileserver\My Share\notes.txt",
+            home=self.HOME,
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "import_mesh failed for notes.txt"
+        assert "My Share" not in text
         assert counts == {"path": 1}
 
     def test_the_labels_cover_every_count_key(self):
@@ -720,6 +758,69 @@ class TestFiling:
         assert result["filed"] is False
         assert result["url"] == self.LINK
 
+    def test_gh_installed_but_unauthenticated_with_no_token_says_that(
+        self, monkeypatch
+    ):
+        """`gh` on PATH and `gh auth status` refused is not the same as no `gh`."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+        result = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            run=lambda args: _completed(1),
+        )
+
+        assert result["filed"] is False
+        assert result["via"] == "none"
+        assert "not authenticated" in result["reason"]
+        assert "no gh on PATH" not in result["reason"]
+
+    def test_a_gh_that_cannot_decode_its_output_is_not_an_exception(self, monkeypatch):
+        """`subprocess.run(text=True)` raises UnicodeDecodeError on a cp1252 console.
+
+        Both `gh` seams catch it: an auth check that raises leaves the call
+        unauthenticated, and a create that raises answers as a failed attempt.
+        """
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+        def undecodable(args):
+            raise UnicodeDecodeError("cp1252", b"\x81", 0, 1, "no mapping")
+
+        unauthenticated = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            run=undecodable,
+        )
+
+        assert unauthenticated["via"] == "none"
+        assert "not authenticated" in unauthenticated["reason"]
+
+        def run(args):
+            return (
+                _completed(0) if args[1:3] == ["auth", "status"] else undecodable(args)
+            )
+
+        created = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            run=run,
+        )
+
+        assert created["filed"] is False
+        assert created["via"] == "gh"
+        assert "could not run" in created["reason"]
+        assert created["url"] == self.LINK
+
     def test_gh_stderr_is_scrubbed_before_it_reaches_the_reason(self, monkeypatch):
         """gh's own config path names the account, and the human reads the reason."""
         from pathlib import Path
@@ -1063,6 +1164,98 @@ class TestHandle:
             "https://github.com/shinji/repo/issues/new?template=bug_report.yml&"
         )
         assert "GH_TOKEN" in result["reason"]
+
+    def test_the_body_and_title_filed_are_the_ones_the_draft_showed(self, monkeypatch):
+        """A re-read journal, or a swapped title and body, files unreviewed text."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        self._fail_once()
+        draft = reporting.handle(
+            {"expected": "a fillet"},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+        calls = []
+
+        # A call made after the draft was printed: a confirmation that reread the
+        # journal would file a body this human never saw.
+        reporting.record("ping", {"note": "later"}, result={"ok": True})
+        assert "later" not in draft["body"]
+
+        def run(args):
+            calls.append(args)
+            if args[1:3] == ["auth", "status"]:
+                return _completed(0)
+            return _completed(0, stdout="https://github.com/shinji/repo/issues/3\n")
+
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="socket",
+            repo="shinji/repo",
+            run=run,
+            post=_no_post,
+        )
+
+        argv = calls[-1]
+        assert result["filed"] is True
+        assert argv[argv.index("--title") + 1] == draft["title"]
+        assert argv[argv.index("--body") + 1] == draft["body"]
+
+    def test_the_token_post_carries_the_approved_body_and_title(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.setenv("GH_TOKEN", "t0ken")
+        self._fail_once()
+        draft = reporting.handle(
+            {"expected": "a fillet"},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+        posted = []
+
+        def post(url, payload, token):
+            posted.append(payload)
+            return 201, {
+                "html_url": "https://github.com/shinji/repo/issues/4",
+                "number": 4,
+            }
+
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="socket",
+            repo="shinji/repo",
+            run=_no_run,
+            post=post,
+        )
+
+        assert result["filed"] is True
+        assert posted == [{"title": draft["title"], "body": draft["body"]}]
+
+    def test_a_filing_that_names_no_url_is_not_remembered(self, monkeypatch):
+        """A URL-less filing cannot be shown again, so no draft may claim it."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.setenv("GH_TOKEN", "t0ken")
+        self._fail_once()
+        draft = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="socket",
+            repo="shinji/repo",
+            run=_no_run,
+            post=lambda *args: (201, {"number": 5}),
+        )
+        again = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        assert result["filed"] is True
+        assert result["url"] == ""
+        assert again["already_filed"] is None
 
     def test_reset_session_forgets_the_drafts_and_the_filings(self):
         self._fail_once()
