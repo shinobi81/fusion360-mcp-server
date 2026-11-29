@@ -969,6 +969,62 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
+    """The timeline mocks carry the fields real mode returns, or a rehearsal lies."""
+
+    def test_set_timeline_position_has_the_keys_real_mode_returns(self):
+        result = mock_command("set_timeline_position", {"position": 2})
+
+        assert set(result) == {
+            "moved",
+            "previous_marker_position",
+            "marker_position",
+            "direction",
+            "timeline_count",
+            "index",
+            "feature_at_cursor",
+            "bodies_visible",
+            "ok",
+            "mode",
+        }
+        assert result["index"] == 1
+        assert result["direction"] == "back"
+
+    def test_set_timeline_position_hides_every_body_at_position_zero(self):
+        """A rollback to 0 has nothing applied, so nothing is visible."""
+        result = mock_command("set_timeline_position", {"position": 0})
+
+        assert result["marker_position"] == 0
+        assert result["bodies_visible"] == 0
+
+    def test_delete_feature_has_the_keys_real_mode_returns(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature4"})
+
+        assert set(result) == {
+            "deleted",
+            "feature",
+            "index",
+            "timeline_count_before",
+            "timeline_count_after",
+            "previous_marker_position",
+            "marker_position",
+            "bodies_visible",
+            "also_deleted",
+            "ok",
+            "mode",
+        }
+        assert result["index"] == 3
+        assert (result["previous_marker_position"], result["marker_position"]) == (4, 3)
+
+    def test_a_cascade_delete_omits_the_marker_it_cannot_know(self):
+        """A last-entry delete is modelled; a cascade's counts are not invented."""
+        result = mock_command(
+            "delete_feature", {"feature_name": "Feature1", "allow_cascade": True}
+        )
+
+        assert result["deleted"] is True
+        assert "marker_position" not in result
+        assert "bodies_visible" not in result
+
     def test_delete_feature_last_entry(self):
         result = mock_command("delete_feature", {"feature_name": "Feature4"})
 
@@ -1650,27 +1706,3 @@ def test_the_mock_list_tools_floor_the_limit_like_the_handler(limit, expected):
 
     assert len(mock_command("list_faces", params)["faces"]) == expected
     assert len(mock_command("list_edges", params)["edges"]) == expected
-
-
-class TestMockTimelineShape:
-    """The mock envelope carries the fields real mode returns, or a rehearsal lies."""
-
-    def test_set_timeline_position_reports_the_entry_index(self):
-        result = mock_command("set_timeline_position", {"position": 2})
-
-        assert result["index"] == 1
-
-    def test_set_timeline_position_hides_every_body_at_position_zero(self):
-        """A rollback to 0 has nothing applied, so nothing is visible."""
-        result = mock_command("set_timeline_position", {"position": 0})
-
-        assert result["marker_position"] == 0
-        assert result["bodies_visible"] == 0
-
-    def test_delete_feature_reports_the_marker_and_the_body_count(self):
-        result = mock_command("delete_feature", {"feature_name": "Feature4"})
-
-        assert result["index"] == 3
-        assert result["previous_marker_position"] == 4
-        assert result["marker_position"] == 3
-        assert result["bodies_visible"] == 1

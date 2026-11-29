@@ -1525,7 +1525,9 @@ class FakeDesign:
         #: is a new design's state as far as anything here reads it.
         self.appearances = FakeAppearances()
         self.interference = FakeInterference(list(interferences))
-        self._timeline = FakeTimeline(self)
+        #: ``None`` models a parametric design that answers with no timeline object
+        #: — a state Fusion can be in and only a test creates.
+        self._timeline: FakeTimeline | None = FakeTimeline(self)
         self.rootComponent = FakeRoot(self, sketches, bodies, mesh_bodies)
         self.undo_commands_executed = 0
         #: ``design.analyses``: the typed sub-collections (section, zebra, draft...).
@@ -1536,8 +1538,8 @@ class FakeDesign:
         self.isValid = True
         self.compute_all_calls = 0
         self.marker_writes: list[int] = []
-        #: A marker write Fusion accepts but does not apply — the state a caller must be
-        #: able to tell apart from a move, because a read-back is the only proof.
+        #: A marker write Fusion accepts but does not apply — the state a caller must
+        #: be able to tell apart from a move, because a read-back is the only proof.
         self.marker_ignores_write = False
         self.parentDocument = type("FakeDocument", (), {"name": "fake-design"})()
         self.exportManager = FakeExportManager()
@@ -1567,7 +1569,9 @@ class FakeDesign:
     def timeline(self) -> FakeTimeline:
         if self.timeline_raises:
             raise RuntimeError("3 : this is not a parametric design")
-        return self._timeline
+        # The declared shape is the normal one: a test that sets ``_timeline`` to
+        # None exercises the odd case without widening the property's type.
+        return cast(FakeTimeline, self._timeline)
 
     def computeAll(self) -> None:
         """Counted rather than simulated: a re-compute is observable, its effect not.

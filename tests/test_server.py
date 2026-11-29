@@ -379,24 +379,49 @@ class TestToolAnnotations:
                 assert ann["destructiveHint"] is False
 
     def test_idempotent_tools(self):
-        """The third annotation, pinned like the other two.
+        """The third annotation, pinned for every tool like the other two.
 
-        Without this, a tool whose second call lands on a different state can carry
-        `idempotentHint` and nothing notices — `delete_feature` is the case that
-        matters: its second call is `NAME_NOT_FOUND`, so it must never be idempotent.
+        Both directions, because a one-sided check leaves most tools unjudged: a tool
+        whose second call lands on a different state must not carry `idempotentHint`
+        (`delete_feature`'s second call is `NAME_NOT_FOUND`), and every read-only tool
+        plus the setters that land on the same state must.
         """
         from fusion360_mcp.tools import TOOLS
 
-        not_idempotent = {"delete_all", "delete_feature", "delete_parameter"}
+        read_only = {
+            "health",
+            "get_scene_info",
+            "get_object_info",
+            "list_edges",
+            "list_faces",
+            "get_bounding_box",
+            "list_components",
+            "get_parameters",
+            "get_physical_properties",
+            "measure_distance",
+            "measure_angle",
+            "check_interference",
+            "compare_meshes",
+            "ping",
+            "cam_list_setups",
+            "cam_list_operations",
+            "cam_get_operation_info",
+            "get_design_type",
+            "render_view",
+            "get_timeline",
+        }
+        idempotent = read_only | {
+            "set_parameter",
+            "set_appearance",
+            "set_color",
+            "set_design_type",
+            "rename_body",
+            "set_timeline_position",
+        }
 
         for t in TOOLS:
             ann = t["annotations"]
-            if t["name"] in not_idempotent:
-                assert ann["idempotentHint"] is False, f"{t['name']} is not idempotent"
-            elif t["name"] in ("set_timeline_position", "get_timeline"):
-                assert ann["idempotentHint"] is True, (
-                    f"{t['name']} should be idempotent"
-                )
+            assert ann["idempotentHint"] is (t["name"] in idempotent), t["name"]
 
     def test_annotations_in_mcp_tool_objects(self):
         from fusion360_mcp.tools import get_tool_list

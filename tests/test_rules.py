@@ -1530,6 +1530,20 @@ def test_the_delete_range_refusal_is_one_message_for_both_sides():
     assert mock._delete_index_error({"index": 2}, 3) is None
 
 
+def test_an_empty_timeline_is_refused_with_a_message_that_makes_sense():
+    """``0..-1`` is not a range, and mock mode cannot reach this branch.
+
+    ``_MOCK_TIMELINE`` is fixed at four entries, so this one is rules-only — which is
+    why the message itself is asserted rather than compared across the two sides.
+    """
+    refusal = rules.delete_index_refusal(0, 0)
+
+    assert refusal is not None
+    assert refusal.error_kind == "INVALID_INPUT"
+    assert "empty" in str(refusal)
+    assert "0..-1" not in str(refusal)
+
+
 def test_the_timeline_range_refusal_is_one_message_for_both_sides():
     """The range depends on the design, so the count is passed in, not looked up."""
     refusal = rules.timeline_position_refusal(4, 3)

@@ -18,11 +18,11 @@ from . import rules as _rules
 log = get_logger("handler")
 
 #: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  The enum
-#: has six values (measured on 2706.1.17 by reading the binding):
-#: 0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled_back, 5 unknown.  A rolled-back
-#: entry *can* report 4, and a design's own base features report no ``healthState`` at
-#: all (``None``, seen on five of them) — both are reported as the word they name, and
-#: anything outside this map is ``unknown`` rather than guessed.
+#: has six values, read from the binding on 2706.1.17: 0 healthy, 1 warning, 2 error,
+#: 3 suppressed, 4 rolled_back, 5 unknown.  Two shapes are captured in the live proof:
+#: entries behind the marker report 0 (healthy, *not* 4), and component-occurrence
+#: entries report no ``healthState`` at all (``None``), which is ``unknown``.  Nothing
+#: is guessed: an ordinal outside this map is ``unknown`` too.
 _HEALTH_WORDS: dict[int, str] = {
     0: "healthy",
     1: "warning",
@@ -176,12 +176,14 @@ class PrimitiveCommands(_Contract):
         timeline = design.timeline
         if timeline is None:
             # ``undo`` guards this too: a parametric design that answers None has no
-            # timeline, and an AttributeError here would classify as UNKNOWN.
+            # timeline, and an AttributeError here would classify as UNKNOWN.  The
+            # kind is FUSION_REFUSED because the design *is* parametric — telling the
+            # caller to call set_design_type('parametric') is advice that cannot help.
             raise _hints.Refusal(
-                "DESIGN_TYPE_MISMATCH",
-                "This design reports no timeline object.",
+                "FUSION_REFUSED",
+                "This design is parametric but reports no timeline object.",
                 hints=(
-                    "Open the design in Fusion and retry; if it persists, report it.",
+                    "Reopen the design in Fusion and retry; if it persists, report it.",
                 ),
             )
         return timeline
@@ -265,8 +267,9 @@ class PrimitiveCommands(_Contract):
     def set_timeline_position(self, position=None, feature_name=None):
         """Move the timeline marker, and prove the move by reading it back.
 
-        ``position`` counts applied features — 0 is before every one of them, ``count``
-        is all applied — which is Fusion's own meaning of ``markerPosition``.
+        ``position`` counts applied features — 0 is before every one of them,
+        ``count`` is all applied — which is Fusion's own meaning of
+        ``markerPosition``.
         ``feature_name`` resolves to that entry and places the marker *after* it, so the
         named feature stays applied; "before feature X" is ``position`` = X's index.
 
@@ -408,7 +411,7 @@ class PrimitiveCommands(_Contract):
                 hints=("Delete the group in the Fusion UI.",),
             )
 
-        name = self._timeline_name_at(timeline, target + 1) or ""
+        name = getattr(entity, "name", "") or ""
         followers = count - 1 - target
         if followers and not allow_cascade:
             plural = "entry" if followers == 1 else "entries"
@@ -559,11 +562,12 @@ class PrimitiveCommands(_Contract):
             "timeline_count": timeline.count,
             "note": (
                 "Timeline stepped back one feature; it stays in the timeline "
-                "rolled back rather than deleted, which get_timeline reports as "
-                "health: rolled_back (is_suppressed stays false). Roll it forward "
-                "again with set_timeline_position(position=N) — creating a feature "
-                "while rolled back inserts it at the marker and keeps the later "
-                "features (measured on 2706.1.17)."
+                "rather than being deleted, and get_timeline reports it as "
+                "applied: false, is_suppressed: false (measured 2706.1.17: those "
+                "rows read health: healthy, so do not read the marker's doing as "
+                "the entry's own flag). Roll it forward again with "
+                "set_timeline_position(position=N) — creating a feature while "
+                "rolled back inserts it at the marker and keeps the later features."
             ),
         }
 

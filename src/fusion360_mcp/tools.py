@@ -2096,7 +2096,8 @@ TOOLS: list[dict] = [
             "Move the timeline marker to a position or a named feature, so later "
             "features are rolled back out of the model (kept in the timeline, not "
             "deleted) or rolled forward in again. Verified by reading the marker "
-            "back"
+            "back. index in the reply is the 0-based entry the marker now sits "
+            "after, beside the 1-based marker_position"
         ),
         position={
             "type": "integer",
@@ -2120,7 +2121,9 @@ TOOLS: list[dict] = [
             "Delete one timeline feature. Refused by default when anything follows "
             "it, because Fusion deletes the dependent features silently and cannot "
             "undo it; allow_cascade=True accepts that, and the reply names every "
-            "entry the delete took with it"
+            "entry the delete took with it. index is the deleted entry's 0-based "
+            "position; previous_marker_position says whether the delete pulled the "
+            "marker back with it"
         ),
         feature_name={"type": "string", "description": ("Timeline entry to delete")},
         index={

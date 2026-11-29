@@ -88,11 +88,17 @@ class SceneCommands(_Contract):
             bodies.append(_row(root.bRepBodies.item(i)))
         # Measured on 2706.1.17: a design whose five bodies all sat in occurrences
         # answered bodies_count: 0 with an empty list, and a caller read that as an
-        # empty design.  ``_body_count`` is the same recursive count the mutation
-        # snapshot uses.
-        for occ in root.allOccurrences:
-            for i in range(occ.bRepBodies.count):
-                bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
+        # empty design.  The count below is derived from this list, not counted again:
+        # two walks can disagree, and a list that is shorter than its own count is the
+        # bug this replies to.
+        try:
+            for occ in root.allOccurrences:
+                for i in range(occ.bRepBodies.count):
+                    bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
+        except Exception as exc:
+            # ``allOccurrences`` can fail on an empty design; an unreadable subtree
+            # must not turn a read-only command into an exception.
+            log.debug("occurrence bodies not listed: %s", exc)
 
         sketches = []
         for i in range(root.sketches.count):
@@ -110,7 +116,7 @@ class SceneCommands(_Contract):
             "design_type": design.productType,
             "bodies": bodies,
             "sketches": sketches,
-            "bodies_count": self._body_count(),
+            "bodies_count": len(bodies),
             "sketches_count": root.sketches.count,
             "features_count": root.features.count,
             "timeline_count": self._timeline_count(design),
@@ -120,23 +126,36 @@ class SceneCommands(_Contract):
     def get_object_info(self, name: str):
         root = self._root()
 
-        # bodies
+        def _body_row(b, component=None):
+            return {
+                "found": True,
+                "type": "body",
+                "name": name,
+                "volume": b.volume,
+                "area": b.area,
+                "material": b.material.name if b.material else None,
+                "is_visible": b.isVisible,
+                "faces_count": b.faces.count,
+                "edges_count": b.edges.count,
+                "vertices_count": b.vertices.count,
+                "bounding_box": self._bbox_dict(b.boundingBox),
+                # Which component holds it — the same key get_scene_info reports, so a
+                # name copied from that list resolves to the body that carries it.
+                "component": component,
+            }
+
+        # bodies: the root's own, then every occurrence's — a name get_scene_info just
+        # listed must resolve here, and ``_body_or_index`` (list_edges/list_faces) has
+        # always walked occurrences too.
         for i in range(root.bRepBodies.count):
             b = root.bRepBodies.item(i)
             if b.name == name:
-                return {
-                    "found": True,
-                    "type": "body",
-                    "name": name,
-                    "volume": b.volume,
-                    "area": b.area,
-                    "material": b.material.name if b.material else None,
-                    "is_visible": b.isVisible,
-                    "faces_count": b.faces.count,
-                    "edges_count": b.edges.count,
-                    "vertices_count": b.vertices.count,
-                    "bounding_box": self._bbox_dict(b.boundingBox),
-                }
+                return _body_row(b)
+        for occ in root.allOccurrences:
+            for i in range(occ.bRepBodies.count):
+                b = occ.bRepBodies.item(i)
+                if b.name == name:
+                    return _body_row(b, occ.component.name)
 
         # sketches
         for i in range(root.sketches.count):

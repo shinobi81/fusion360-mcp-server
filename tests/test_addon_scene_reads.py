@@ -95,6 +95,9 @@ def test_get_object_info_of_a_body_reports_its_counts_and_box(bound_handler):
         "edges_count": 0,
         "vertices_count": 0,
         "bounding_box": {"min": [0.0, 0.0, 0.0], "max": [10.0, 4.0, 1.0]},
+        # Which component holds it: None is the root's own body, the same key
+        # get_scene_info's rows carry.
+        "component": None,
     }
 
 
@@ -577,3 +580,10 @@ def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler)
     assert "Nested" in [body["name"] for body in out["bodies"]]
     nested = next(body for body in out["bodies"] if body["name"] == "Nested")
     assert nested["component"] == "Housing"
+
+    # The name the scene just listed must resolve: a by-name read that only walks the
+    # root answers found: false for a body the caller was told about.
+    info = bound_handler(design).get_object_info("Nested")
+
+    assert info["found"] is True
+    assert info["component"] == "Housing"

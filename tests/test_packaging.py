@@ -1960,16 +1960,23 @@ def test_the_catalogue_guard_reads_only_the_name_column():
     assert _catalogue_names(page, 0, "Tool") == {"draw_circle"}
 
 
-#: Every surface that restates the tool count in prose.  The count is the registry's,
-#: so it is read from there rather than written down twice; #205 shipped with four of
-#: these still saying 101 after the registry reached 104, because nothing read them.
 def test_the_prose_tool_count_matches_the_registry():
+    """Every surface that restates the tool count says the registry's number.
+
+    The count is read from the registry rather than written down here; #205 shipped
+    with five strings still saying 101 after the registry reached 104 — two in
+    ``README.md``, one in ``docs/TOOLS.md``, two in ``tools.py``'s docstrings —
+    because nothing read them.  The interpolation means the next tool fails these too.
+    """
     from fusion360_mcp.tools import TOOLS
 
     count = len(TOOLS)
     surfaces = {
         "AGENTS.md": (f"({count} tools)", f"## Available tools ({count})"),
-        "README.md": (f"{count} tools over the",),
+        "README.md": (
+            f"{count} tools over the",
+            f"{count} tools in",
+        ),
         "docs/TOOLS.md": (f"All {count} tools this server exposes",),
         "src/fusion360_mcp/tools.py": (
             f"all {count} of them share",
@@ -1983,10 +1990,8 @@ def test_the_prose_tool_count_matches_the_registry():
 
 
 def test_the_prose_group_count_matches_the_index():
-    """``README.md`` advertises "N groups"; N is the rows in AGENTS.md's index."""
-    text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    start = text.index(CATALOGUE_HEADING)
-    section = text[start : text.find("\n## ", start)]
+    """``README.md`` advertises "N groups"; N is the rows of AGENTS.md's index."""
+    section = _catalogue_section((REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
     rows = [
         line
         for line in section.splitlines()

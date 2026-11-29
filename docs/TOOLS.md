@@ -63,7 +63,7 @@ The tables are not column-padded, so a row can be edited without touching its ne
 | ---- | ---- | ---- | ---- |
 | `ping` | ✅ answered `{status: pong}` | 2706.1.17 | Health check (instant, no Fusion API) |
 | `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
-| `get_scene_info` | ✅ reported a one-body parametric design's bodies | 2706.1.17 | Design name, bodies, sketches, features, camera |
+| `get_scene_info` | ✅ reported a 62-feature design's 5 bodies, each with the component that holds it (#205) | 2706.1.17 | Design name, bodies (root and per component, with `component`), sketches, features, camera |
 | `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox | 2706.1.17 | Detailed info about a named body or sketch |
 | `list_edges` | ✅ answered a box's twelve edges with index and midpoint | 2706.1.17 | A body's edges: index, endpoints, midpoint, length, curve type |
 | `list_faces` | ✅ answered a box's six faces with index | 2706.1.17 | A body's faces: index, surface type, planarity, area, centroid, and normal when planar |
@@ -82,7 +82,10 @@ hand-off and the depth it reads are pinned by `tests/test_addon_bridge.py`,
 `tests/test_addon_importable.py` and `tests/test_addon_scene_reads.py`
 
 **`get_scene_info`** — 2026-11-26, `2706.1.17`, #158: reported a one-body parametric
-design's bodies, counts and camera
+design's bodies, counts and camera; 2026-11-29, #205: reported all five bodies of a
+62-feature design, which live in occurrences, each row naming its component — before
+that it answered `bodies_count: 0` for the same design, because it counted only the
+root's own bodies
 
 **`get_object_info`** — 2026-11-26, `2706.1.17`, #158: answered a body's
 face/edge/vertex counts, volume and bbox
@@ -369,8 +372,8 @@ reported what it removed (#157)
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
 | `get_timeline` | ✅ read a 62-entry timeline at marker 62, and `limit=3` answered `truncated: true` (#205) | 2706.1.17 | Read the timeline: entries, applied state, health, marker |
-| `set_timeline_position` | ✅ rolled 62 → 30 → 62, each read back and `direction` reported (#205) | 2706.1.17 | Move the timeline marker to a position or a named feature, verified |
-| `delete_feature` | ✅ deleted a 7-entry timeline's last entry (#205)<br>❌ a mid-history name is refused by policy — `INVALID_INPUT`, naming the entries after it — unless `allow_cascade` (#205) | 2706.1.17 | Delete one timeline feature, refusing a silent cascade unless `allow_cascade` |
+| `set_timeline_position` | ✅ rolled 62 → 30 → 62, each read back, with `index`, `direction` and `bodies_visible` (#205) | 2706.1.17 | Move the timeline marker to a position or a named feature, verified; `index` is the 0-based entry it now sits after |
+| `delete_feature` | ✅ deleted a 5-entry timeline's last entry, `previous_marker_position` 5 → `marker_position` 4 (#205)<br>❌ a mid-history name is refused by policy — `INVALID_INPUT`, naming the entries after it — unless `allow_cascade` (#205) | 2706.1.17 | Delete one timeline feature, refusing a silent cascade unless `allow_cascade`; `index` is the deleted entry's 0-based position |
 
 <details><summary>Record</summary>
 

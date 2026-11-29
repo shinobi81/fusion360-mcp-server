@@ -213,9 +213,12 @@ def _health(_p: dict) -> dict:
 
 
 def _get_scene_info(_p: dict) -> dict:
+    # A summary on purpose: mock mode has no bodies to measure, so it reports names and
+    # a count instead of the per-body rows real mode builds from the model tree.
     return {
         "design_name": "MockDesign",
         "bodies": ["Body1"],
+        "bodies_count": 1,
         "sketches": ["Sketch1"],
         "features": ["Extrude1"],
         "components": ["RootComponent"],
@@ -1714,19 +1717,23 @@ def _delete_feature(p: dict) -> dict:
                 ),
             )
         )
-    return {
+    result = {
         "deleted": True,
         "feature": _MOCK_TIMELINE[target],
         "index": target,
         "timeline_count_before": count,
         "timeline_count_after": count - 1,
-        # The marker sits at the end of the mock's timeline, so deleting an entry it
-        # follows pulls it back — measured on 2706.1.17: 6 -> 5 on a 6-entry timeline.
-        "previous_marker_position": count,
-        "marker_position": count - 1,
-        "bodies_visible": 1 if count - 1 else 0,
         "also_deleted": [],
     }
+    if not followers:
+        # Only a last-entry delete is modelled: the marker sits at the end of the mock
+        # timeline, so deleting the entry it follows pulls it back — measured on
+        # 2706.1.17, 5 -> 4 on a 5-entry timeline.  A cascade would leave counts this
+        # state cannot know, so those fields are omitted rather than invented.
+        result["previous_marker_position"] = count
+        result["marker_position"] = count - 1
+        result["bodies_visible"] = 1 if count - 1 else 0
+    return result
 
 
 def _suppress_feature(p: dict) -> dict:

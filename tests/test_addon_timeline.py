@@ -82,11 +82,11 @@ class TestGetTimeline:
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
         """All six of Fusion's ``FeatureHealthStates``, measured on 2706.1.17.
 
-        4 is ``RolledBackFeatureHealthState``, which a rolled-back entry can report
-        (seen on two entries in a scratch document); others behind the same marker
-        report 0, and a design's base features report no ``healthState`` at all.  A
-        three-entry map called every one of those "unknown", which the live pass
-        caught.
+        4 is ``RolledBackFeatureHealthState``; the live capture shows entries behind
+        the marker reporting 0 (healthy), and component-occurrence entries reporting no
+        ``healthState`` at all.  A three-entry map called that ``None`` "unknown", and
+        would have called a real 4 the same thing — the enum has six values, so the map
+        carries six.
         """
         design = FakeDesign(features=1)
         design.timeline_entries[0].entity.healthState = state
@@ -201,6 +201,23 @@ class TestSetTimelinePosition:
         assert out["marker_position"] == 2
 
 
+def _cascade(design, *doomed):
+    """Make the first entry's delete take the rest with it, as Fusion's does.
+
+    The fake's own ``remove`` clamps the marker; these closures replace it wholesale,
+    so they clamp too — an unclamped marker would put the reply in a state the fake's
+    own ``set_marker`` refuses to create.
+    """
+
+    def remove():
+        for entry in doomed:
+            if entry in design.timeline_entries:
+                design.timeline_entries.remove(entry)
+        design.marker = min(design.marker, design.timeline_count)
+
+    doomed[0].entity._remove = remove
+
+
 class TestDeleteFeature:
     def test_the_last_entry_deletes_without_the_flag(self, bound_handler):
         design = FakeDesign(features=3)
@@ -212,7 +229,7 @@ class TestDeleteFeature:
         assert out["index"] == 2
         assert (out["timeline_count_before"], out["timeline_count_after"]) == (3, 2)
         # Measured on 2706.1.17: deleting the entry the marker sits after pulls the
-        # marker back with it (6 -> 5 on a 6-entry timeline).
+        # marker back with it (measured: 5 -> 4 on a 5-entry timeline).
         assert (out["previous_marker_position"], out["marker_position"]) == (3, 2)
         assert out["bodies_visible"] == design.rootComponent.bRepBodies.count
         assert out["also_deleted"] == []
@@ -246,15 +263,7 @@ class TestDeleteFeature:
         doomed = design.timeline_entries[0]
         follower = design.timeline_entries[1]
 
-        def remove():  # what Fusion does to a dependent, measured on 2706.1.17
-            design.timeline_entries.remove(doomed)
-            design.timeline_entries.remove(follower)
-            # Fusion pulls the marker in when entries under it go away, and the fake's
-            # own ``set_marker`` refuses a position past the end, so an unclamped marker
-            # here would put the reply in a state the fake cannot otherwise hold.
-            design.marker = min(design.marker, design.timeline_count)
-
-        doomed.entity._remove = remove
+        _cascade(design, doomed, follower)
 
         out = bound_handler(design).delete_feature(
             feature_name="Feature1", allow_cascade=True
@@ -367,12 +376,7 @@ class TestDeleteEdgeCases:
         design = FakeDesign(features=2)
         first, second = design.timeline_entries
 
-        def remove():
-            design.timeline_entries.remove(first)
-            design.timeline_entries.remove(second)
-            design.marker = min(design.marker, design.timeline_count)
-
-        first.entity._remove = remove
+        _cascade(design, first, second)
 
         out = bound_handler(design).delete_feature(index=0, allow_cascade=True)
 
@@ -402,12 +406,7 @@ class TestDeleteEdgeCases:
         first, second, _third = design.timeline_entries
         second.entity.name = "Feature1"
 
-        def remove():
-            design.timeline_entries.remove(first)
-            design.timeline_entries.remove(second)
-            design.marker = min(design.marker, design.timeline_count)
-
-        first.entity._remove = remove
+        _cascade(design, first, second)
 
         out = bound_handler(design).delete_feature(
             feature_name="Feature1", allow_cascade=True
@@ -416,6 +415,22 @@ class TestDeleteEdgeCases:
         assert out["also_deleted"] == ["Feature1"], (
             "the follower's name, once, even though it matches the target's"
         )
+
+    def test_a_parametric_design_that_reports_no_timeline_is_fusion_refused(
+        self, bound_handler
+    ):
+        """The design *is* parametric, so this cannot be DESIGN_TYPE_MISMATCH.
+
+        A caller branching on that kind would call set_design_type('parametric') — the
+        one thing that cannot help a design that already is.
+        """
+        design = FakeDesign(features=2, timeline_raises=False)
+        design._timeline = None
+
+        with pytest.raises(RuntimeError, match="no timeline object") as raised:
+            bound_handler(design).get_timeline()
+
+        assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
 
     def test_deleting_from_an_empty_timeline_says_so(self, bound_handler):
         """``0..-1`` is not a range; a fresh document has nothing to delete."""
