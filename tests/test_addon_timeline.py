@@ -82,11 +82,11 @@ class TestGetTimeline:
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
         """All six of Fusion's ``FeatureHealthStates``, read from the binding.
 
-        4 is ``RolledBackFeatureHealthState``; the live capture shows entries behind
-        the marker reporting 0 (healthy), and component-occurrence entries reporting no
-        ``healthState`` at all.  A three-entry map called that ``None`` "unknown", and
-        would have called a real 4 the same thing — the enum has six values, so the map
-        carries six.
+        The captures behind this (``live-proof.md``) show three of them behind a marker:
+        0 (healthy) after a move or an ``undo``, 4 (rolled_back) on a feature an insert
+        pushed behind it, and ``None`` on occurrence entries, which have no
+        ``healthState`` attribute.  A three-entry map called the last two "unknown", and
+        those are the two a caller needs to tell apart.
         """
         design = FakeDesign(features=1)
         design.timeline_entries[0].entity.healthState = state

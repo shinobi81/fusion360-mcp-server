@@ -19,11 +19,12 @@ log = get_logger("handler")
 
 #: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  The enum
 #: has six values, read from the binding on 2706.1.17: 0 healthy, 1 warning, 2 error,
-#: 3 suppressed, 4 rolled_back, 5 unknown.  What the artifacts in the live proof show:
-#: feature entries behind the marker report 0 (healthy, *not* 4), and occurrence
-#: entries have **no ``healthState`` attribute at all** (measured: five of them,
-#: attribute missing), which ``getattr`` turns into ``unknown``.  The rest comes from
-#: the binding, not from a call; an ordinal outside this map is ``unknown`` too.
+#: 3 suppressed, 4 rolled_back, 5 unknown.  Behind the marker an entry reports whatever
+#: Fusion says about it, and three shapes are captured: 0 (healthy) for most entries
+#: after a marker move or ``undo``; 4 (rolled_back) for a feature an insert pushed
+#: behind the marker; and occurrence entries have **no ``healthState`` attribute at
+#: all** (measured: five of them, attribute missing), which ``getattr`` turns into
+#: ``unknown``.  An ordinal outside this map is ``unknown`` too, rather than guessed.
 _HEALTH_WORDS: dict[int, str] = {
     0: "healthy",
     1: "warning",

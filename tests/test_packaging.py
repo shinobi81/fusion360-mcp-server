@@ -1963,12 +1963,11 @@ def test_the_catalogue_guard_reads_only_the_name_column():
 def test_the_prose_tool_count_matches_the_registry():
     """Every surface that restates the tool count says the registry's number.
 
-    The count is read from the registry rather than written down here; #205 shipped
-    with seven strings still saying 101 after the registry reached 104 — two in
-    ``README.md``, one in ``docs/TOOLS.md``, two in ``tools.py``'s docstrings, one in
-    ``llms.txt`` and one in the issue-template config — because nothing read them.  The
-    interpolation means the next tool fails these too, and the "no other number" pass
-    below catches a stale count in a sentence nobody thought to list.
+    The count is read from the registry rather than written down here.  #205 shipped
+    with stale 101s in every one of these files, and the exact tally changed twice
+    while the PR was under review — so this paragraph does not restate it.  The
+    interpolation fails the next tool; the "no other number" pass below catches a stale
+    count in a sentence nobody thought to list, which a listed-strings guard missed.
     """
     from fusion360_mcp.tools import TOOLS
 
@@ -1994,7 +1993,8 @@ def test_the_prose_tool_count_matches_the_registry():
 
         # Every "N tools" in the file, not only the strings listed above: a stale count
         # in a sentence nobody thought to list is exactly how llms.txt came to say 101
-        # in one paragraph and 104 in another.
+        # in one paragraph and 104 in another.  A file that mentions no count passes
+        # silently, which is why the needles above stay.
         numbers = {int(n) for n in re.findall(r"(\d+) tools", text)}
         assert numbers <= {count}, (path, numbers)
 

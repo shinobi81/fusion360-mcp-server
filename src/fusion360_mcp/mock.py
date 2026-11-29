@@ -1583,6 +1583,11 @@ def _get_timeline(p: dict) -> dict:
         "marker_feature": _MOCK_TIMELINE[-1],
         "truncated": len(_MOCK_TIMELINE) > limit,
         "items": items[:limit],
+        "note": (
+            "mock mode keeps no marker state: this marker is always the end of the "
+            "four-entry timeline, so a rehearsal of set_timeline_position is not "
+            "visible here afterwards"
+        ),
     }
 
 

@@ -976,7 +976,8 @@ class TestMockTimelineControl:
     inventing numbers a rehearsal would then trust.
     """
 
-    def test_set_timeline_position_has_the_keys_real_mode_returns(self):
+    def test_set_timeline_position_has_real_modes_keys_plus_its_mock_only_note(self):
+        """Real mode's eight keys, plus the note a stateless mock must disclose."""
         result = mock_command("set_timeline_position", {"position": 2})
 
         assert set(result) == {
@@ -1080,6 +1081,10 @@ class TestMockTimelineControl:
 
     def test_get_timeline(self):
         result = mock_command("get_timeline")
+
+        # The marker it reports is a fixture, not state: say so, or a rehearsal of
+        # set_timeline_position then get_timeline reads a fiction nobody flagged.
+        assert "keeps no marker state" in result["note"]
 
         assert result["timeline_count"] == 4
         assert result["marker_position"] == 4
