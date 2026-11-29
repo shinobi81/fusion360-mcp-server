@@ -736,8 +736,8 @@ def test_the_edge_selection_enum_agrees_in_all_three_places():
     """The schema advertises the validator's set, not a second copy of it.
 
     Three places read one tuple: the add-in's ``rules.EDGE_SELECTIONS`` refuses an
-    unknown selection, its generated mirror carries the same tuple, and ``tools.py``
-    imports that mirror for the schema enum — so a fifth selection is one edit, and
+    unknown selection, the package's ``_rules`` executes that same file, and
+    ``tools.py`` reads it for the schema enum — so a fifth selection is one edit, and
     mock mode refuses it because it refuses with the same function.
     """
     from addon.server import rules
@@ -861,10 +861,11 @@ def test_a_body_whose_edges_have_no_usable_range_says_that_not_no_edges(bound_ha
     message = str(raised.value)
     assert "no usable parameter range" in message
     assert "has no edges" not in message
-    # The add-on's own classify, not the package mirror's: this raises an
-    # `addon.server.hints.Refusal`, and the mirror's is a different class, so its
-    # `isinstance` check misses and the message is re-matched by regex instead —
-    # which reported INVALID_INPUT for a refusal typed GEOMETRY_UNSUPPORTED.
+    # The add-on's own classify, not the package shim's: this raises an
+    # `addon.server.hints.Refusal`, and the shim reaches the same file through a
+    # different module object, so its `isinstance` check misses and the message is
+    # re-matched by regex instead — which reported INVALID_INPUT for a refusal typed
+    # GEOMETRY_UNSUPPORTED.
     assert addon_hints.classify(raised.value)[0] == "GEOMETRY_UNSUPPORTED"
     # The table rule too, not only the raise site: the kind above comes from the
     # Refusal, so it would stay green with the rule reverted. Nothing in production

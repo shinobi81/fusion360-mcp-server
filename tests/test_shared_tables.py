@@ -1,0 +1,221 @@
+"""The package holds no copy of the add-in's tables: it imports the add-in's files."""
+
+from __future__ import annotations
+
+import ast
+import importlib
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from fusion360_mcp import _canonical, _mutation_commands, _rules, hints
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_the_checkout_copy_is_found_two_levels_above_the_package(tmp_path):
+    package = tmp_path / "src" / "fusion360_mcp"
+    package.mkdir(parents=True)
+    checkout = tmp_path / "addon" / "server"
+    checkout.mkdir(parents=True)
+    (checkout / "hints.py").touch()
+
+    assert _canonical.server_dir(package) == checkout
+
+
+def test_the_installed_copy_wins_when_both_exist(tmp_path):
+    package = tmp_path / "site-packages" / "fusion360_mcp"
+    installed = package / "addon" / "server"
+    installed.mkdir(parents=True)
+    (installed / "hints.py").touch()
+    checkout = tmp_path / "addon" / "server"
+    checkout.mkdir(parents=True)
+    (checkout / "hints.py").touch()
+
+    assert _canonical.server_dir(package) == installed
+
+
+def test_a_layout_with_neither_copy_is_refused_naming_both_paths(tmp_path):
+    package = tmp_path / "src" / "fusion360_mcp"
+    package.mkdir(parents=True)
+
+    with pytest.raises(ImportError) as refused:
+        _canonical.server_dir(package)
+
+    message = str(refused.value)
+    assert str(package / "addon" / "server") in message
+    assert str(tmp_path / "addon" / "server") in message
+
+
+def test_the_installed_layout_is_this_checkout():
+    assert _canonical.server_dir() == REPO_ROOT / "addon" / "server"
+
+
+def test_load_registers_the_add_in_under_a_private_namespace():
+    module = _canonical.load("hints")
+
+    assert module.__name__ == "fusion360_mcp._addon_server.hints"
+    assert module.__file__ is not None
+    assert Path(module.__file__).resolve() == (
+        REPO_ROOT / "addon" / "server" / "hints.py"
+    )
+    assert module is _canonical.load("hints"), "loaded twice"
+
+
+def test_adopt_copies_the_namespace_and_keeps_the_shims_identity():
+    namespace: dict[str, object] = {"__name__": "fusion360_mcp.synthetic"}
+
+    _canonical.adopt(namespace, "hints")
+
+    canonical = _canonical.load("hints")
+    assert namespace["classify"] is canonical.classify
+    assert namespace["_KIND_HINTS"] is canonical._KIND_HINTS
+    assert namespace["__name__"] == "fusion360_mcp.synthetic"
+
+
+def test_hints_is_the_canonicals_objects():
+    canonical = _canonical.load("hints")
+
+    assert hints.classify is canonical.classify
+    assert hints.Refusal is canonical.Refusal
+    assert hints._KIND_HINTS is canonical._KIND_HINTS
+
+
+def test_one_hints_module_whichever_entry_point_is_imported_first():
+    """The shim and the canonical module are one table, in a fresh interpreter.
+
+    The order cannot vary: importing ``fusion360_mcp.hints`` runs the package's
+    ``__init__``, which imports ``server``, which imports ``hints`` first.  What this
+    pins is that the second import site finds the same objects, not a second copy.
+    """
+    code = (
+        "import sys, fusion360_mcp.server, fusion360_mcp.hints as shim;"
+        "canonical = sys.modules['fusion360_mcp._addon_server.hints'];"
+        "assert shim.classify is canonical.classify;"
+        "assert shim.Refusal is canonical.Refusal"
+    )
+
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True
+    )
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_rules_and_the_mutation_set_are_the_canonicals_objects():
+    assert _rules.EDGE_SELECTIONS is _canonical.load("rules").EDGE_SELECTIONS
+    assert _rules.sketch_plane_z_note is _canonical.load("rules").sketch_plane_z_note
+
+    mutations = _canonical.load("mutation_commands")
+    assert _mutation_commands.MUTATION_COMMANDS is mutations.MUTATION_COMMANDS
+    assert _mutation_commands.no_op_warning is mutations.no_op_warning
+
+
+def test_a_refusal_rules_builds_is_the_class_hints_classifies():
+    """Two `Refusal` classes would send every refusal through the regex table."""
+    refusal = _rules._hints.Refusal("INVALID_INPUT", "why")
+
+    assert type(refusal) is hints.Refusal
+    assert hints.classify(refusal)[0] == "INVALID_INPUT"
+
+
+def test_the_shim_keeps_its_own_identity_so_a_reload_reexecutes_it():
+    """``_SKIP`` names the four keys ``adopt`` must not steal from the shim."""
+    assert hints.__name__ == "fusion360_mcp.hints"
+    assert hints.__package__ == "fusion360_mcp"
+    assert hints.__loader__ is not None
+    assert hints.__spec__ is not None and hints.__spec__.name == "fusion360_mcp.hints"
+
+    importlib.reload(hints)
+
+    assert hints.classify is _canonical.load("hints").classify, "reload lost the table"
+
+
+def test_the_type_gate_is_configured_for_the_canonical_tables():
+    """`mypy_path`'s entry and the three shims' ``TYPE_CHECKING`` imports.
+
+    That configuration is *sufficient* is the next test's job; this one pins what a
+    future edit would have to keep in place for it to work at all.
+    """
+    configuration = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    assert configuration["tool"]["mypy"]["mypy_path"] == ["$MYPY_CONFIG_FILE_DIR"]
+
+    shims = {
+        "hints": "hints.py",
+        "rules": "_rules.py",
+        "mutation_commands": "_mutation_commands.py",
+    }
+    for name, filename in shims.items():
+        path = REPO_ROOT / "src" / "fusion360_mcp" / filename
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        guarded = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.If) and _is_type_checking(node.test)
+        ]
+        imported = [
+            statement.module
+            for block in guarded
+            for statement in block.body
+            if isinstance(statement, ast.ImportFrom)
+        ]
+        assert f"addon.server.{name}" in imported, path
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    """``TYPE_CHECKING`` or ``typing.TYPE_CHECKING`` - both mean the same thing."""
+    if isinstance(test, ast.Name):
+        return test.id == "TYPE_CHECKING"
+    return isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+
+
+def test_the_type_gate_sees_the_tables_rather_than_any():
+    """`ignore_missing_imports` turns a table into `Any` and still prints Success.
+
+    Run from ``src/``, not the repository root: mypy puts the working directory on its
+    search path, so from the root ``addon.server.hints`` resolves even with no config at
+    all, and the probe would pass on the very deletion it exists to catch.  From
+    ``src/`` only ``mypy_path`` resolves it - the config is still found by walking up.
+    """
+    probe = (
+        "from fusion360_mcp.hints import _KIND_HINTS, classify;"
+        "reveal_type(classify);"
+        "reveal_type(_KIND_HINTS)"
+    )
+
+    done = subprocess.run(
+        [sys.executable, "-m", "mypy", "-c", probe],
+        cwd=REPO_ROOT / "src",
+        capture_output=True,
+        text=True,
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "def (exc: BaseException | str) -> tuple[str, list[str]]" in done.stdout, (
+        done.stdout
+    )
+    assert "dict[str, tuple[str, ...]]" in done.stdout, done.stdout
+
+
+def test_a_shallow_package_dir_is_refused_the_same_way():
+    """`server_dir` refuses by name, whatever the depth of the path it is handed."""
+    with pytest.raises(ImportError) as refused:
+        _canonical.server_dir(Path("/a"))
+
+    message = str(refused.value)
+    assert "addon" in message
+    assert str(Path("/a").resolve() / "addon" / "server") in message
+
+
+def test_every_name_the_canonical_module_exports_is_the_shims_object():
+    """A partial adoption would keep the suite green and lose most of a table."""
+    shims = {"hints": hints, "rules": _rules, "mutation_commands": _mutation_commands}
+
+    for name, shim in shims.items():
+        for key, value in vars(_canonical.load(name)).items():
+            if key in _canonical._SKIP:
+                continue
+            assert getattr(shim, key) is value, (name, key)

@@ -8,12 +8,12 @@ apply the same checks to answer with what the add-in would.  The messages live h
 once, with the ``error_kind`` each one already carried.
 
 Pure by design: no ``adsk``, no I/O, no import of the handler or of mock mode, so the
-server package can import its copy.
+server package can import this file directly.
 
 This file is canonical — the addon is installed into Fusion's AddIns folder at deploy
 time and cannot import from the MCP server package, so ``src/fusion360_mcp/_rules.py``
-is generated from it.  Edit here, then run ``uv run python scripts/sync_mirrors.py``; a
-hand edit in the ``src`` copy is overwritten.
+imports this file by path (see ``src/fusion360_mcp/_canonical.py``) instead of copying
+it.
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ MOCK_DIVERGENCES: dict[str, str] = {
 
 #: What a reply says for an operation created without a tool.  Fusion's own sentence
 #: (measured on 2706.1.17) is quoted rather than paraphrased, because it is what the
-#: caller's *next* call answers - and one string, mirrored into ``src``, is what keeps
+#: caller's *next* call answers - and one string, imported by ``src``, is what keeps
 #: mock mode and the handler from drifting apart on it.
 CAM_NO_TOOL_WARNING = (
     "No tool attached — generation answers 'Toolpath requires tool to be selected.' "
@@ -990,10 +990,12 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
 
 
 #: What ``int()`` raises for a value that is not an index.  A tuple in a name,
-#: not ``except (TypeError, ValueError):``, because ``src/fusion360_mcp/_rules.py``
-#: mirrors this file and is format-gated: ruff's PEP 758 pass rewrites the
-#: parenthesised form to ``except TypeError, ValueError:``, which Fusion's own
-#: interpreter rejects.
+#: not ``except (TypeError, ValueError):``: ``addon/`` is exempt from ``ruff format``
+#: (Fusion's interpreter is older than ``requires-python``), so the gates we run never
+#: touch it - but the formatter once did, and its PEP 758 pass produces
+#: ``except TypeError, ValueError:``, which Fusion rejects.
+#: ``tests/test_addon_sources.py`` fails the suite on that form, which is what keeps
+#: the parentheses.
 _INDEX_ERRORS = (TypeError, ValueError)
 
 

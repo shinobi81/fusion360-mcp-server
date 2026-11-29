@@ -70,9 +70,10 @@ backlog only shrinks: a row nobody can demonstrate is not a tool to merge.
    listed and a method with no name is unreachable
 2. Tool definition in `src/fusion360_mcp/tools.py` (`name` must match the command exactly)
 3. Mock handler in `src/fusion360_mcp/mock.py` + `_DISPATCH` entry
-4. Mutations also go in `addon/server/mutation_commands.py`, the one canonical set, then
-   `uv run python scripts/sync_mirrors.py` regenerates the `src/` mirror that mock mode
-   and the connection read; `tests/test_addon_sync.py` fails while any mirror is stale
+4. Mutations also go in `addon/server/mutation_commands.py`, the one canonical set; mock
+   mode and the connection read it through `src/fusion360_mcp/_mutation_commands.py`,
+   which imports that file by path — `tests/test_shared_tables.py` fails if the two ever
+   become two objects
 5. Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`
 6. A row in `docs/TOOLS.md` and the name in the index in this file — the index is
    guarded, the description is not — written by hand in four cells: one `Use cases` line
@@ -100,8 +101,8 @@ documented exception: a tool with its own client-side bound (`health`) needs a m
 - **All lengths are centimetres** — Fusion's internal unit. Not millimetres.
 - Wire format is newline-delimited JSON over TCP; `ping` never touches the Fusion API.
 - Errors are data (`ok: false`, `error_kind`, `hints`), never raised across the wire. A
-  new failure mode gets a rule in `addon/server/hints.py` — the canonical table — then
-  `uv run python scripts/sync_mirrors.py` regenerates `src/fusion360_mcp/hints.py`.
+  new failure mode gets a rule in `addon/server/hints.py` — the canonical table, which
+  `src/fusion360_mcp/hints.py` imports by path rather than copying.
 - A parameter the add-in can refuse from the parameters alone belongs in
   `addon/server/rules.py`, which the handler raises from and mock mode answers with: one
   message, one `error_kind`, both sides. `tests/test_rules.py` compares the two answers.
@@ -125,8 +126,8 @@ documented exception: a tool with its own client-side bound (`health`) needs a m
 - **Set the line ending explicitly.** `.gitattributes` puts text files on `eol=lf`,
   while `*.ps1`, `*.bat` and `*.cmd` are checked out with CRLF by policy (see that
   file). On Windows, text-mode writes turn every `\n` into CRLF in the working tree
-  while the blob stays LF. Pass `encoding="utf-8"` and `newline="\n"` as
-  `scripts/sync_mirrors.py` does — `newline="\r\n"` for those three suffixes. A file
+  while the blob stays LF. Pass `encoding="utf-8"` and `newline="\n"` —
+  `newline="\r\n"` for those three suffixes. A file
   read back with `newline=""`, or as bytes, keeps its CRLF, so leave `newline` at its
   default: `read_text(encoding="utf-8")`.
 

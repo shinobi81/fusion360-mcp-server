@@ -3,8 +3,8 @@ Which commands change the model.
 
 Every name here is snapshotted before and after it runs, so a mutation reports the body
 count, mass and bbox it produced and a read-only command reports none.  The set is also
-what mock mode attaches synthetic ``deltas`` to, through the generated mirror the server
-package imports.
+what mock mode attaches synthetic ``deltas`` to, through the module the server package
+imports.
 
 ``NO_OP_EXEMPT`` and ``no_op_warning`` are the second half of that judgement: which
 mutations' success those three measures *cannot* show - each with its reason - and the
@@ -13,9 +13,8 @@ mock mode both call it, so one call is judged one way in both.
 
 This file is canonical — the add-in is installed into Fusion's AddIns folder and
 cannot import from the MCP server package, so
-``src/fusion360_mcp/_mutation_commands.py`` is generated from it.  Edit here, then run
-``uv run python scripts/sync_mirrors.py``; a hand edit in the ``src`` copy is
-overwritten.
+``src/fusion360_mcp/_mutation_commands.py`` imports this file by path (see
+``src/fusion360_mcp/_canonical.py``) instead of copying it.
 """
 
 from __future__ import annotations

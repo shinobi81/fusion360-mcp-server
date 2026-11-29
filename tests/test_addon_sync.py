@@ -1,12 +1,9 @@
 """Drift guards: assert addon-side and package-side tables stay in agreement.
 
-The Fusion add-in is installed into Fusion's AddIns folder and cannot
-import from this package, so a couple of tables are duplicated:
+The add-in's hint table, validation rules and mutation set are imported by the package,
+not copied (``src/fusion360_mcp/_canonical.py``), so what is left to guard here is the
+pair still written in two places:
 
-* ``src/fusion360_mcp/hints.py``, ``src/fusion360_mcp/_mutation_commands.py`` and
-  ``src/fusion360_mcp/_rules.py`` are generated from the add-in's files by
-  ``scripts/sync_mirrors.py``; ``test_no_mirror_is_stale`` runs it with ``--check``,
-  and the header check reads that script's ``MIRRORS`` so a fourth entry is covered.
 * ``HandlerBase._COMMAND_NAMES``  ↔  ``tools.py``'s tool names
 * ``tools.VIEW_PRESETS``  ↔  ``HandlerBase._VIEW_DIRS``
 
@@ -19,13 +16,8 @@ other.
 from __future__ import annotations
 
 import ast
-import importlib.util
 import inspect
-import subprocess
-import sys
 from pathlib import Path
-
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 #: The tables are read from the base, not from ``command_handler.py``: the split
@@ -33,16 +25,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 #: the domain modules, so emptying ``command_handler.py`` must not move this path.
 HANDLER_BASE = REPO_ROOT / "addon" / "server" / "handler_base.py"
 MUTATION_COMMANDS = REPO_ROOT / "addon" / "server" / "mutation_commands.py"
-
-
-def _declared_mirrors() -> tuple[Path, ...]:
-    """The mirror paths ``MIRRORS`` declares (``scripts`` is not a package)."""
-    path = REPO_ROOT / "scripts" / "sync_mirrors.py"
-    spec = importlib.util.spec_from_file_location("_sync_mirrors_paths", path)
-    assert spec is not None and spec.loader is not None, f"cannot load {path}"
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return tuple(mirror for _canonical, mirror, _header in module.MIRRORS)
 
 
 def _set_literal(value: ast.expr) -> set[str]:
@@ -112,67 +94,12 @@ def _view_dirs() -> set[str]:
     return _extract_class_attr_set(HANDLER_BASE, "HandlerBase", "_VIEW_DIRS")
 
 
-@pytest.mark.parametrize("mirror", _declared_mirrors(), ids=str)
-def test_every_declared_mirror_carries_the_generated_header(mirror):
-    """Read from ``MIRRORS``, so a fourth mirror cannot be added without the header."""
-    text = (REPO_ROOT / mirror).read_text(encoding="utf-8")
-
-    assert "GENERATED, do not edit" in text.split("\n\n")[0], mirror
-
-
-@pytest.mark.parametrize("mirror", _declared_mirrors(), ids=str)
-def test_every_declared_mirror_turns_the_formatter_off(mirror):
-    """The mirror is format-gated, its canonical file is not.
-
-    ``addon/`` is exempt from ``ruff format`` because Fusion's interpreter is not the
-    one ``requires-python`` describes, while ``src/`` is gated.  So a mirror rendered
-    verbatim from an add-in file can be reformatted into a shape the canonical file
-    does not have, and ``--check`` then asks a maintainer to rewrite ``addon/`` to
-    satisfy a gate that does not cover it.  Measured cost of the gap: fourteen unstaged
-    drift patches against this branch, each one reverted.
-
-    ``# fmt: off`` before the body, with no ``# fmt: on``, is what keeps the two gates
-    from fighting: the whole rendered body is exempt and the header still gets checked.
-    """
-    text = (REPO_ROOT / mirror).read_text(encoding="utf-8")
-    lines = text.splitlines()
-    first_statement = next(
-        index
-        for index, line in enumerate(lines)
-        if line.startswith(("import ", "from ", "_"))
-    )
-
-    assert "# fmt: off" in lines[:first_statement], (
-        f"{mirror}: add `# fmt: off` above the first statement, or the format gate "
-        "will reformat a copy of a file it does not own"
-    )
-    assert "# fmt: on" not in text, (
-        f"{mirror}: a `# fmt: on` re-arms the formatter over a rendered body"
-    )
-
-
-def test_no_mirror_is_stale():
-    """``--check`` is the guard; its diff belongs in the assertion, not the stream."""
-    result = subprocess.run(
-        [sys.executable, "scripts/sync_mirrors.py", "--check"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 0, (
-        "a mirror is stale - run `uv run python scripts/sync_mirrors.py`:\n"
-        + result.stdout
-        + result.stderr
-    )
-
-
 def test_the_mutation_list_has_one_source():
     """One literal, two import sites.
 
     The old guard compared two hand-written literals.  There is one literal now —
-    the add-in's module, which the package's copy is generated from — so what is
-    left to assert is that both import sites reach it.  The content is pinned by
+    the add-in's module, which the package imports by path — so what is left to
+    assert is that both import sites reach it.  The content is pinned by
     ``test_the_mutation_set_is_exactly_these_commands``.
     """
     from fusion360_mcp import _mutation_commands, mock
