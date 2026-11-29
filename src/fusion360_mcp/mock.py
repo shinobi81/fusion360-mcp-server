@@ -1534,6 +1534,37 @@ def _project_geometry(p: dict) -> dict:
 # ── timeline control ─────────────────────────────────────────────────
 
 
+#: The timeline mock mode rehearses against: four entries, the marker at the end.
+_MOCK_TIMELINE = [f"Feature{index + 1}" for index in range(4)]
+
+
+def _get_timeline(p: dict) -> dict:
+    """The envelope ``get_timeline`` answers, over the mock's four entries."""
+    limit = p.get("limit", 200)
+    # Same expression as the handler's: 0 or None means "at least one", never a
+    # different default, so a rehearsal cannot read a limit this call ignores.
+    limit = 200 if limit is None else max(1, int(limit))
+    items = [
+        {
+            "index": index,
+            "name": name,
+            "type": "ExtrudeFeature",
+            "applied": True,
+            "is_suppressed": False,
+            "health": "healthy",
+        }
+        for index, name in enumerate(_MOCK_TIMELINE)
+    ]
+    return {
+        "design_type": "parametric",
+        "timeline_count": len(_MOCK_TIMELINE),
+        "marker_position": len(_MOCK_TIMELINE),
+        "marker_feature": _MOCK_TIMELINE[-1],
+        "truncated": len(_MOCK_TIMELINE) > limit,
+        "items": items[:limit],
+    }
+
+
 def _suppress_feature(p: dict) -> dict:
     return {
         "feature_name": p.get("feature_name", "Feature1"),
@@ -2052,6 +2083,7 @@ _DISPATCH: dict[str, Any] = {
     # project geometry
     "project_geometry": _project_geometry,
     # timeline control
+    "get_timeline": _get_timeline,
     "suppress_feature": _suppress_feature,
     "unsuppress_feature": _unsuppress_feature,
     # surface operations

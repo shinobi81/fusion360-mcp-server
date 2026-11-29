@@ -351,6 +351,7 @@ class TestToolAnnotations:
             "get_design_type",
             "render_view",
             "list_faces",
+            "get_timeline",
         }
         for t in TOOLS:
             ann = t["annotations"]
@@ -482,6 +483,8 @@ class TestStructuredErrors:
         assert not is_error
 
     def test_a_structured_error_renders_the_traceback(self):
+        import mcp.types as mcp_types
+
         from fusion360_mcp.connection import FusionError
         from fusion360_mcp.server import _fusion_error_result
 
@@ -496,7 +499,11 @@ class TestStructuredErrors:
         )
 
         assert result.isError is True
-        text = result.content[0].text
+        # ``content[0]`` is TextContent | ImageContent; a structured error renders text,
+        # so say which one this is instead of reading the attribute blindly.
+        block = result.content[0]
+        assert isinstance(block, mcp_types.TextContent), block
+        text = block.text
         assert "traceback:" in text
         assert "  boom" in text
 

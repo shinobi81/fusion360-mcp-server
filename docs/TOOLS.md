@@ -364,6 +364,16 @@ reported what it removed (#157)
 
 </details>
 
+## Timeline
+
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `get_timeline` | ❌ no passing run yet — proof lands in this PR's live pass | — | Read the timeline: entries, applied state, health, marker |
+
+<details><summary>Record</summary>
+
+</details>
+
 ## Direct Primitives
 
 | Tool | Use cases | Fusion360 version | Description |

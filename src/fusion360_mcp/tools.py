@@ -2070,6 +2070,24 @@ TOOLS: list[dict] = [
     ),
     # ── timeline control ──────────────────────────────────────────────
     _tool(
+        "get_timeline",
+        "Get Timeline",
+        (
+            "Read the parametric timeline: every entry with its index, name, type, "
+            "whether it is applied at the current marker, its suppression flag and "
+            "its health, plus where the marker sits"
+        ),
+        limit={
+            "type": "integer",
+            "minimum": 1,
+            "default": 200,
+            "description": (
+                "Maximum entries to return; timeline_count and truncated say what "
+                "was clipped"
+            ),
+        },
+    ),
+    _tool(
         "suppress_feature",
         "Suppress Feature",
         "Suppress (disable) a feature in the timeline",
@@ -2731,6 +2749,7 @@ _READ_ONLY = {
     "cam_get_operation_info",
     "get_design_type",
     "render_view",
+    "get_timeline",
 }
 _DESTRUCTIVE = {"delete_all", "delete_parameter", "execute_code"}
 # Every read-only tool is also idempotent (repeating a read changes nothing),

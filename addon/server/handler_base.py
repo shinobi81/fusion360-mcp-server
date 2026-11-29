@@ -125,6 +125,7 @@ class HandlerBase:
             "scale_body",
             "suppress_feature",
             "unsuppress_feature",
+            "get_timeline",
             # body operations
             "move_body",
             "rename_body",

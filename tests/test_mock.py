@@ -969,6 +969,28 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
+    def test_get_timeline(self):
+        result = mock_command("get_timeline")
+
+        assert result["timeline_count"] == 4
+        assert result["marker_position"] == 4
+        assert result["marker_feature"] == "Feature4"
+        assert result["truncated"] is False
+        assert [item["name"] for item in result["items"]] == [
+            "Feature1",
+            "Feature2",
+            "Feature3",
+            "Feature4",
+        ]
+        assert result["mode"] == "mock"
+
+    def test_get_timeline_clips_to_the_limit(self):
+        result = mock_command("get_timeline", {"limit": 2})
+
+        assert len(result["items"]) == 2
+        assert result["timeline_count"] == 4
+        assert result["truncated"] is True
+
     def test_suppress_feature(self):
         result = mock_command("suppress_feature", {"feature_name": "Extrude1"})
         assert result["feature_name"] == "Extrude1"

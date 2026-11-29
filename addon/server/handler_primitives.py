@@ -14,6 +14,11 @@ from . import parameter_units as _param_units
 
 log = get_logger("handler")
 
+#: Fusion's ``FeatureHealthState`` ordinal -> the word a caller branches on.  An ordinal
+#: outside this map, or an entry that has no health at all, is reported as ``unknown``
+#: rather than guessed at.
+_HEALTH_WORDS: dict[int, str] = {0: "healthy", 1: "warning", 2: "error"}
+
 
 if TYPE_CHECKING:  # pragma: no cover - the mixin's contract, for type checkers only
     # Not inherited at runtime: ``CommandHandler`` supplies the base.  The reason this
@@ -137,6 +142,80 @@ class PrimitiveCommands(_Contract):
             )
 
         return {"deleted": deleted, "remaining": remaining, "errors": errors}
+
+    def _timeline_or_refusal(self):
+        """The design's timeline, or a refusal naming why there is none.
+
+        The design type is checked *before* ``design.timeline`` is touched: on a direct
+        design that attribute raises "3 : this is not a parametric design", which
+        classifies as UNKNOWN and tells the caller nothing about the fix.
+        """
+        design = self._design()
+        if design.designType != adsk.fusion.DesignTypes.ParametricDesignType:
+            raise _hints.Refusal(
+                "DESIGN_TYPE_MISMATCH",
+                "This design has no timeline: it is a direct design.",
+                hints=(
+                    "set_design_type('parametric') captures history, but a direct "
+                    "design cannot be rolled back.",
+                ),
+            )
+        return design.timeline
+
+    def _timeline_entries(self, timeline):
+        """One row per timeline item, in timeline order, skipping nothing.
+
+        An item can wrap no entity — a group does — and ``item.entity.name`` would
+        raise.  Such a row reports an empty name and ``unknown`` health rather than
+        being dropped: a caller comparing the rows against ``timeline_count`` must see
+        the same number, or a group would read as a missing feature.
+        """
+        marker = timeline.markerPosition
+        rows = []
+        for index in range(timeline.count):
+            item = timeline.item(index)
+            entity = getattr(item, "entity", None)
+            object_type = getattr(entity, "objectType", None)
+            state = getattr(entity, "healthState", None)
+            rows.append(
+                {
+                    "index": index,
+                    "name": getattr(entity, "name", "") or "",
+                    "type": str(object_type).split("::")[-1] if object_type else None,
+                    "applied": index < marker,
+                    "is_suppressed": bool(getattr(item, "isSuppressed", False)),
+                    "health": _HEALTH_WORDS.get(
+                        state if isinstance(state, int) else -1, "unknown"
+                    ),
+                }
+            )
+        return rows
+
+    def get_timeline(self, limit: int = 200):
+        """Every timeline entry, where the marker sits, and what that leaves applied.
+
+        ``applied`` and ``is_suppressed`` are different states: the first is the
+        marker's doing, the second is the entry's own flag, and a rolled-back design
+        has entries that are neither applied nor suppressed.
+        """
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        marker = timeline.markerPosition
+        # None is a socket caller saying nothing, 0 is a floor violation: both mean
+        # "at least one", never a different default (as list_edges reads its limit).
+        limit = 200 if limit is None else max(1, int(limit))
+        marker_feature = None
+        if 0 < marker <= count:
+            entity = getattr(timeline.item(marker - 1), "entity", None)
+            marker_feature = getattr(entity, "name", "") or None
+        return {
+            "design_type": "parametric",
+            "timeline_count": count,
+            "marker_position": marker,
+            "marker_feature": marker_feature,
+            "truncated": count > limit,
+            "items": self._timeline_entries(timeline)[:limit],
+        }
 
     def undo(self):
         """Step the design back one operation.

@@ -68,6 +68,12 @@ class FakeTimelineEntity:
     def __init__(self, name: str, remove):
         self.name = name
         self._remove = remove
+        #: Fusion's ``FeatureHealthState`` ordinal: 0 healthy, 1 warning, 2 error.
+        #: A ``get_timeline`` row reports the word, so a test can set the number.
+        self.healthState = 0
+        self.errorOrWarningMessage = ""
+        #: What ``get_timeline`` reads to say which kind of entry this is.
+        self.objectType = "adsk::fusion::ExtrudeFeature"
 
     def deleteMe(self) -> None:
         self._remove()
@@ -1543,6 +1549,10 @@ class FakeDesign:
             entry = holder["entry"]
             if entry in self.timeline_entries:
                 self.timeline_entries.remove(entry)
+            # Fusion pulls the marker back when the entries under it go away; a
+            # marker left past the end reads as a legal position that is not one.
+            if self.marker > self.timeline_count:
+                self.marker = self.timeline_count
 
         entry = FakeTimelineObject(f"Feature{index + 1}", remove)
         holder["entry"] = entry
