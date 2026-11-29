@@ -21,6 +21,44 @@ Units are **centimetres** throughout: Fusion's internal unit, not millimetres. T
 marked **(2026+)** use APIs that need a Fusion build from 2026 or later; the rest were
 checked against **Fusion 2706.1.17**'s API.
 
+## Reading the tables
+
+Each row is one tool, across five columns:
+
+- **Tool** — the name an MCP client calls, and the string the add-in dispatches on.
+- **Tested** — `✅` when the tool has at least one passing case, `❌` otherwise. Derived
+  from the cases, never typed.
+- **Build** — the `app.version` the newest passing case answered on, or `—` when there
+  is no passing case to name.
+- **Use cases** — one line per case, `✅` or `❌`, with an optional `— <why>` note.
+- **Description** — what the tool does, in the short form a caller scans.
+
+`✅` means a passing envelope exists for that case, and the data file says when, against
+which build and where the envelope is. `❌` means **no passing evidence**: either the
+case was attempted and refused, or it has never been exercised — the note after the
+label separates the two. A `❌` never means "this is broken"; it means nobody has a
+passing answer on record. "We tried and it failed" and "we have not tried" are different
+facts, and the column earns its place by keeping them apart.
+
+The `<details><summary>Record</summary>` block under each table is where the
+measurements live: one paragraph per passing case, carrying the date, the `app.version`
+and the PR whose body holds the envelope, then what that call answered, verbatim. The
+table is the index; the record is the evidence behind it. A tool with no passing case
+gets the one line that says why there is no build to name.
+
+All of it is generated from `docs/tool-evidence.json`, which is what a contributor
+edits. Each tool has one entry naming its group, its order and its cases; each case is
+a short label plus either a pass — `tested: true` with its `date`, `build`, `pr` and
+`measured` text — or a miss, `tested: false` with the note that explains it.
+`uv run python scripts/sync_tool_tables.py` rewrites the tables and the record blocks
+from that file, and `--check` prints the diff and exits 1 instead of writing. Nothing
+between a marker pair (`<!-- catalogue:start Features -->` …
+`<!-- catalogue:end Features -->`) is typed by hand; the prose around the pairs is.
+`uv run python scripts/check_proven.py` reads the same file against
+`src/fusion360_mcp/tools.py`, and `--live` re-probes the twelve read-only tools it can
+call. `tests/test_tool_catalogue.py` fails while the committed document disagrees with
+the committed data.
+
 ## Scene & Query
 
 <!-- catalogue:start Scene & Query -->

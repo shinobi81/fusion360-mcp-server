@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render the tool tables of ``docs/TOOLS.md`` from ``docs/tool-evidence.json``.
 
-The document carried each row's measurement twice: a ``Proven`` cell that
-``scripts/sync_proven_column.py`` generated from an ``Evidence`` cell typed by hand.
+The document carried each row's measurement twice: a ``Proven`` cell that a writer
+generated from an ``Evidence`` cell typed by hand, before the catalogue became data.
 Two cells described the same facts, so the facts are data now -
 ``docs/tool-evidence.json``, read through ``scripts/tool_catalogue.py`` - and every
 cell is derived from it.  The ``Tested`` tick, the ``Build`` and the list of use cases

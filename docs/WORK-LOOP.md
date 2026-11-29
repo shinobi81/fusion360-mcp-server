@@ -81,7 +81,7 @@ npx --yes markdownlint-cli2 "**/*.md" "#.venv" "#node_modules"
 
 Two more read the record rather than the code, and a round that edits evidence runs them:
 `scripts/check_proven.py` (with `--live` when the add-in is up) and
-`scripts/sync_proven_column.py --check`.
+`scripts/sync_tool_tables.py --check`.
 
 ## Merging
 

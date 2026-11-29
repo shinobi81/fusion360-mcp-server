@@ -86,7 +86,8 @@ def _model():
     ``scripts/`` is on ``sys.path`` only when this file is *run*, and the repo root only
     when it is *imported*: a plain ``from scripts.tool_catalogue import …`` resolves in
     exactly one of the two ways this script is used.  So the data model is loaded from
-    its own path, as ``sync_proven_column`` loads this file.
+    its own path with ``importlib``, as ``tests/test_sync_mirrors.py`` loads
+    ``scripts/sync_mirrors.py``.
     """
     path = ROOT / "scripts" / "tool_catalogue.py"
     spec = importlib.util.spec_from_file_location("tool_catalogue", path)
