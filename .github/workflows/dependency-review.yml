@@ -20,7 +20,7 @@ jobs:
       # actions/checkout v7
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # actions/dependency-review-action v4 — fails the PR if it introduces a
+      # actions/dependency-review-action v5.0.1 — fails the PR if it introduces a
       # dependency with a known advisory, including transitive ones.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # yamllint disable-line rule:line-length
         with:
