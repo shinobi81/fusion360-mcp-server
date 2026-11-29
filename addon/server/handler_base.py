@@ -72,7 +72,7 @@ class HandlerBase:
     # Commands that can change body mass / bbox / body count.  Only these
     # get before/after snapshots so agents can sanity-check without a render.
     # The set itself is canonical in `mutation_commands.py`, which the server
-    # package mirrors and mock mode imports.
+    # package imports by path and mock mode reads through it.
     _MUTATION_COMMANDS = MUTATION_COMMANDS
 
     # The dispatch table: command name -> method of this class.  A class

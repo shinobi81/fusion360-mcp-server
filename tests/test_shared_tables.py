@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -82,7 +84,12 @@ def test_hints_is_the_canonicals_objects():
 
 
 def test_one_hints_module_whichever_entry_point_is_imported_first():
-    """`server` imports `hints` at module scope, a client may import it directly."""
+    """The shim and the canonical module are one table, in a fresh interpreter.
+
+    The order cannot vary: importing ``fusion360_mcp.hints`` runs the package's
+    ``__init__``, which imports ``server``, which imports ``hints`` first.  What this
+    pins is that the second import site finds the same objects, not a second copy.
+    """
     code = (
         "import sys, fusion360_mcp.server, fusion360_mcp.hints as shim;"
         "canonical = sys.modules['fusion360_mcp._addon_server.hints'];"
@@ -112,3 +119,61 @@ def test_a_refusal_rules_builds_is_the_class_hints_classifies():
 
     assert type(refusal) is hints.Refusal
     assert hints.classify(refusal)[0] == "INVALID_INPUT"
+
+
+def test_the_shim_keeps_its_own_identity_so_a_reload_reexecutes_it():
+    """``_SKIP`` names the four keys a namespace copy must not steal."""
+    assert hints.__name__ == "fusion360_mcp.hints"
+    assert hints.__spec__ is not None
+    assert hints.__spec__.name == "fusion360_mcp.hints"
+    assert hints.__loader__ is not None
+
+
+def test_every_name_the_canonical_module_exports_is_the_shims_object():
+    """A partial adoption would keep the suite green and lose most of a table."""
+    shims = {"hints": hints, "rules": _rules, "mutation_commands": _mutation_commands}
+
+    for name, shim in shims.items():
+        for key, value in vars(_canonical.load(name)).items():
+            if key in _canonical._SKIP:
+                continue
+            assert getattr(shim, key) is value, (name, key)
+
+
+def test_the_type_gate_can_see_the_canonical_tables():
+    """Without these four strings mypy answers ``Any`` and the gate stays green."""
+    configuration = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    assert configuration["tool"]["mypy"]["mypy_path"] == ["$MYPY_CONFIG_FILE_DIR"]
+
+    shims = {
+        "hints": REPO_ROOT / "src" / "fusion360_mcp" / "hints.py",
+        "rules": REPO_ROOT / "src" / "fusion360_mcp" / "_rules.py",
+        "mutation_commands": REPO_ROOT
+        / "src"
+        / "fusion360_mcp"
+        / "_mutation_commands.py",
+    }
+    for name, path in shims.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        guarded = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "TYPE_CHECKING"
+        ]
+        imported = [
+            statement.module
+            for block in guarded
+            for statement in block.body
+            if isinstance(statement, ast.ImportFrom)
+        ]
+        assert f"addon.server.{name}" in imported, path
+
+
+def test_a_shallow_package_dir_is_refused_the_same_way():
+    """`server_dir` refuses by name, whatever the depth of the path it is handed."""
+    with pytest.raises(ImportError) as refused:
+        _canonical.server_dir(Path("/a"))
+
+    assert "addon" in str(refused.value)

@@ -20,8 +20,9 @@ from types import SimpleNamespace
 
 import pytest
 
-# Imported from the canonical add-in module, not the package mirror: the mirror is a
-# copy, and a test that reads a copy cannot fail when the two drift.
+# Imported from the add-in's own module, not the package's name for it: this is the
+# object the add-in executes.  `tests/test_shared_tables.py` pins that both reach one
+# set, so the distinction here is the module object, not a copy.
 from addon.server.mutation_commands import (
     MUTATION_COMMANDS,
     NO_OP_EXEMPT,

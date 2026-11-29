@@ -2,11 +2,11 @@
 
 The add-in's file is canonical and lives in ``addon/server/``.  Inside a wheel that
 directory is ``fusion360_mcp/addon/server``, because ``pyproject.toml`` maps it there;
-inside a source checkout it is two levels above ``src/``.  Neither layout gives those
-files a name the package can import in both, which is why they were copied - so this
-resolves the directory and registers it as a namespace package, and the canonical
-modules import through exactly the code they already contain, their own relative
-imports included.
+in a source checkout it is beside ``src/``, two levels above the package.  Neither
+layout gives those files a name the package can import in both, which is why they were
+copied — so this resolves the directory and registers it as a namespace package, and
+the canonical modules import through exactly the code they already contain, their own
+relative imports included.
 """
 
 from __future__ import annotations
@@ -20,10 +20,12 @@ _PACKAGE = f"{__package__}._addon_server"
 
 #: The names a shim must keep as its own: copying them over would make the module answer
 #: to the canonical file's identity, and ``import fusion360_mcp.<name>`` reads them.
+#: ``__file__`` and ``__doc__`` are deliberately *not* skipped: they move to the
+#: canonical file, so a traceback and ``help()`` point at the source that ran.
 _SKIP = frozenset({"__name__", "__loader__", "__spec__", "__package__"})
 
 
-def candidates(package_dir: Path) -> tuple[Path, Path]:
+def _candidates(package_dir: Path) -> tuple[Path, Path]:
     """Where the add-in's ``server/`` can be, in the order they are tried.
 
     The installed copy first: inside a wheel it is beside this module, and a checkout
@@ -31,10 +33,9 @@ def candidates(package_dir: Path) -> tuple[Path, Path]:
     whose copy the package is already shipping.  ``hints.py`` is the marker file
     because it is the one module of the three that nothing else in the set imports.
     """
-    return (
-        package_dir / "addon" / "server",
-        package_dir.parents[1] / "addon" / "server",
-    )
+    parents = package_dir.parents
+    above = parents[1] if len(parents) > 1 else package_dir.parent
+    return (package_dir / "addon" / "server", above / "addon" / "server")
 
 
 def server_dir(package_dir: Path | None = None) -> Path:
@@ -43,7 +44,7 @@ def server_dir(package_dir: Path | None = None) -> Path:
     *package_dir* is a seam for a test that builds a layout of its own; nothing
     reaches it from the package.
     """
-    tried = candidates(package_dir or Path(__file__).resolve().parent)
+    tried = _candidates(package_dir or Path(__file__).resolve().parent)
     for candidate in tried:
         if (candidate / "hints.py").is_file():
             return candidate

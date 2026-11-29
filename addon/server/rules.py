@@ -232,7 +232,7 @@ MOCK_DIVERGENCES: dict[str, str] = {
 
 #: What a reply says for an operation created without a tool.  Fusion's own sentence
 #: (measured on 2706.1.17) is quoted rather than paraphrased, because it is what the
-#: caller's *next* call answers - and one string, mirrored into ``src``, is what keeps
+#: caller's *next* call answers - and one string, imported by ``src``, is what keeps
 #: mock mode and the handler from drifting apart on it.
 CAM_NO_TOOL_WARNING = (
     "No tool attached — generation answers 'Toolpath requires tool to be selected.' "
@@ -990,10 +990,12 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
 
 
 #: What ``int()`` raises for a value that is not an index.  A tuple in a name,
-#: not ``except (TypeError, ValueError):``, because ``src/fusion360_mcp/_rules.py``
-#: mirrors this file and is format-gated: ruff's PEP 758 pass rewrites the
-#: parenthesised form to ``except TypeError, ValueError:``, which Fusion's own
-#: interpreter rejects.
+#: not ``except (TypeError, ValueError):``: ``addon/`` is exempt from ``ruff format``
+#: (Fusion's interpreter is older than ``requires-python``), so nothing rewrites this
+#: file today - but the formatter once did, and its PEP 758 pass produces
+#: ``except TypeError, ValueError:``, which Fusion rejects.
+#: ``tests/test_addon_sources.py`` fails the suite on that form, which is what keeps
+#: the parentheses.
 _INDEX_ERRORS = (TypeError, ValueError)
 
 

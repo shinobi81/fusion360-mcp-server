@@ -58,7 +58,7 @@ from .hints import Refusal
 from .hints import classify as _classify
 
 # Mutation commands that get a synthetic deltas payload in mock mode.  The set is
-# the add-in's, mirrored into this package, so mock mode cannot attach deltas to a
+# the add-in's, imported by the package, so mock mode cannot attach deltas to a
 # command real mode treats as read-only.
 _MUTATION_MOCKS = MUTATION_COMMANDS
 

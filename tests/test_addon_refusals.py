@@ -5,11 +5,13 @@ the raiser threw away which input was wrong and a regex guessed it back.  ``Refu
 keeps it.  The table stays for Fusion's own messages, which arrive as plain exceptions
 and plain strings and have no kind to state.
 
-These import the canonical module (``addon.server.hints``) rather than the generated
-mirror: this is the one the add-in raises from, and ``fusion360_mcp.hints`` is a copy
-holding its own classes.  Reached through the module object, not by name, because
-``reload_handler`` re-executes that module and replaces the class — a by-name import
-kept pointing at the generation the test module happened to import first.
+These import the canonical module (``addon.server.hints``) rather than the package's
+name for it: this is the module the add-in raises from, and importing the file here
+gives it a ``Refusal`` class of its own.  ``fusion360_mcp.hints`` reaches the same file
+through a shim, so a test that used that name would classify the shim's class, not the
+add-in's.  Reached through the module object, not by name, because ``reload_handler``
+re-executes that module and replaces the class — a by-name import kept pointing at the
+generation the test module happened to import first.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import pathlib
 import pytest
 
 from addon.server import hints as addon_hints
-from fusion360_mcp import hints as mirror
+from fusion360_mcp import hints as shim
 from tests.fakes.bodies import body_with_edges
 from tests.fakes.design import FakeDesign
 from tests.fakes.runtime import PARAMETRIC
@@ -129,7 +131,7 @@ def test_a_fusion_message_still_comes_from_the_table():
         ("AXIS_OUT_OF_PLANE", "axis leaves the sketch", ("pick a coplanar axis",)),
         # No rule matches and BODY_NOT_FOUND has no ``_KIND_HINTS`` entry, so the
         # last fallback answers and both modules return ``_GENERIC_HINTS``.  This
-        # variant runs the mirror's copy of that branch; the per-kind branch is
+        # variant runs the shim's path to that branch; the per-kind branch is
         # pinned on the canonical module by
         # test_a_refusal_with_no_matching_rule_takes_its_kind_default.
         ("BODY_NOT_FOUND", "nothing to match here", ()),
@@ -137,15 +139,16 @@ def test_a_fusion_message_still_comes_from_the_table():
         ("INVALID_INPUT", "3 : invalid free edge", ()),
     ],
 )
-def test_the_generated_mirror_refuses_identically(kind, message, hints):
-    """Two modules, two ``Refusal`` classes, one behaviour.
+def test_the_package_hints_refuses_identically(kind, message, hints):
+    """Two module objects from one file, two ``Refusal`` classes, one behaviour.
 
-    ``src/fusion360_mcp/hints.py`` is generated from the canonical file and so holds a
-    class object of its own.  The server only classifies the strings that cross the
-    wire, so a drift in the copied body would surface nowhere else.
+    ``src/fusion360_mcp/hints.py`` reaches the add-in's file through a shim, and the
+    add-in's own module is loaded a second time here — so each holds a class object of
+    its own while both read one table.  The server only classifies the strings that
+    cross the wire, so a drift would surface nowhere else.
     """
     expected = addon_hints.classify(addon_hints.Refusal(kind, message, hints))
-    assert mirror.classify(mirror.Refusal(kind, message, hints)) == expected
+    assert shim.classify(shim.Refusal(kind, message, hints)) == expected
 
 
 def test_a_refusal_with_no_matching_rule_takes_its_kind_default():
@@ -757,9 +760,9 @@ def test_every_refusal_built_in_rules_names_a_known_kind():
     """``rules.py`` is the only place a validator's kind is written down.
 
     A handler raises what a validator returned, so the walk above records the site and
-    never sees the kind.  ``tests/test_rules.py`` compares the add-in with the *mirror*
-    of that same file, so a mistyped kind agrees on both sides and parity stays green —
-    this is the one assertion that reads the literal.
+    never sees the kind.  ``tests/test_rules.py`` compares the add-in's module with the
+    package's name for the same file, so a mistyped kind agrees on both sides and parity
+    stays green — this is the one assertion that reads the literal.
     """
     addon_dir = pathlib.Path(__file__).resolve().parent.parent / "addon" / "server"
     module = ast.parse((addon_dir / "rules.py").read_text(encoding="utf-8"))
