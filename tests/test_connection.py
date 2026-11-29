@@ -442,7 +442,11 @@ class TestStructuredErrors:
         assert exc_info.value.hints == ["split it up"]
 
     def test_a_failure_carries_the_add_in_traceback(self):
-        """The add-in sends the traceback; dropping it here made AGENTS.md a lie."""
+        """Pins the client's handling of a `traceback` key in an error envelope.
+
+        The add-in emits no such key today: a handler failure's traceback reaches the
+        client inside `result`, not here.
+        """
         envelope = {
             "status": "error",
             "message": "regen failed",
