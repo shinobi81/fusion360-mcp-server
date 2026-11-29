@@ -7,6 +7,69 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.12.0] - 2026-11-29
+
+A failure an agent hits can now become a GitHub issue, filed under the user's own
+credentials, with the human's consent. One tool is added, which is why this is a minor -
+and it is the first tool the add-in does not carry: the server answers `report_issue`
+itself, so `HandlerBase._COMMAND_NAMES` and the wire format do not grow.
+
+### Added
+
+- **`report_issue`**, the 101st tool, in two phases because the human has to read the
+text before it leaves the machine. The first call returns the exact title and body that
+would be filed - assembled from an in-memory journal of the session's calls, with the
+steps in order, the failing step marked, the envelope and the environment - plus a
+`draft_id`. The second call, carrying that id and `confirmed=true`, files it. The id is
+consumed by the filing, so a retry is refused rather than filing twice, and the text
+filed is the stored text the draft returned: a test pins that a confirm which re-read
+the journal fails.
+- **Three credential paths, in order**: `gh` when it is on `PATH` and `gh auth status`
+is clean; then `GH_TOKEN` or `GITHUB_TOKEN` through `urllib`; then a prefilled
+`bug_report.yml` form link. Every non-filed outcome carries that link, so a machine with
+no credential ends with an artefact rather than an error. A failed `gh` never retries
+through the token - a network error is not a reason to file twice. `FUSION_MCP_ISSUE_REPO`
+names another target repository.
+- **A journal of the last 20 routed calls.** `_send` is now the schema gate plus
+`_deliver`, so every call - mock or socket, success or refusal - is recorded once. A
+result is never stored, only a call's name and arguments, and `image_base64` is stripped
+on capture: a render is megabytes of the user's design. Memory only; the journal dies
+with the process.
+- **A scrubber**, one pass over the assembled body, the title and every returned step.
+The home directory becomes `~`, a design file's path becomes `<path>`, any other absolute
+path keeps its file name, and the machine and user names become `<host>` and `<user>`.
+Every rule that fires is counted and printed under **Redacted:** so the human sees what
+was removed. Measured on Fusion `2706.1.17`: a filed body reads `handler_base.py` where
+the traceback said `C:\Dev\...\handler_base.py`, and a grep for the home path, user name
+and host name in two filed issues found nothing.
+
+### Changed
+
+- **`FusionError` carries a `traceback`**, and `_fusion_error_result` renders it. The
+add-in does not send that key on a `status: "error"` reply today - a handler failure's
+traceback already travels inside `result` and was rendered - so this is the client's half
+of a contract the wire does not yet exercise, plus one fewer place for the envelope to be
+lost if it ever does.
+- The tool catalogue reaches 101 in every surface that counts tools, and the
+`docs/TOOLS.md` row ships `proven`: filed live through `gh` and through a token
+against a scratch repository, cited as issues #192 and #193 - artefacts, closed as
+not-planned, because Fusion refusing an impossible fillet is not a defect.
+
+### Fixed
+
+- **The scrubber's path rules.** A design name with an apostrophe in it (`Bob's
+Bracket.f3d`), a design on a network share (`\\fileserver\share\...`), a `file:` URI and
+a drive root behind a scheme's colon all survived scrubbing or were cut in the wrong
+place; and the rules' greedy middle ran to the last separator on a line, so the live
+`3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE - ...` arrived as
+`3 : Fillet1 chamfer could not be created ...`, deleting the diagnostic code, the only
+useful part of the message, as if it were a directory above a file. A path now ends at
+its own file name: the drive form chains on backslashes and stops at a colon or a second
+root, the POSIX form stops at a slash followed by a space or another slash, and both
+require a final component so a bare `/` is never rewritten to nothing.
+- `record` is total: a journal entry it cannot read is dropped, never raised, because
+`record` runs on every routed call's hot path outside any `try`.
+
 ## [0.11.1] - 2026-11-28
 
 A dependency floor, and nothing else. No tool, parameter, response field or add-in file
@@ -1209,6 +1272,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.12.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.9.0...v0.10.0
