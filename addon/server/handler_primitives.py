@@ -17,10 +17,12 @@ from . import rules as _rules
 
 log = get_logger("handler")
 
-#: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  Measured
-#: on 2706.1.17: the enum has six values, and 4 is what a rolled-back entry reports, so
-#: a three-entry map called every entry behind the marker "unknown".  An ordinal outside
-#: this map, or an entry with no health at all, is reported as ``unknown``, not guessed.
+#: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  The enum
+#: has six values (measured on 2706.1.17 by reading the binding):
+#: 0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled_back, 5 unknown.  A rolled-back
+#: entry *can* report 4, and a design's own base features report no ``healthState`` at
+#: all (``None``, seen on five of them) — both are reported as the word they name, and
+#: anything outside this map is ``unknown`` rather than guessed.
 _HEALTH_WORDS: dict[int, str] = {
     0: "healthy",
     1: "warning",

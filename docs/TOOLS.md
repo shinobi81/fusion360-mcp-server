@@ -374,11 +374,12 @@ reported what it removed (#157)
 
 <details><summary>Record</summary>
 
-**`get_timeline`** — 2026-11-29, `2706.1.17`, #205: read a 62-entry design at marker 62:
-every entry reported its index, name, type, `applied` and health, `marker_feature` was
-`Fillet3`, and `limit=3` answered `truncated: true` with `timeline_count: 62`. A
-rolled-back entry reports `healthState` 4, so the map carries Fusion's six ordinals
-(`rolled_back` rather than `unknown`).
+**`get_timeline`** — 2026-11-29, `2706.1.17`, #205: read all 62 entries of a design at
+marker 62 and again at marker 30, each row carrying its index, name, type, `applied` and
+health, with `marker_feature` `Fillet3`; `limit=3` answered `truncated: true` with
+`timeline_count: 62`. The health word maps Fusion's six `FeatureHealthStates` ordinals —
+a rolled-back entry can report 4 (`rolled_back`), and a design's five base features
+report no `healthState` at all, which reads `unknown` rather than a guessed word.
 
 **`set_timeline_position`** — 2026-11-29, `2706.1.17`, #205: rolled 62 → 30
 (`bodies_visible` 5 → 1, mass 1445.2 → 954.5 g, `feature_at_cursor` `Extrude12`) and back

@@ -82,8 +82,11 @@ class TestGetTimeline:
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
         """All six of Fusion's ``FeatureHealthStates``, measured on 2706.1.17.
 
-        4 is what an entry behind the marker reports; a three-entry map called every
-        rolled-back entry "unknown", which the live pass caught.
+        4 is ``RolledBackFeatureHealthState``, which a rolled-back entry can report
+        (seen on two entries in a scratch document); others behind the same marker
+        report 0, and a design's base features report no ``healthState`` at all.  A
+        three-entry map called every one of those "unknown", which the live pass
+        caught.
         """
         design = FakeDesign(features=1)
         design.timeline_entries[0].entity.healthState = state
