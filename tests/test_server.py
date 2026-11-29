@@ -382,12 +382,12 @@ class TestToolAnnotations:
         """The third annotation, pinned for every tool like the other two.
 
         This pins the *membership*, not a criterion: `idempotentHint` is a claim about
-        repeating a call, and two members here answer a repeat differently while staying
-        in the set — `rename_body` takes the body's current name, so a second identical
-        call is `BODY_NOT_FOUND`, and it has been pinned `True` since before this table
-        existed. Moving it, or `set_joint_value`, is its own change to a shipped tool's
-        annotation, so this test holds the line at what is there and a change has to be
-        made deliberately in both places.
+        repeating a call, and two members answer a repeat differently while staying in
+        the set — `rename_body` takes the body's *current* name, so a second identical
+        call is `BODY_NOT_FOUND` (and it has been pinned `True` since before this table
+        existed), and `set_timeline_position` answers `moved: false` on a repeat. Moving
+        one, or adding `set_joint_value` (pinned `False` today), is its own change to a
+        shipped tool's annotation: this test holds the line at what is there.
         """
         from fusion360_mcp.tools import TOOLS
 

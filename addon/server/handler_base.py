@@ -816,17 +816,15 @@ class HandlerBase:
         """Every body the design holds: the root's own plus one per occurrence.
 
         ``root.bRepBodies`` counts none of the bodies that live inside components —
-        measured on 2706.1.17 on a 62-feature design whose five bodies all sat in
-        occurrences, where the root read 0.  Anything reporting "how many bodies are
-        there" wants this number; ``allOccurrences`` can raise on an empty design.
+        measured on 2706.1.17 on a design whose five bodies all sat in occurrences,
+        where the root read 0.  Anything reporting "how many bodies are there" wants
+        this number.  ``allOccurrences`` is walked unguarded, as ``get_scene_info`` and
+        ``_body_by_name`` walk it: measured on a brand-new empty document it answers.
         """
         root = self._root()
         total = root.bRepBodies.count
-        try:
-            for occ in root.allOccurrences:
-                total += occ.bRepBodies.count
-        except Exception:
-            pass  # allOccurrences can fail on empty designs
+        for occ in root.allOccurrences:
+            total += occ.bRepBodies.count
         return total
 
     def _snapshot(self) -> dict | None:

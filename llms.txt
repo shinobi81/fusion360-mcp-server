@@ -1,8 +1,8 @@
 # Fusion360 MCP Server
 
 > MCP server that lets AI coding agents drive Autodesk Fusion 360: primitives,
-> sketching, features, assemblies, sheet metal, CAM, measurement and export — 101
-> tools over the Model Context Protocol, with errors returned as structured data.
+> sketching, features, assemblies, sheet metal, CAM, measurement and export —
+> 104 tools over the Model Context Protocol, with errors returned as structured data.
 
 ## Start here
 

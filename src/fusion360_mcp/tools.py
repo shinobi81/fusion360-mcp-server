@@ -266,12 +266,17 @@ TOOLS: list[dict] = [
     _tool(
         "get_scene_info",
         "Get Scene Info",
-        "Get design name, bodies, sketches, features, camera info",
+        "Get design name, bodies (the root's own and every occurrence's, each with "
+        "the component that holds it), sketches, features, camera info",
     ),
     _tool(
         "get_object_info",
         "Get Object Info",
-        "Get detailed info about a named body or sketch",
+        (
+            "Get detailed info about a named body or sketch. Bodies are looked up in "
+            "the root first and then in every component, and the reply names the "
+            "component that holds it — a name is not unique, so check `component`"
+        ),
         required=["name"],
         name={"type": "string", "description": "Object name"},
     ),

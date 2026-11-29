@@ -217,8 +217,10 @@ def _get_scene_info(_p: dict) -> dict:
     # a count instead of the per-body rows real mode builds from the model tree.  The
     # keys that differ from real mode, named so a rehearsal is not surprised:
     # ``bodies`` and ``sketches`` are lists of names (real mode: rows of dicts, with
-    # ``component``), and ``design_type``, ``sketches_count``, ``features_count``,
-    # ``timeline_count`` and ``camera`` are absent.
+    # ``component``); ``design_type``, ``sketches_count``, ``features_count``,
+    # ``timeline_count`` and ``camera`` are absent; and ``features`` and ``components``
+    # are mock-only — real mode reports a count for the first and names the second
+    # through each body's ``component``.
     return {
         "design_name": "MockDesign",
         "bodies": ["Body1"],
@@ -1651,6 +1653,10 @@ def _set_timeline_position(p: dict) -> dict:
         "index": marker - 1 if marker else None,
         "feature_at_cursor": _MOCK_TIMELINE[marker - 1] if marker else None,
         "bodies_visible": 1 if marker else 0,
+        "note": (
+            "mock mode keeps no marker state: previous_marker_position is always the "
+            "end of its four-entry timeline, and a repeated call is not modelled"
+        ),
     }
 
 

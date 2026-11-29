@@ -1964,9 +1964,11 @@ def test_the_prose_tool_count_matches_the_registry():
     """Every surface that restates the tool count says the registry's number.
 
     The count is read from the registry rather than written down here; #205 shipped
-    with five strings still saying 101 after the registry reached 104 — two in
-    ``README.md``, one in ``docs/TOOLS.md``, two in ``tools.py``'s docstrings —
-    because nothing read them.  The interpolation means the next tool fails these too.
+    with seven strings still saying 101 after the registry reached 104 — two in
+    ``README.md``, one in ``docs/TOOLS.md``, two in ``tools.py``'s docstrings, one in
+    ``llms.txt`` and one in the issue-template config — because nothing read them.  The
+    interpolation means the next tool fails these too, and the "no other number" pass
+    below catches a stale count in a sentence nobody thought to list.
     """
     from fusion360_mcp.tools import TOOLS
 
@@ -1989,6 +1991,12 @@ def test_the_prose_tool_count_matches_the_registry():
         text = (REPO_ROOT / path).read_text(encoding="utf-8")
         for needle in needles:
             assert needle in text, (path, needle)
+
+        # Every "N tools" in the file, not only the strings listed above: a stale count
+        # in a sentence nobody thought to list is exactly how llms.txt came to say 101
+        # in one paragraph and 104 in another.
+        numbers = {int(n) for n in re.findall(r"(\d+) tools", text)}
+        assert numbers <= {count}, (path, numbers)
 
 
 def test_the_prose_group_count_matches_the_index():

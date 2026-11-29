@@ -988,11 +988,14 @@ class TestMockTimelineControl:
             "index",
             "feature_at_cursor",
             "bodies_visible",
+            "note",
             "ok",
             "mode",
         }
         assert result["index"] == 1
         assert result["direction"] == "back"
+        # The mock keeps no marker, so the field is a fiction it has to flag.
+        assert "keeps no marker state" in result["note"]
 
     def test_set_timeline_position_hides_every_body_at_position_zero(self):
         """A rollback to 0 has nothing applied, so nothing is visible."""
@@ -1020,8 +1023,8 @@ class TestMockTimelineControl:
         assert result["index"] == 3
         assert (result["previous_marker_position"], result["marker_position"]) == (4, 3)
 
-    def test_a_cascade_delete_omits_the_marker_it_cannot_know(self):
-        """A last-entry delete is modelled; a cascade's counts are not invented."""
+    def test_a_cascade_delete_omits_the_marker_and_flags_its_counts(self):
+        """A cascade's marker is omitted and its counts say what they really are."""
         result = mock_command(
             "delete_feature", {"feature_name": "Feature1", "allow_cascade": True}
         )
@@ -1029,6 +1032,7 @@ class TestMockTimelineControl:
         assert result["deleted"] is True
         assert "marker_position" not in result
         assert "bodies_visible" not in result
+        assert "does not simulate a cascade" in result["note"]
 
     def test_delete_feature_last_entry(self):
         result = mock_command("delete_feature", {"feature_name": "Feature4"})

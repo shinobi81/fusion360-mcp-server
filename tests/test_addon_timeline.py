@@ -80,7 +80,7 @@ class TestGetTimeline:
         ],
     )
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
-        """All six of Fusion's ``FeatureHealthStates``, measured on 2706.1.17.
+        """All six of Fusion's ``FeatureHealthStates``, read from the binding.
 
         4 is ``RolledBackFeatureHealthState``; the live capture shows entries behind
         the marker reporting 0 (healthy), and component-occurrence entries reporting no

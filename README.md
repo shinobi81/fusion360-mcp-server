@@ -197,8 +197,8 @@ Remove the client entry, stop the add-in (Shift+S → Add-Ins → Stop), and del
   suppressed (`applied: false`, `is_suppressed: false`), so rolling the marker forward
   restores it — and a feature created while rolled back is inserted at the marker, kept
   rather than discarded. Direct-mode designs have no timeline, so `undo` issues Fusion's
-  async command
-  and reports `undone: "issued", verified: false` — confirm with `get_scene_info`.
+  async command and reports `undone: "issued", verified: false` — confirm with
+  `get_scene_info`.
 - **Sketch draw tools ignore `z`.** Sketch curves live in the sketch plane; a `z` you pass
   is dropped and reported as `ignored_z`. Move the plane instead:
   `create_sketch(z_offset=...)`.
