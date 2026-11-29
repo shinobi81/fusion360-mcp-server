@@ -138,13 +138,24 @@ class TestValidate:
 
         assert any("Nonsense" in error for error in errors), errors
 
-    def test_a_control_character_in_a_label_is_refused(self):
+    def test_a_case_with_no_label_is_named_by_its_position(self):
+        catalog = _catalog()
+        catalog["tools"][0]["cases"].append({"tested": False, "note": "not run"})
+
+        errors = validate(catalog, {"fillet"})
+
+        assert "fillet / case 2: a case needs a label" in errors, errors
+
+    def test_a_control_character_in_a_label_names_the_cases_position(self):
         catalog = _catalog()
         catalog["tools"][0]["cases"][0]["case"] = "a\nb"
 
         errors = validate(catalog, {"fillet"})
 
-        assert any("control" in error for error in errors), errors
+        assert any(
+            "fillet / case 1: its label carries a control character" in error
+            for error in errors
+        ), errors
 
     def test_a_control_character_in_a_measurement_is_refused(self):
         catalog = _catalog()

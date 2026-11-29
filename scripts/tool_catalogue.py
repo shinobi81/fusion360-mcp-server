@@ -20,9 +20,9 @@ so what the table says is decided before anything is rendered.
 ``validate`` separates the two things a catalogue can be wrong about.  Its *shape*: a
 tool with no entry, an entry for a name the server does not list, a duplicate, a case
 claiming a pass without saying when, on which build or in which PR.  Its *labels*: a
-case label or a measured string carrying a newline, which would break the markdown row
-it is rendered into.  A validated catalogue is one a renderer can print without
-inventing anything.
+case with no label, which renders a row nobody can read, or a case label or a measured
+string carrying a newline, which would break the markdown row it is rendered into.  A
+validated catalogue is one a renderer can print without inventing anything.
 """
 
 from __future__ import annotations
@@ -236,17 +236,27 @@ def _group_problems(groups: list[dict]) -> list[str]:
 
 
 def _case_problems(tool: str, cases: list[dict]) -> list[str]:
-    """What is wrong with each of one entry's cases, in the order they are listed."""
+    """What is wrong with each of one entry's cases, in the order they are listed.
+
+    A case is named by its position when its label is what is wrong: a row prints the
+    label, so a case without one renders a line nobody can read, and it has no name to
+    be reported under.
+    """
     problems: list[str] = []
-    for case in cases:
+    for position, case in enumerate(cases, start=1):
         label = _text(case, "case")
         measured = case.get("measured")
-        if _CONTROL_RE.search(label) or (
-            isinstance(measured, str) and _CONTROL_RE.search(measured)
-        ):
+        if not isinstance(case.get("case"), str) or not label.strip():
+            problems.append(f"{tool} / case {position}: a case needs a label")
+        elif _CONTROL_RE.search(label):
             problems.append(
-                f"{tool} / {label!r}: a label or its measured text carries a control "
-                "character — a row is one line"
+                f"{tool} / case {position}: its label carries a control character — a "
+                "row is one line"
+            )
+        if isinstance(measured, str) and _CONTROL_RE.search(measured):
+            problems.append(
+                f"{tool} / {label!r}: its measured text carries a control character — "
+                "a row is one line"
             )
         tested = case.get("tested")
         if not isinstance(tested, bool):
