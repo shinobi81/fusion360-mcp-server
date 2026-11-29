@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import importlib
-import os
 import subprocess
 import sys
 import tomllib
@@ -127,6 +126,7 @@ def test_the_shim_keeps_its_own_identity_so_a_reload_reexecutes_it():
     """``_SKIP`` names the four keys ``adopt`` must not steal from the shim."""
     assert hints.__name__ == "fusion360_mcp.hints"
     assert hints.__package__ == "fusion360_mcp"
+    assert hints.__loader__ is not None
     assert hints.__spec__ is not None and hints.__spec__.name == "fusion360_mcp.hints"
 
     importlib.reload(hints)
@@ -135,7 +135,11 @@ def test_the_shim_keeps_its_own_identity_so_a_reload_reexecutes_it():
 
 
 def test_the_type_gate_is_configured_for_the_canonical_tables():
-    """The two strings the checker needs; the probe below proves they work."""
+    """`mypy_path`'s entry and the three shims' ``TYPE_CHECKING`` imports.
+
+    That configuration is *sufficient* is the next test's job; this one pins what a
+    future edit would have to keep in place for it to work at all.
+    """
     configuration = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
     assert configuration["tool"]["mypy"]["mypy_path"] == ["$MYPY_CONFIG_FILE_DIR"]
 
@@ -169,7 +173,13 @@ def _is_type_checking(test: ast.expr) -> bool:
 
 
 def test_the_type_gate_sees_the_tables_rather_than_any():
-    """`ignore_missing_imports` turns a table into `Any` and still prints Success."""
+    """`ignore_missing_imports` turns a table into `Any` and still prints Success.
+
+    Run from ``src/``, not the repository root: mypy puts the working directory on its
+    search path, so from the root ``addon.server.hints`` resolves even with no config at
+    all, and the probe would pass on the very deletion it exists to catch.  From
+    ``src/`` only ``mypy_path`` resolves it - the config is still found by walking up.
+    """
     probe = (
         "from fusion360_mcp.hints import _KIND_HINTS, classify;"
         "reveal_type(classify);"
@@ -178,14 +188,15 @@ def test_the_type_gate_sees_the_tables_rather_than_any():
 
     done = subprocess.run(
         [sys.executable, "-m", "mypy", "-c", probe],
-        cwd=REPO_ROOT,
+        cwd=REPO_ROOT / "src",
         capture_output=True,
         text=True,
-        env={**os.environ, "MYPYPATH": "src"},
     )
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "def (exc: BaseException | str) -> tuple[str, list[str]]" in done.stdout
+    assert "def (exc: BaseException | str) -> tuple[str, list[str]]" in done.stdout, (
+        done.stdout
+    )
     assert "dict[str, tuple[str, ...]]" in done.stdout, done.stdout
 
 

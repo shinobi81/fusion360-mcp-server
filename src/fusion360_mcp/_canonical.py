@@ -30,8 +30,9 @@ def _candidates(package_dir: Path) -> tuple[Path, Path]:
 
     The installed copy first: inside a wheel it is beside this module, and a checkout
     that also holds an ``addon/`` is the tree the installed package was built from,
-    whose copy the package is already shipping.  Any of the three marks the directory -
-    they are siblings; ``hints.py`` is the one with the fewest characters.
+    whose copy the package is already shipping.  All three tables are siblings, so any
+    of them would mark the directory; ``hints.py`` is the one :func:`server_dir` tests
+    for.
     """
     parents = package_dir.parents
     above = parents[1] if len(parents) > 1 else package_dir.parent
@@ -42,8 +43,8 @@ def server_dir(package_dir: Path | None = None) -> Path:
     """The add-in's ``server/`` directory, or a refusal naming both places looked in.
 
     *package_dir* is a seam for a test that builds a layout of its own; nothing
-    reaches it from the package.  It is resolved first, so a relative path is read
-    against the working directory rather than silently losing its parent.
+    reaches it from the package.  It is resolved, so the seam answers with the same
+    absolute path whatever the caller's working directory.
     """
     if package_dir is None:
         base = Path(__file__).resolve().parent
