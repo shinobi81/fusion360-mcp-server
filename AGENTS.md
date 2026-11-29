@@ -23,11 +23,6 @@ per-item `threading.Event` until the main thread completes it. Details:
 
 ```bash
 uv sync --locked               # install deps into .venv; refuses a stale lock
-uv run python scripts/check_proven.py      # docs/tool-evidence.json against
-                               # tools.py; --live re-probes the twelve read-only
-                               # tools it can call
-uv run python scripts/sync_tool_tables.py  # the tables of docs/TOOLS.md, from
-                               # docs/tool-evidence.json; --check reports a stale one
 uv run python scripts/check_fusion_api.py  # every adsk name under addon/server,
                                # checked against the running Fusion. Exit 1 for four
                                # reasons: a name Fusion does not have, no connection,
@@ -63,11 +58,10 @@ uncovered-by-design lines and the atheris targets: `docs/TESTING.md`.
 
 ## Adding a tool
 
-**Nothing is added unproven.** A tool's PR carries the live envelope that proves it -
-step 8 - so its entry lands with a passing case and the row's `Build` names the
-`app.version` that answered. An entry with no passing case is only for the tools that
-predate this rule, `auto_constrain` today, and that backlog only shrinks: a tool nobody
-can demonstrate is not one to merge.
+**Nothing is added unproven.** A tool's PR carries the live envelope that proves it - step
+8 - so its row lands as `proven` and the `Proven` cell names the build that answered.
+`unproven` is only for the tools that predate this rule, `auto_constrain` today, and that
+backlog only shrinks: a row nobody can demonstrate is not a tool to merge.
 
 1. Handler method in the module that owns the domain — one of the `handler_*.py` modules
    `COMMAND_MODULES` lists, not `command_handler.py`, which composes them and declares
@@ -80,19 +74,16 @@ can demonstrate is not one to merge.
    `uv run python scripts/sync_mirrors.py` regenerates the `src/` mirror that mock mode
    and the connection read; `tests/test_addon_sync.py` fails while any mirror is stale
 5. Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`
-6. A case in `docs/tool-evidence.json` and the name in the index in this file — the
-   index is guarded, the description's wording is not — carrying its `group`, its
-   `order` and its `description`, the short text the row shows, plus the cases: the
-   label, the date, the build and the PR from step 8, then
-   `uv run python scripts/sync_tool_tables.py` to render
-   `docs/TOOLS.md` from it
+6. A row in `docs/TOOLS.md` and the name in the index in this file — the index is
+   guarded, the description is not — whose `Evidence` cell says `proven`:
+   ``proven — YYYY-MM-DD, `version`, #pr: what was measured``, where the PR is this one
+   and its body carries the envelope from step 8
 7. A behavioural mock test (`tests/test_mock.py`); the tool count and each tool's argument
    count are pinned in `tests/test_tools.py`
 8. A live call before the PR opens: reload the add-in from the branch
    (`scripts/reload_addin.py`), call the tool, and paste the envelope and `app.version`
-   into the PR body. Then the case's `measured` carries what that envelope said and its
-   `pr` names this PR - the case is the data and the table is generated from it, never
-   typed twice
+   into the PR body. Then write the `Proven` cell beside that `Evidence` row yourself —
+   it names the build the envelope came from, and no script keeps the two in step
 
 The MCP server forwards tool calls 1:1 — there is no mapping layer to touch — with one
 documented exception: a tool with its own client-side bound (`health`) needs a method on
@@ -186,9 +177,9 @@ too — fix each one, or record in the thread why it does not apply.
 Grouped by area; `docs/TOOLS.md` has the argument-level description of each tool and
 `src/fusion360_mcp/tools.py` is the schema. A name not in this table is not a tool:
 list_tools returns exactly these, and the add-in dispatches on the same strings.
-`docs/TOOLS.md` records which of them has answered a real Fusion and what it answered:
-the `Tested` and `Build` columns, a line per case under `Use cases`, and the date,
-`app.version`, PR and verbatim measurement in the record block under each table.
+`docs/TOOLS.md` records which of them has answered a real Fusion and what it answered —
+date, `app.version` and PR in each row's `Evidence` cell, `unproven` with a reason where
+nothing has, and the build in the `Proven` cell beside it.
 
 | Area | Tools |
 | --- | --- |
