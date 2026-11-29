@@ -9,8 +9,8 @@ tree. It is never written to disk and it dies with the process.
 
 ``scrub`` is the one place personal data is removed, and it runs before anything is
 shown to a human or leaves the process. Nothing leaves the process at all until the
-user confirms a draft (``confirmed=true`` with a live draft id), which the filing
-chain built on top of this module enforces.
+user confirms a draft (``confirmed=true`` with a live draft id), which ``handle`` —
+the two-phase gate at the end of this module — enforces.
 
 ``build_draft`` turns the journal into the title and body a human approves: one scrub
 pass over the assembled text, so the agent's own prose is covered like the envelope.
@@ -393,7 +393,9 @@ def build_draft(
     placeholders are never counted as their own redaction.
 
     A draft with no failure in ``entries`` carries ``fingerprint: None``: there is no
-    failure to deduplicate, so every such report files.
+    failure to deduplicate, so every such report files. ``tool`` and ``fusion_build``
+    are returned beside the text they were taken from, because the prefilled form link
+    names both.
     """
     positions = [
         index for index, entry in enumerate(entries) if entry.get("ok") is False
@@ -459,8 +461,8 @@ def build_draft(
     # and the second "the geometry came out wrong" of a session would be answered as
     # already filed instead of filing.
     fingerprint: str | None = None
+    tool = str(failure.get("tool") or "") if failure is not None else ""
     if failure is not None:
-        tool = str(failure.get("tool") or "")
         error_kind = str(failure.get("error_kind") or "")
         error_message = str(failure.get("error_message") or "")[:200]
         fingerprint = hashlib.sha256(
@@ -475,6 +477,10 @@ def build_draft(
         "body": body,
         "redactions": redactions,
         "steps": steps,
+        # The two facts the form link names, beside the draft that already says them
+        # in its body, so a caller filing this draft does not rebuild the selection.
+        "tool": tool,
+        "fusion_build": fusion_build,
         "would_run": (
             f"gh issue create --repo {repo} --title {title!r} --body <the body above>"
         ),
@@ -532,8 +538,11 @@ def template_url(
 # repository this server was published from. A fork reports to itself by setting it.
 DEFAULT_REPO: str = "shinobi81/fusion360-mcp-server"
 REPO_ENV: str = "FUSION_MCP_ISSUE_REPO"
-# Both attempts are bounded here. A human is waiting on the answer, and a credential
-# helper waiting on a prompt must not hold the tool call open.
+# Both attempts are bounded here, and this is the only bound the filing path has: one
+# ``gh`` filing is up to two stages — ``gh auth status``, then ``gh issue create`` —
+# so a confirmed report can take ~40 s before it answers, and the server adds no
+# timeout of its own on top of that. A human is waiting on the answer, and a
+# credential helper waiting on a prompt must not hold the tool call open longer.
 FILE_TIMEOUT: float = 20.0
 _REASON_LIMIT = 500
 _ISSUE_URL = re.compile(r"https://\S+/issues/(\d+)")
@@ -713,3 +722,154 @@ def file_issue(
     return _not_filed(
         f"the GitHub API answered {status}: {said}", "token", url, status=status
     )
+
+
+# --- the two-phase gate ------------------------------------------------------
+
+
+# How many drafts may wait for a human, and how many filings a session remembers. A
+# draft nobody confirmed is dropped, because the journal can print it again — so that
+# is the small map. The filed map is bounded too, only so a long session cannot grow
+# without limit: what it loses is its oldest fingerprint, and the cost of that is a
+# second issue for a failure last filed this many filings ago.
+PENDING_LIMIT: int = 8
+FILED_LIMIT: int = 64
+
+_pending: dict[str, dict[str, Any]] = {}
+_filed: dict[str, str] = {}
+
+_NO_DRAFT_HINT = (
+    "Call report_issue without confirmed to print the draft, then pass the draft_id "
+    "it returned."
+)
+
+
+def reset_session() -> None:
+    """Forget the session: the journal, the drafts awaiting a human, and the filings."""
+    reset_journal()
+    _pending.clear()
+    _filed.clear()
+
+
+def _trim(store: dict[str, Any], limit: int) -> None:
+    """Drop the oldest entries of an insertion-ordered map until it fits ``limit``."""
+    while len(store) > limit:
+        del store[next(iter(store))]
+
+
+def _no_draft(error_message: str) -> dict[str, Any]:
+    """The one answer this gate refuses with: no live draft behind that confirmation."""
+    return {
+        "ok": False,
+        "error_kind": "INVALID_INPUT",
+        "error_message": error_message,
+        "hints": [_NO_DRAFT_HINT],
+        "traceback": "",
+    }
+
+
+def _print_draft(params: dict[str, Any], *, repo: str) -> dict[str, Any]:
+    """Build the draft, keep it for the confirmation, and return it for the human."""
+    entries = journal()
+    version = _package_version()
+    draft = build_draft(params, entries=entries, version=version, repo=repo)
+    fingerprint = draft["fingerprint"]
+    draft["already_filed"] = _filed.get(fingerprint) if fingerprint else None
+    # The confirmation carries a draft id and nothing else, so the prose the issue is
+    # assembled from is kept beside it: the second call has no ``expected`` or
+    # ``actual`` of its own to offer the form link.
+    _pending[draft["draft_id"]] = {
+        **draft,
+        "expected": str(params.get("expected") or "").strip(),
+        "actual": str(params.get("actual") or "").strip(),
+        "version": version,
+    }
+    _trim(_pending, PENDING_LIMIT)
+    return draft
+
+
+def handle(
+    params: dict[str, Any],
+    *,
+    mode: str = "socket",
+    run: Callable[[list[str]], RunResult] | None = None,
+    post: Callable[[str, dict[str, Any], str], PostResult] | None = None,
+    repo: str | None = None,
+) -> dict[str, Any]:
+    """``report_issue``'s two phases: print the draft, then file the approved one.
+
+    The first call — ``confirmed`` falsy — assembles the draft from the journal and
+    files nothing: the gate exists so the human reads the text before it leaves the
+    machine. It answers a ``draft_id``, and that id is the only evidence the second
+    call accepts that this text was printed at all, so a confirmation carrying a
+    missing, unknown or already used id is refused instead of filing.
+
+    A failure this session already filed is not filed twice: the draft carries that
+    issue's URL as ``already_filed``, and confirming it answers ``filed: false`` with
+    the same URL. A draft built from no recorded failure has no fingerprint, and every
+    such report files — two "the geometry came out wrong" reports are two problems.
+
+    ``mode`` changes only the last step. Mock mode answers the filing itself, with
+    ``via: "mock"``, so the whole flow is rehearsable without a repository; it never
+    reaches ``file_issue`` and never opens a socket.
+    """
+    repo = repo or _repo()
+
+    if not params.get("confirmed"):
+        return _print_draft(params, repo=repo)
+
+    draft_id = str(params.get("draft_id") or "")
+    draft = _pending.pop(draft_id, None)
+    if draft is None:
+        return _no_draft(
+            "no draft is pending for that draft_id"
+            if draft_id
+            else "confirmed=true needs the draft_id the draft call returned"
+        )
+
+    # Read the filed map rather than the draft's own ``already_filed``: the draft was
+    # printed earlier in the session, and this is the answer that decides whether to
+    # file.
+    fingerprint = draft["fingerprint"]
+    filed_url = _filed.get(fingerprint) if fingerprint else None
+    if filed_url is not None:
+        return {
+            "ok": True,
+            "filed": False,
+            "already_filed": filed_url,
+            "reason": "this failure was already filed in this session",
+            "url": filed_url,
+            "via": "none",
+        }
+
+    if mode == "mock":
+        result: dict[str, Any] = {
+            "ok": True,
+            "filed": True,
+            "url": f"https://github.com/{repo}/issues/1",
+            "issue_number": 1,
+            "via": "mock",
+        }
+    else:
+        result = file_issue(
+            repo,
+            title=draft["title"],
+            body=draft["body"],
+            url=template_url(
+                repo,
+                title=draft["title"],
+                steps=draft["steps"],
+                expected=draft["expected"],
+                actual=draft["actual"],
+                fusion_build=draft["fusion_build"],
+                tool=draft["tool"],
+                version=draft["version"],
+            ),
+            run=run,
+            post=post,
+        )
+
+    if result.get("filed") and fingerprint:
+        _filed[fingerprint] = str(result.get("url") or "")
+        _trim(_filed, FILED_LIMIT)
+    return result

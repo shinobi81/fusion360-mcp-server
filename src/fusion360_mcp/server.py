@@ -18,7 +18,7 @@ import mcp.types as types
 from mcp.server.lowlevel import Server
 from pydantic import AnyUrl
 
-from . import addon_install
+from . import addon_install, reporting
 from . import hints as _hints
 from .connection import (
     _DEFAULT_HOST,
@@ -100,6 +100,29 @@ def _schema_refusal(command_type: str, params: dict) -> dict | None:
     return None
 
 
+def _deliver(
+    mode: str,
+    command_type: str,
+    params: dict,
+    *,
+    host: str = _DEFAULT_HOST,
+    port: int = _DEFAULT_PORT,
+) -> dict:
+    """Hand a validated call to mock mode or to the socket, and to nothing else.
+
+    Split out of :func:`_send` so the journal wraps a routed call in exactly one
+    place: what this answers is what ``_send`` records.
+    """
+    if mode == "mock":
+        return mock_command(command_type, params)
+    conn = get_connection(host=host, port=port)
+    if command_type == "health":
+        # Its own bound and no retries: the generic 45 s x 3 is longer than a supervisor
+        # will wait for the thread that is supposed to answer.
+        return conn.health()
+    return conn.send_command(command_type, params)
+
+
 def _send(
     mode: str,
     command_type: str,
@@ -108,7 +131,7 @@ def _send(
     host: str = _DEFAULT_HOST,
     port: int = _DEFAULT_PORT,
 ) -> dict:
-    """Route a command through either the real TCP connection or mock.
+    """Route a command through either the real TCP connection or mock, journalling it.
 
     The tool's schema is enforced first, so neither mode sees arguments it
     declares invalid.  ``params=None`` is what some callers pass; validating it
@@ -119,6 +142,11 @@ def _send(
     property left ``null`` is still refused as missing.  Only declared keys are
     dropped: an undeclared key stays in the call, so ``additionalProperties:
     false`` still refuses it by name however its value is spelled.
+
+    Every call this function answers or fails is journalled once — the refusal, the
+    add-in's error, the dead socket and the successful reply alike — because the
+    journal is what ``report_issue`` prints to the human.  ``report_issue`` itself is
+    the one exception.
     """
     if params is None:
         params = {}
@@ -131,15 +159,43 @@ def _send(
     }
     refusal = _schema_refusal(command_type, params)
     if refusal is not None:
+        # Fusion never saw this call and it is still part of the story a report tells:
+        # the arguments are what the agent tried, and the message is why it stopped.
+        reporting.record(
+            command_type,
+            params,
+            error_kind=str(refusal["error_kind"]),
+            error_message=str(refusal["error_message"]),
+            hints=list(refusal["hints"]),
+        )
         return refusal
-    if mode == "mock":
-        return mock_command(command_type, params)
-    conn = get_connection(host=host, port=port)
-    if command_type == "health":
-        # Its own bound and no retries: the generic 45 s x 3 is longer than a supervisor
-        # will wait for the thread that is supposed to answer.
-        return conn.health()
-    return conn.send_command(command_type, params)
+    if command_type == "report_issue":
+        # Intercepted after the gate and before the mode split, so each mode journals
+        # its own calls and the draft is built from them — mock mode rehearses the
+        # whole two-phase flow with no repository behind it. (The `mock._DISPATCH`
+        # entry serves callers that go straight to `mock_command`; an MCP client takes
+        # this branch.) Never journalled itself: a report must not become a step of the
+        # next draft.
+        return reporting.handle(params, mode=mode)
+    try:
+        result = _deliver(mode, command_type, params, host=host, port=port)
+    except FusionError as exc:
+        reporting.record(
+            command_type,
+            params,
+            error_kind=exc.error_kind,
+            error_message=str(exc),
+            hints=exc.hints,
+            traceback_text=exc.traceback,
+        )
+        raise
+    except Exception as exc:
+        reporting.record(
+            command_type, params, error_kind="NO_CONNECTION", error_message=str(exc)
+        )
+        raise
+    reporting.record(command_type, params, result=result)
+    return result
 
 
 def _fusion_error_result(name: str, exc: FusionError) -> types.CallToolResult:

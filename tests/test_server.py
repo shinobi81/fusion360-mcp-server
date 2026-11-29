@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from fusion360_mcp import connection, server
+from fusion360_mcp import connection, reporting, server
 from fusion360_mcp.server import _send
 
 
@@ -138,6 +138,74 @@ class TestSendRouting:
             pass  # Expected when no Fusion add-in is running
         finally:
             conn_mod._connection = saved
+
+
+class TestSendJournals:
+    """Every routed call is journalled once - ``report_issue`` excepted from itself."""
+
+    def test_a_successful_mock_call_is_journaled_without_its_result(self):
+        reporting.reset_session()
+        _send("mock", "get_scene_info", None)
+
+        entries = reporting.journal()
+        assert entries[-1]["tool"] == "get_scene_info"
+        assert entries[-1]["ok"] is True
+        assert "bodies" not in entries[-1]
+
+    def test_a_mock_failure_is_journaled_with_its_envelope(self):
+        """A handler failure is an ``ok: false`` reply, so its envelope is the record.
+
+        ``save_document`` with no name is a refusal mock mode reports itself;
+        ``__mock_error__`` cannot stand in here, since the schema gate refuses an
+        undeclared argument before either mode sees it.
+        """
+        reporting.reset_session()
+        _send("mock", "save_document", {})
+
+        entry = reporting.journal()[-1]
+        assert entry["ok"] is False
+        assert entry["error_kind"] == "INVALID_INPUT"
+        assert "never been saved" in entry["error_message"]
+
+    def test_report_issue_never_journals_itself_and_never_reaches_fusion(self):
+        reporting.reset_session()
+        result = _send("mock", "report_issue", {})
+
+        assert result["draft"] is True
+        assert reporting.journal() == []
+
+    def test_a_schema_refusal_is_journaled_too(self):
+        reporting.reset_session()
+        _send("mock", "create_sketch", {"plane": "not-a-plane"})
+
+        assert reporting.journal()[-1]["ok"] is False
+        assert reporting.journal()[-1]["error_kind"] == "INVALID_INPUT"
+
+    def test_an_add_in_error_is_journaled_with_its_traceback_and_still_raised(
+        self, monkeypatch
+    ):
+        from fusion360_mcp.connection import FusionError
+
+        class _Broken:
+            def send_command(self, *args, **kwargs):
+                raise FusionError(
+                    "boom",
+                    "REGEN_FAILED",
+                    ["try again"],
+                    "Traceback (most recent call last):\n  boom",
+                )
+
+        monkeypatch.setattr(server, "get_connection", lambda **_: _Broken())
+        reporting.reset_session()
+
+        with pytest.raises(FusionError):
+            _send("socket", "ping", None)
+
+        entry = reporting.journal()[-1]
+        assert entry["ok"] is False
+        assert entry["error_kind"] == "REGEN_FAILED"
+        assert entry["hints"] == ["try again"]
+        assert entry["traceback"].startswith("Traceback")
 
 
 class TestMockResources:

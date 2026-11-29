@@ -8,10 +8,11 @@ from fusion360_mcp import reporting
 
 
 @pytest.fixture(autouse=True)
-def _clean_journal():
-    reporting.reset_journal()
+def _clean_session():
+    """Every test starts from an empty journal, no draft waiting and no filing."""
+    reporting.reset_session()
     yield
-    reporting.reset_journal()
+    reporting.reset_session()
 
 
 class TestJournal:
@@ -859,3 +860,229 @@ class TestFiling:
         monkeypatch.delenv(reporting.REPO_ENV, raising=False)
 
         assert reporting._repo() == reporting.DEFAULT_REPO
+
+
+def _no_run(args):
+    raise AssertionError("this path must not shell out")
+
+
+def _no_post(*args):
+    raise AssertionError("this path must not reach the network")
+
+
+class TestHandle:
+    """The two phases: a draft nobody has seen files nothing, its id files once."""
+
+    def _fail_once(self):
+        reporting.record("ping", {}, result={"ok": True})
+        reporting.record(
+            "fillet",
+            {"radius": 0.2},
+            error_kind="GEOMETRY_UNSUPPORTED",
+            error_message="no acceptable edge",
+        )
+
+    def test_the_first_call_drafts_and_files_nothing(self):
+        self._fail_once()
+
+        result = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        assert result["ok"] is True
+        assert result["draft"] is True
+        assert result["draft_id"]
+        assert "no acceptable edge" in result["body"]
+        assert "filed" not in result
+
+    def test_confirm_without_a_draft_id_is_refused(self):
+        self._fail_once()
+
+        result = reporting.handle({"confirmed": True}, mode="mock", repo="shinji/repo")
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+        assert "draft_id" in result["hints"][0]
+
+    def test_confirm_with_an_unknown_draft_id_is_refused(self):
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": "deadbeef"}, mode="mock", repo="shinji/repo"
+        )
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+
+    def test_confirm_with_the_live_id_files_in_mock_mode_without_touching_the_network(
+        self,
+    ):
+        self._fail_once()
+        draft = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        assert result["ok"] is True
+        assert result["filed"] is True
+        assert result["via"] == "mock"
+        assert result["url"].startswith("https://github.com/shinji/repo/issues/")
+
+    def test_a_consumed_draft_id_cannot_file_twice(self):
+        self._fail_once()
+        draft = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+        params = {"confirmed": True, "draft_id": draft["draft_id"]}
+
+        reporting.handle(
+            params, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+        second = reporting.handle(
+            params, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        assert second["ok"] is False
+        assert second["error_kind"] == "INVALID_INPUT"
+
+    def test_the_same_failure_twice_in_a_session_is_reported_as_already_filed(self):
+        self._fail_once()
+        for _ in range(2):
+            draft = reporting.handle(
+                {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+            )
+            reporting.handle(
+                {"confirmed": True, "draft_id": draft["draft_id"]},
+                mode="mock",
+                repo="shinji/repo",
+                run=_no_run,
+                post=_no_post,
+            )
+
+        again = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+
+        assert again["already_filed"].endswith("/issues/1")
+        confirm = reporting.handle(
+            {"confirmed": True, "draft_id": again["draft_id"]},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+        assert confirm["filed"] is False
+        assert confirm["already_filed"] == again["already_filed"]
+
+    def test_at_most_eight_drafts_are_pending(self):
+        self._fail_once()
+        ids = [
+            reporting.handle(
+                {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+            )["draft_id"]
+            for _ in range(9)
+        ]
+
+        oldest = reporting.handle(
+            {"confirmed": True, "draft_id": ids[0]}, mode="mock", repo="shinji/repo"
+        )
+
+        assert oldest["ok"] is False, "the ninth draft pushed the first out"
+
+    def test_a_draft_with_no_failure_behind_it_files_every_time(self):
+        """No fingerprint to deduplicate: two wrong-geometry reports are two issues."""
+        reporting.record("ping", {}, result={"ok": True})
+
+        first = reporting.handle(
+            {"summary": "the fillet looks wrong"},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+        assert first["fingerprint"] is None
+        reporting.handle(
+            {"confirmed": True, "draft_id": first["draft_id"]},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        second = reporting.handle(
+            {"summary": "the fillet looks wrong again"},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+        confirm = reporting.handle(
+            {"confirmed": True, "draft_id": second["draft_id"]},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        assert second["already_filed"] is None
+        assert confirm["filed"] is True
+
+    def test_a_confirmed_draft_outside_mock_mode_degrades_to_the_form_link(
+        self, monkeypatch
+    ):
+        """With no credential the human still gets the prefilled form, and its link."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+        self._fail_once()
+        draft = reporting.handle(
+            {"expected": "a fillet"},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        result = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="socket",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        assert result["ok"] is True
+        assert result["filed"] is False
+        assert result["via"] == "none"
+        assert result["url"].startswith(
+            "https://github.com/shinji/repo/issues/new?template=bug_report.yml&"
+        )
+        assert "GH_TOKEN" in result["reason"]
+
+    def test_reset_session_forgets_the_drafts_and_the_filings(self):
+        self._fail_once()
+        draft = reporting.handle(
+            {}, mode="mock", repo="shinji/repo", run=_no_run, post=_no_post
+        )
+        reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]},
+            mode="mock",
+            repo="shinji/repo",
+            run=_no_run,
+            post=_no_post,
+        )
+
+        reporting.reset_session()
+        confirm = reporting.handle(
+            {"confirmed": True, "draft_id": draft["draft_id"]}, mode="mock"
+        )
+        again = reporting.handle({}, mode="mock", repo="shinji/repo")
+
+        assert confirm["ok"] is False, "the filed draft's id died with the session"
+        assert again["already_filed"] is None
+        assert reporting.journal() == []
