@@ -1,7 +1,16 @@
-"""The catalogue's data model: what the JSON may say, and what it may not."""
+"""The catalogue's data model: what the JSON may say, and what it may not.
+
+The renderer that prints the data as ``docs/TOOLS.md``'s tables is here too, because
+what a table cell may say is the same question one step further on: the model refuses a
+label that would break a row, and these tests pin the row it becomes.
+"""
 
 import json
 
+import pytest
+
+import scripts.sync_tool_tables as tables
+from scripts.sync_tool_tables import render_group, sync
 from scripts.tool_catalogue import GROUPS, build_of, load, passing_cases, validate
 
 # `tested_of` is aliased because pytest collects any module-level function whose name
@@ -264,3 +273,234 @@ def test_load_reads_the_file(tmp_path):
     path.write_text(json.dumps(_catalog()), encoding="utf-8")
 
     assert load(path)["tools"][0]["tool"] == "fillet"
+
+
+def _row(text, tool):
+    """The table row that names *tool*."""
+    return next(line for line in text.splitlines() if line.startswith(f"| `{tool}`"))
+
+
+def _cells(line):
+    """A row's cells, stripped.  Only for a row with no escaped pipe in it."""
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _pipe_columns(line):
+    """Where each pipe of *line* sits, in the columns a reader sees."""
+    columns = []
+    width = 0
+    for char in line:
+        if char == "|":
+            columns.append(width)
+        width += tables._width(char)
+    return columns
+
+
+class TestRender:
+    def test_the_table_carries_the_five_columns_and_one_line_per_case(self):
+        text = render_group(_catalog(), "Features")
+
+        assert _cells(text.splitlines()[0]) == [
+            "Tool",
+            "Tested",
+            "Build",
+            "Use cases",
+            "Description",
+        ]
+        cells = _cells(_row(text, "fillet"))
+        assert cells[1] == "✅"
+        assert cells[2] == "2706.1.17"
+        assert cells[3] == "✅ four top edges at r=0.3"
+        # The description is `tools.py`'s for that tool, not a second copy in the data.
+        assert cells[4].startswith("Round edges of a body")
+
+    def test_an_all_failed_tool_renders_untested_and_dash(self):
+        catalog = _catalog(
+            cases=[{"case": "all", "tested": False, "note": "not exercised"}]
+        )
+
+        cells = _cells(_row(render_group(catalog, "Features"), "fillet"))
+
+        assert cells[1] == "❌"
+        assert cells[2] == "—"
+        assert cells[3] == "❌ all — not exercised"
+
+    def test_a_pipe_in_a_label_does_not_split_the_row(self):
+        catalog = _catalog()
+        catalog["tools"][0]["cases"][0]["case"] = "a | b"
+
+        row = _row(render_group(catalog, "Features"), "fillet")
+
+        assert "a \\| b" in row
+        # Five cells however the label is spelled: six unescaped pipes fence them.
+        assert row.count("|") - row.count("\\|") == 6
+
+    def test_the_record_block_carries_the_measurement_verbatim(self):
+        text = render_group(_catalog(), "Features")
+
+        assert "<details>" in text
+        assert (
+            "**`fillet`** — 2026-11-26, `2706.1.17`, #158: mass 625.49 -> 623.14 g"
+            in text
+        )
+
+    def test_a_passing_case_with_no_measured_text_does_not_end_in_a_colon(self):
+        catalog = _catalog()
+        del catalog["tools"][0]["cases"][0]["measured"]
+
+        text = render_group(catalog, "Features")
+
+        assert "**`fillet`** — 2026-11-26, `2706.1.17`, #158\n" in text
+
+    def test_cases_past_the_limit_clip_with_a_count(self):
+        cases = [
+            {"case": f"case {index}", "tested": False, "note": "not run"}
+            for index in range(10)
+        ]
+
+        cell = _cells(_row(render_group(_catalog(cases=cases), "Features"), "fillet"))[
+            3
+        ]
+
+        assert cell.count("<br>") == 8  # eight cases and the note that says how many
+        assert cell.endswith("… and 2 more (see `docs/tool-evidence.json`)")
+
+    def test_descriptions_may_be_injected(self):
+        text = render_group(
+            _catalog(), "Features", descriptions={"fillet": "A test description"}
+        )
+
+        assert _cells(_row(text, "fillet"))[4] == "A test description"
+
+    def test_rendering_the_same_catalog_twice_is_byte_identical(self):
+        assert render_group(_catalog(), "Features") == render_group(
+            _catalog(), "Features"
+        )
+
+    def test_every_row_aligns_its_pipes_with_the_header(self):
+        """A tick is two columns wide, so a cell padded by ``len`` shifts the row.
+
+        ``markdownlint``'s table-column rule compares the pipes as a reader sees them,
+        which is the check this pins without needing the tool installed.
+        """
+        catalog = _catalog(
+            cases=[{"case": "all", "tested": False, "note": "not exercised"}]
+        )
+
+        rows = [
+            line
+            for line in render_group(catalog, "Features").splitlines()
+            if line.startswith("|")
+        ]
+
+        assert len({tuple(_pipe_columns(line)) for line in rows}) == 1, rows
+
+    def test_a_long_measurement_wraps_to_the_documents_prose_limit(self):
+        """The record is prose: unwrapped, it fails the markdown gate on MD013."""
+        catalog = _catalog()
+        measured = " ".join(["mass 625.49 -> 623.14 g"] * 8)
+        catalog["tools"][0]["cases"][0]["measured"] = measured
+
+        record = render_group(catalog, "Features").split("</summary>\n\n", 1)[1]
+        record = record.split("\n\n</details>", 1)[0]
+        lines = record.splitlines()
+
+        assert max(len(line) for line in lines) <= 88
+        # Wrapped or not, it says what the case recorded, word for word.
+        assert " ".join(lines).endswith(f"#158: {measured}")
+
+
+class TestSync:
+    #: The smallest document the renderer can be pointed at: one prose line each side of
+    #: the pair `sync` replaces.
+    DOCUMENT = (
+        "# Tools\n\nHand-written prose.\n\n"
+        "<!-- catalogue:start Features -->\nstale\n<!-- catalogue:end Features -->\n\n"
+        "Trailing prose.\n"
+    )
+
+    def test_text_between_the_markers_is_replaced_and_the_rest_is_kept(self):
+        out = sync(self.DOCUMENT, _catalog())
+
+        assert "Hand-written prose." in out and "Trailing prose." in out
+        assert "stale" not in out
+        assert "| Tool" in out
+
+    def test_syncing_twice_changes_nothing_the_second_time(self):
+        once = sync(self.DOCUMENT, _catalog())
+
+        assert sync(once, _catalog()) == once
+
+    def test_a_missing_marker_pair_is_reported_not_invented(self):
+        with pytest.raises(SystemExit, match="Features"):
+            sync("# Tools\n\nno markers here\n", _catalog())
+
+    def test_a_repeated_marker_pair_is_refused(self):
+        document = self.DOCUMENT + self.DOCUMENT.split("\n\n", 1)[1]
+
+        with pytest.raises(SystemExit, match="found 2"):
+            sync(document, _catalog())
+
+
+def _written(tmp_path, monkeypatch, catalog, document_text):
+    """A ``(catalogue, document)`` pair on disk, pointed at by the module's constants.
+
+    ``TOOL_NAMES`` is pointed at the fixture's one tool too: the real 101 names would
+    make ``validate`` report a hundred missing entries for a catalogue that exists to
+    test the sync, not the population.
+    """
+    data = tmp_path / "tool-evidence.json"
+    data.write_text(json.dumps(catalog), encoding="utf-8")
+    document = tmp_path / "TOOLS.md"
+    document.write_text(document_text, encoding="utf-8")
+    monkeypatch.setattr(tables, "JSON_PATH", data)
+    monkeypatch.setattr(tables, "CATALOGUE", document)
+    monkeypatch.setattr(tables, "TOOL_NAMES", {"fillet"})
+    return data, document
+
+
+class TestMain:
+    def test_check_exits_1_on_a_stale_row_and_0_when_current(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        catalog = _catalog()
+        _data, document = _written(
+            tmp_path,
+            monkeypatch,
+            catalog,
+            "# Tools\n\n<!-- catalogue:start Features -->\n"
+            "<!-- catalogue:end Features -->\n",
+        )
+
+        assert tables.main([]) == 0
+        current = document.read_text(encoding="utf-8")
+        assert "| `fillet`" in current
+        assert tables.main(["--check"]) == 0
+
+        catalog["tools"][0]["cases"][0]["case"] = "renamed case"
+        _data.write_text(json.dumps(catalog), encoding="utf-8")
+
+        assert tables.main(["--check"]) == 1
+        reported = capsys.readouterr()
+        assert "fillet: docs/TOOLS.md is stale" in reported.err
+        assert "renamed case" in reported.out  # the diff, so a reader can see the row
+        assert document.read_text(encoding="utf-8") == current  # --check wrote nothing
+
+    def test_a_catalogue_with_errors_is_refused_and_writes_nothing(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        catalog = _catalog()
+        del catalog["tools"][0]["cases"][0]["pr"]
+        _data, document = _written(tmp_path, monkeypatch, catalog, "# Tools\n")
+
+        assert tables.main([]) == 1
+        assert "pr" in capsys.readouterr().err
+        assert document.read_text(encoding="utf-8") == "# Tools\n"
+
+    def test_a_missing_marker_pair_is_printed_rather_than_raised(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        _written(tmp_path, monkeypatch, _catalog(), "# Tools\n\nno markers here\n")
+
+        assert tables.main([]) == 1
+        assert "Features" in capsys.readouterr().err
