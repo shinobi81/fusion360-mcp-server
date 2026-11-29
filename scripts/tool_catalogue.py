@@ -118,7 +118,7 @@ def validate(catalog: dict, tool_names: set[str]) -> list[str]:
     """Every problem the catalogue has, one sentence each, in a stable order.
 
     The order is the order a reader fixes them in: the entries that should not exist or
-    do not, then each entry's group, order and description, then each case, then the
+    do not, then each entry's description, group and order, then each case, then the
     declaration of the groups themselves.  An empty list means the catalogue can be
     rendered as it stands.
 

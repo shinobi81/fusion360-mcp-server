@@ -29,10 +29,11 @@ Each row is one tool, across five columns:
 - **Tested** — `✅` when the tool has at least one passing case, `❌` otherwise. Derived
   from the cases, never typed.
 - **Build** — the `app.version` the newest passing case answered on, or `—` when there
-  is no passing case to name. A tool the MCP server answers itself — `report_issue`
-  today — has no `app.version` of its own, so its entry names this package's version
-  instead; and when two passing cases share both date and PR, the one listed first in
-  the data file names the build.
+  is no passing case to name. A call the MCP server answers itself — `report_issue`
+  today — has no Fusion `app.version` to record, so such a case names the package
+  version it ran on, while the tool's other cases record Fusion's build; and when two
+  passing cases share both date and PR, the one listed first in the data file names
+  the build.
 - **Use cases** — one line per case, `✅` or `❌`, with `— <why>` on every `❌`; a case
   without one fails `scripts/check_proven.py`, and a `✅` prints only its label. Past
   eight cases the cell clips, and the count points at `docs/tool-evidence.json`.
