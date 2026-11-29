@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+import scripts.check_proven as checker
 import scripts.sync_tool_tables as tables
 from scripts.sync_tool_tables import render_group, sync
 from scripts.tool_catalogue import GROUPS, build_of, load, passing_cases, validate
@@ -521,3 +522,83 @@ class TestMain:
 
         assert tables.main([]) == 1
         assert "Features" in capsys.readouterr().err
+
+
+def test_the_committed_document_matches_the_committed_data(capsys):
+    """The real pair, not a fixture: a green suite means docs/ is not stale.
+
+    Every other ``--check`` test above points the writer at ``tmp_path``, so the file
+    this repository ships could fall behind its data with the suite still green.
+    """
+    assert tables.main(["--check"]) == 0
+    assert "the tables match the catalogue" in capsys.readouterr().out
+
+
+def _checked(tmp_path, monkeypatch, catalog):
+    """A catalogue on disk, pointed at by the checker's own constant."""
+    path = tmp_path / "tool-evidence.json"
+    path.write_text(json.dumps(catalog), encoding="utf-8")
+    monkeypatch.setattr(checker, "JSON_PATH", path)
+    return path
+
+
+class TestCheckProven:
+    def test_a_catalog_missing_a_tool_exits_non_zero(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        _checked(tmp_path, monkeypatch, _catalog())
+
+        assert checker.main([]) == 1
+        # The fixture's one entry is a real tool; the other hundred are missing.
+        assert "chamfer: no entry" in capsys.readouterr().err
+
+    def test_an_untested_case_whose_note_is_not_yet_is_refused(self):
+        catalog = _catalog(
+            cases=[{"case": "tapered face", "tested": False, "note": "not yet"}]
+        )
+
+        problems = checker.check(catalog)
+
+        assert any("'not yet' is a placeholder" in problem for problem in problems), (
+            problems
+        )
+
+    def test_live_mismatch_when_the_catalog_says_untested_and_the_call_answers(self):
+        catalog = _catalog(
+            cases=[{"case": "all", "tested": False, "note": "not exercised"}]
+        )
+
+        problems = checker.live_mismatches({"fillet": {"ok": True}}, catalog)
+
+        assert problems == [
+            "fillet: the catalogue says untested, the call answered ok - record it"
+        ]
+
+    def test_live_mismatch_when_the_catalog_says_tested_and_the_call_refuses(self):
+        reply = {
+            "ok": False,
+            "error_kind": "BODY_NOT_FOUND",
+            "error_message": "no body named Box",
+        }
+
+        problems = checker.live_mismatches({"fillet": reply}, _catalog())
+
+        assert problems == [
+            "fillet: the catalogue says tested, the call answered BODY_NOT_FOUND: "
+            "no body named Box"
+        ]
+
+    def test_not_probed_names_a_tested_tool_the_live_run_could_not_reach(self):
+        notes = checker.not_probed({}, _catalog())
+
+        assert notes == [
+            "fillet: tested, but --live sent it no call here (no root body to name, "
+            "or no LIVE_CALLS entry)"
+        ]
+
+    def test_not_probed_leaves_an_untested_tool_out(self):
+        catalog = _catalog(
+            cases=[{"case": "all", "tested": False, "note": "not exercised"}]
+        )
+
+        assert checker.not_probed({}, catalog) == []
