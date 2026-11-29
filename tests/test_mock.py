@@ -977,7 +977,7 @@ class TestMockTimelineControl:
     """
 
     def test_set_timeline_position_has_real_modes_keys_plus_its_mock_only_note(self):
-        """Real mode's keys, plus the mock-only ``note`` and ``mode``."""
+        """Real mode's keys but for ``deltas``, plus mock-only ``note`` and ``mode``."""
         result = mock_command("set_timeline_position", {"position": 2})
 
         assert set(result) == {

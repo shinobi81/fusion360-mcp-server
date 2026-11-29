@@ -535,22 +535,22 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_primitives.py",
-            286,
+            287,
             "raise refusal: kind comes from _rules.timeline_selector_refusal",
         ),
         (
             "handler_primitives.py",
-            295,
+            296,
             "raise range_refusal: kind comes from _rules.timeline_position_refusal",
         ),
         (
             "handler_primitives.py",
-            396,
+            397,
             "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
         ),
         (
             "handler_primitives.py",
-            403,
+            404,
             "raise range_refusal: kind comes from _rules.delete_index_refusal",
         ),
     }

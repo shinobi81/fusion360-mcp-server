@@ -92,9 +92,8 @@ counts: the entries live in occurrences, so read 0 as "the root holds none", not
 and box. 2026-11-29, `2706.1.17`, #205: the same call on a body inside a component
 answers with `component` naming it, walking the root first and then every occurrence —
 the order `list_edges`/`list_faces` already used. A name is not an identity: all five
-bodies of
-that design are called `Body1`, and `get_object_info("Body1")` answers the first match
-(`component: "Base"`), which is what the reply's `component` key is for.
+bodies of that design are called `Body1`, and `get_object_info("Body1")` answers the
+first match (`component: "Base"`), which is what the reply's `component` key is for.
 
 **`list_edges`** — 2026-11-26, `2706.1.17`, #158: answered a box's twelve edges with
 index and midpoint
@@ -389,10 +388,10 @@ health, with `marker_feature` `Fillet3`; `limit=3` answered `truncated: true` wi
 `timeline_count: 62`. The health word maps Fusion's six `FeatureHealthStates` ordinals,
 read from the binding (0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled_back,
 5 unknown). Behind the marker, health is whatever Fusion reports for that entry, and
-three shapes are captured: `healthy` for most entries after a marker move or `undo`,
-`rolled_back` (ordinal 4) on `Extrude3` — a feature an insert pushed behind the marker,
-whose neighbouring sketch read `healthy` — and `unknown` for this design's five
-occurrence entries, which have no `healthState` attribute at all.
+three shapes are captured: `healthy` for most entries after a marker move or `undo`;
+`rolled_back` (ordinal 4) on `Extrude3` in a 4-entry scratch timeline, where an insert
+pushed it behind the marker while the neighbouring sketch read `healthy`; and `unknown`
+for this design's five occurrence entries, which have no `healthState` attribute at all.
 
 **`set_timeline_position`** — 2026-11-29, `2706.1.17`, #205: rolled 62 → 30
 (`bodies_visible` 5 → 1, mass 1445.2 → 954.5 g, `feature_at_cursor` `Extrude12`) and back
