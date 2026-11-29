@@ -79,8 +79,8 @@ uv run mypy src
 npx --yes markdownlint-cli2 "**/*.md" "#.venv" "#node_modules"
 ```
 
-A round that edits a tool's row edits `docs/TOOLS.md` directly: the `Proven` cell and the
-`Evidence` cell are written by hand from the live call the row records.
+A round that edits a tool's row edits `docs/TOOLS.md` directly: the row's cells and its
+record paragraph are written by hand from the live call they record.
 
 ## Merging
 
