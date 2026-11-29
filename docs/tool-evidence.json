@@ -97,7 +97,7 @@
       "description": "Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers",
       "cases": [
         {
-          "case": "answered `app_version` `2706.1.17`, `active_document` and",
+          "case": "answered `app_version` `2706.1.17`",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -118,7 +118,7 @@
       "description": "Design name, bodies, sketches, features, camera",
       "cases": [
         {
-          "case": "reported a one-body parametric design's bodies, counts and",
+          "case": "reported a one-body parametric design's bodies",
           "tested": true,
           "date": "2026-11-26",
           "build": "2706.1.17",
@@ -166,7 +166,7 @@
       "description": "A body's faces: index, surface type, planarity, area, centroid, and normal when planar",
       "cases": [
         {
-          "case": "answered a box's six faces with index, surface_type and",
+          "case": "answered a box's six faces with index",
           "tested": true,
           "date": "2026-11-26",
           "build": "2706.1.17",
@@ -230,7 +230,7 @@
       "description": "Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored`",
       "cases": [
         {
-          "case": "refused an untitled document with no name (nothing",
+          "case": "refused an untitled document with no name (nothing written)",
           "tested": true,
           "date": "2026-11-27",
           "build": "2706.1.17",
@@ -342,7 +342,7 @@
       "description": "Arc (center + start + sweep angle)",
       "cases": [
         {
-          "case": "drew a 90 deg arc of radius 2 centred (15,3), reporting",
+          "case": "drew a 90 deg arc of radius 2 centred (15,3)",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -374,7 +374,7 @@
       "description": "Regular polygon (3–64 sides)",
       "cases": [
         {
-          "case": "added a 6-sided R2 cm polygon at (-8,3), as six",
+          "case": "added a 6-sided R2 cm polygon at (-8,3)",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -435,7 +435,7 @@
       "description": "Driving dimension (distance, angle, radial, diameter)",
       "cases": [
         {
-          "case": "applied a `distance` of 10 between two rectangle edges and",
+          "case": "applied a `distance` of 10 between two rectangle edges",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -531,7 +531,7 @@
       "description": "Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect",
       "cases": [
         {
-          "case": "revolved a 2x4 cm rectangle 360 deg about the vertical",
+          "case": "revolved a 2x4 cm rectangle 360 deg",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -594,12 +594,12 @@
         {
           "case": "radius above half an edge",
           "tested": false,
-          "note": "`3 : Fillet1 chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191)"
+          "note": "`3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE -   The fillet/chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191)"
         },
         {
           "case": "tapered face",
           "tested": false,
-          "note": "Fusion refused a fillet on a tapered face (2706.1.17)"
+          "note": "never exercised — named in the design's example, no envelope captured"
         }
       ]
     },
@@ -722,7 +722,7 @@
       "description": "Draft/taper faces for mold release",
       "cases": [
         {
-          "case": "drafted a body's vertical faces by 2 deg, `face_count`",
+          "case": "drafted a body's vertical faces by 2 deg",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -770,7 +770,7 @@
       "description": "Push/pull faces by a distance",
       "cases": [
         {
-          "case": "ran with distance 0 and its `deltas` counted the surface",
+          "case": "ran with distance 0 and its `deltas` counted a surface body",
           "tested": true,
           "date": "2026-11-26",
           "build": "2706.1.17",
@@ -1164,7 +1164,7 @@
       "description": "Two-point, intersection, edge, perpendicular (`face_index` + `point_one`)",
       "cases": [
         {
-          "case": "`perpendicular_at_point` on face 0 of a box answered",
+          "case": "`perpendicular_at_point` on face 0 of a box",
           "tested": true,
           "date": "2026-11-27",
           "build": "2706.1.17",
@@ -1180,7 +1180,7 @@
       "description": "**(2026+, preview API)** User Coordinate System at a point with optional rotation",
       "cases": [
         {
-          "case": "built `UCS1` at (3,2,1) with 30 deg about z, reporting the",
+          "case": "built `UCS1` at (3,2,1) with 30 deg about z",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1324,7 +1324,7 @@
       "description": "Section plane through model",
       "cases": [
         {
-          "case": "`Section1` on xz at offset 2 through",
+          "case": "`Section1` on xz at offset 2",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1340,7 +1340,7 @@
       "description": "Detect collisions between components",
       "cases": [
         {
-          "case": "reported one interference of 32.0 cm3 between two",
+          "case": "reported one interference of 32.0 cm3",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1356,7 +1356,7 @@
       "description": "**(2026+)** Deviation statistics between two mesh bodies (min/max/mean/RMS, cm) — e.g. validate against a reference STL",
       "cases": [
         {
-          "case": "compared `block` with `block (1)`, the same STL imported",
+          "case": "compared `block` with `block (1)`",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1468,7 +1468,7 @@
       "description": "Import STL/OBJ/3MF as mesh body via `MeshBodies.add()`. Unit-aware (`mm`/`cm`/`m`/`in`/`ft`). Returns the mesh name and bounding box",
       "cases": [
         {
-          "case": "imported `block.stl` twice as mesh bodies `block` and",
+          "case": "imported `block.stl` twice as mesh bodies",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1532,7 +1532,7 @@
       "description": "Export multi-view PNG sheet (iso/front/top/right) for visual inspection, plus a shareable HTML sheet",
       "cases": [
         {
-          "case": "wrote an HTML sheet and the `iso`+`front` PNGs to the",
+          "case": "wrote an HTML sheet and the `iso`+`front` PNGs",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1548,7 +1548,7 @@
       "description": "Unified dispatcher — routes to `export_stl`/`export_step`/`export_f3d` based on explicit `format` or file-extension inference",
       "cases": [
         {
-          "case": "`format: stl` exported a body (`exported: true`, body and",
+          "case": "`format: stl` exported a body",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1601,7 +1601,7 @@
       "description": "Generate toolpaths for operations",
       "cases": [
         {
-          "case": "answered `generated: true` for a `face` operation with no",
+          "case": "answered `generated: true` for a `face` operation",
           "tested": true,
           "date": "2026-11-27",
           "build": "2706.1.17",
@@ -1617,7 +1617,7 @@
       "description": "Post-process to G-code — pass a full `.cps` path (cloud-post builds don't ship local posts). `program_number` (default 1001) is what the post reads as its program name: a post that sets `programNameIsInteger` parses it, and the setup's name parsed to `NaN`, failing every post of the setup",
       "cases": [
         {
-          "case": "posted the `face` operation `Face1` through Fusion's own",
+          "case": "posted the `face` operation `Face1`",
           "tested": true,
           "date": "2026-11-28",
           "build": "2706.1.17",
@@ -1665,7 +1665,7 @@
       "description": "Get operation details (strategy, tool, parameters)",
       "cases": [
         {
-          "case": "answered `is_valid: true` and `has_toolpath: true` after",
+          "case": "answered `is_valid: true` and `has_toolpath: true`",
           "tested": true,
           "date": "2026-11-27",
           "build": "2706.1.17",
@@ -1713,7 +1713,7 @@
       "description": "File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field",
       "cases": [
         {
-          "case": "filed via gh and GITHUB_TOKEN, and degraded to the form",
+          "case": "filed via `gh` and `GITHUB_TOKEN`, and degraded to the form",
           "tested": true,
           "date": "2026-11-29",
           "build": "0.11.1",
