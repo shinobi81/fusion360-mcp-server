@@ -1964,10 +1964,10 @@ def test_the_prose_tool_count_matches_the_registry():
     """Every surface that restates the tool count says the registry's number.
 
     The count is read from the registry rather than written down here.  #205 shipped
-    with stale 101s in every one of these files, and the exact tally changed twice
-    while the PR was under review — so this paragraph does not restate it.  The
-    interpolation fails the next tool; the "no other number" pass below catches a stale
-    count in a sentence nobody thought to list, which a listed-strings guard missed.
+    with stale 101s in these files, and the exact tally changed twice while the PR was
+    under review — so this paragraph does not restate it.  The interpolation fails the
+    next tool; the "no other number" pass below catches a stale count in a sentence
+    nobody thought to list, which a listed-strings guard missed.
     """
     from fusion360_mcp.tools import TOOLS
 

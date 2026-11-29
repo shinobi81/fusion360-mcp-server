@@ -82,11 +82,12 @@ class TestGetTimeline:
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
         """All six of Fusion's ``FeatureHealthStates``, read from the binding.
 
-        The captures behind this (``live-proof.md``) show three of them behind a marker:
-        0 (healthy) after a move or an ``undo``, 4 (rolled_back) on a feature an insert
-        pushed behind it, and ``None`` on occurrence entries, which have no
-        ``healthState`` attribute.  A three-entry map called the last two "unknown", and
-        those are the two a caller needs to tell apart.
+        Three shapes were measured behind a marker (2026-11-29, `2706.1.17`, #205):
+        0 (healthy) after a move or an ``undo``; 4 (rolled_back) on ``Extrude3``, a
+        feature an insert pushed behind the marker, while the sketch pushed beside it
+        read 0; and ``None`` on occurrence entries, which have no ``healthState``
+        attribute.  A three-entry map called the last two "unknown", and those are the
+        two a caller needs to tell apart.
         """
         design = FakeDesign(features=1)
         design.timeline_entries[0].entity.healthState = state
