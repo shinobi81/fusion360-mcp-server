@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from fusion360_mcp import connection, reporting, server
+from fusion360_mcp import connection, hints, reporting, server
 from fusion360_mcp.server import _send
 
 
@@ -206,6 +206,61 @@ class TestSendJournals:
         assert entry["error_kind"] == "REGEN_FAILED"
         assert entry["hints"] == ["try again"]
         assert entry["traceback"].startswith("Traceback")
+
+    def test_a_refused_report_issue_is_not_journaled(self, monkeypatch):
+        """The report path stays out of the journal on the refusal route too.
+
+        ``report_issue`` has no schema yet, so the refusal is forced here; once one
+        lands, a mistyped argument reaches the gate, and journalling it would put the
+        agent's own prose into the steps of the next draft.
+        """
+        refused = {
+            "ok": False,
+            "error_kind": "INVALID_INPUT",
+            "error_message": "summary is required",
+            "hints": ["say what went wrong"],
+            "traceback": "",
+        }
+        monkeypatch.setattr(server, "_schema_refusal", lambda *_: dict(refused))
+        reporting.reset_session()
+
+        assert _send("mock", "report_issue", {}) == refused
+        assert reporting.journal() == []
+
+        _send("mock", "ping", None)
+
+        assert reporting.journal()[-1]["tool"] == "ping"
+        assert reporting.journal()[-1]["error_kind"] == "INVALID_INPUT"
+
+    def test_a_raising_report_issue_answers_data_without_resetting_the_connection(
+        self, monkeypatch
+    ):
+        """``report_issue`` never touches Fusion, so its failures are not socket ones.
+
+        A raise here used to reach ``call_tool``'s generic handler, which answers
+        "make sure Fusion 360 is running" and calls ``reset_connection()`` — advice for
+        a dead add-in, and a dropped connection for a path that never opened one.
+        """
+
+        def _raise(*_args, **_kwargs):
+            raise RuntimeError("draft assembly failed")
+
+        reset_calls: list[int] = []
+        monkeypatch.setattr(reporting, "handle", _raise)
+        monkeypatch.setattr(server, "reset_connection", lambda: reset_calls.append(1))
+        monkeypatch.setattr(
+            server, "get_connection", lambda **_: pytest.fail("must not dial Fusion")
+        )
+        reporting.reset_session()
+
+        result = _send("mock", "report_issue", {})
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INTERNAL_ERROR"
+        assert result["error_message"] == "draft assembly failed"
+        assert result["hints"] == list(hints._KIND_HINTS["INTERNAL_ERROR"])
+        assert reset_calls == []
+        assert reporting.journal() == []
 
 
 class TestMockResources:

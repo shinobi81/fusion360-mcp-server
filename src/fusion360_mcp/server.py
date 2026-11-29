@@ -146,7 +146,7 @@ def _send(
     Every call this function answers or fails is journalled once — the refusal, the
     add-in's error, the dead socket and the successful reply alike — because the
     journal is what ``report_issue`` prints to the human.  ``report_issue`` itself is
-    the one exception.
+    the one exception, on the refusal path as much as on the draft one.
     """
     if params is None:
         params = {}
@@ -161,13 +161,16 @@ def _send(
     if refusal is not None:
         # Fusion never saw this call and it is still part of the story a report tells:
         # the arguments are what the agent tried, and the message is why it stopped.
-        reporting.record(
-            command_type,
-            params,
-            error_kind=str(refusal["error_kind"]),
-            error_message=str(refusal["error_message"]),
-            hints=list(refusal["hints"]),
-        )
+        # A refused `report_issue` is the exception: its arguments are the agent's own
+        # prose, which journalling would put into the next draft's steps.
+        if command_type != "report_issue":
+            reporting.record(
+                command_type,
+                params,
+                error_kind=str(refusal["error_kind"]),
+                error_message=str(refusal["error_message"]),
+                hints=list(refusal["hints"]),
+            )
         return refusal
     if command_type == "report_issue":
         # Intercepted after the gate and before the mode split, so each mode journals
@@ -176,7 +179,19 @@ def _send(
         # entry serves callers that go straight to `mock_command`; an MCP client takes
         # this branch.) Never journalled itself: a report must not become a step of the
         # next draft.
-        return reporting.handle(params, mode=mode)
+        try:
+            return reporting.handle(params, mode=mode)
+        except Exception as exc:
+            # The one route that never touches Fusion, and so the one place a raise
+            # must not reach `call_tool`'s generic handler: that answers "make sure
+            # Fusion 360 is running" and resets a connection this path never opened.
+            return {
+                "ok": False,
+                "error_kind": "INTERNAL_ERROR",
+                "error_message": str(exc),
+                "hints": list(_hints._KIND_HINTS["INTERNAL_ERROR"]),
+                "traceback": "",
+            }
     try:
         result = _deliver(mode, command_type, params, host=host, port=port)
     except FusionError as exc:
