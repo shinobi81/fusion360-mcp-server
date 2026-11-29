@@ -12,8 +12,11 @@ from ._canonical import adopt
 
 if TYPE_CHECKING:
     # For the checker only: these names arrive at runtime through ``adopt`` below.
-    # ``import *`` skips ``_hints``, the sibling ``rules.py`` builds its refusals with.
+    # ``import *`` skips ``_hints``, the sibling module ``rules.py`` builds its
+    # refusals with, so it is bound by name here.
+    from addon.server import rules as _canonical_rules
     from addon.server.rules import *  # noqa: F403
-    from addon.server.rules import _hints  # noqa: F401
+
+    _hints = _canonical_rules._hints
 
 adopt(globals(), "rules")
