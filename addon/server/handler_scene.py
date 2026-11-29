@@ -71,17 +71,29 @@ class SceneCommands(_Contract):
         root = self._root()
 
         bodies = []
+
+        def _row(b, component=None):
+            return {
+                "name": b.name,
+                "volume": b.volume,
+                "area": b.area,
+                "material": b.material.name if b.material else None,
+                "is_visible": b.isVisible,
+                # Which component holds it: a caller that then asks for the body by
+                # name needs to know it is not the root's own.
+                "component": component,
+            }
+
         for i in range(root.bRepBodies.count):
-            b = root.bRepBodies.item(i)
-            bodies.append(
-                {
-                    "name": b.name,
-                    "volume": b.volume,
-                    "area": b.area,
-                    "material": b.material.name if b.material else None,
-                    "is_visible": b.isVisible,
-                }
-            )
+            bodies.append(_row(root.bRepBodies.item(i)))
+        # Measured on 2706.1.17: a design whose five bodies all sat in occurrences
+        # answered bodies_count: 0 with an empty list, and a caller read that as an
+        # empty design.  The count below is derived from this list, not counted again:
+        # two walks can disagree, and a list that is shorter than its own count is the
+        # bug this replies to.
+        for occ in root.allOccurrences:
+            for i in range(occ.bRepBodies.count):
+                bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
 
         sketches = []
         for i in range(root.sketches.count):
@@ -99,7 +111,7 @@ class SceneCommands(_Contract):
             "design_type": design.productType,
             "bodies": bodies,
             "sketches": sketches,
-            "bodies_count": root.bRepBodies.count,
+            "bodies_count": len(bodies),
             "sketches_count": root.sketches.count,
             "features_count": root.features.count,
             "timeline_count": self._timeline_count(design),
@@ -109,23 +121,38 @@ class SceneCommands(_Contract):
     def get_object_info(self, name: str):
         root = self._root()
 
-        # bodies
+        def _body_row(b, component=None):
+            return {
+                "found": True,
+                "type": "body",
+                "name": name,
+                "volume": b.volume,
+                "area": b.area,
+                "material": b.material.name if b.material else None,
+                "is_visible": b.isVisible,
+                "faces_count": b.faces.count,
+                "edges_count": b.edges.count,
+                "vertices_count": b.vertices.count,
+                "bounding_box": self._bbox_dict(b.boundingBox),
+                # Which component holds it — the same key get_scene_info reports, so a
+                # name copied from that list resolves to the body that carries it.
+                "component": component,
+            }
+
+        # bodies: the root's own, then every occurrence's, in the order
+        # ``_body_by_name`` walks them (so list_edges and list_faces agree).  A name is
+        # not an identity — measured on 2706.1.17: this design's five bodies are *all*
+        # called "Body1" and are told apart only by ``component`` — so this answers the
+        # first match, and the reply says which component it came from.
         for i in range(root.bRepBodies.count):
             b = root.bRepBodies.item(i)
             if b.name == name:
-                return {
-                    "found": True,
-                    "type": "body",
-                    "name": name,
-                    "volume": b.volume,
-                    "area": b.area,
-                    "material": b.material.name if b.material else None,
-                    "is_visible": b.isVisible,
-                    "faces_count": b.faces.count,
-                    "edges_count": b.edges.count,
-                    "vertices_count": b.vertices.count,
-                    "bounding_box": self._bbox_dict(b.boundingBox),
-                }
+                return _body_row(b)
+        for occ in root.allOccurrences:
+            for i in range(occ.bRepBodies.count):
+                b = occ.bRepBodies.item(i)
+                if b.name == name:
+                    return _body_row(b, occ.component.name)
 
         # sketches
         for i in range(root.sketches.count):

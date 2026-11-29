@@ -38,6 +38,8 @@ from ._rules import (
     construction_plane_angle_refusal,
     construction_plane_name_refusal,
     construction_plane_tangent_refusal,
+    delete_index_refusal,
+    delete_selector_refusal,
     document_untitled_refusal,
     edge_selector_refusal,
     export_body_refusal,
@@ -53,6 +55,8 @@ from ._rules import (
     surface_tool_refusal,
     symmetry_line_refusal,
     target_body_refusal,
+    timeline_position_refusal,
+    timeline_selector_refusal,
 )
 from .hints import Refusal
 from .hints import classify as _classify
@@ -61,6 +65,14 @@ from .hints import classify as _classify
 # the add-in's, imported by the package, so mock mode cannot attach deltas to a
 # command real mode treats as read-only.
 _MUTATION_MOCKS = MUTATION_COMMANDS
+
+#: Mutations whose answer *removes* something, so the synthetic "body appeared" deltas
+#: would claim the opposite of what happened: ``undo`` and ``set_timeline_position``
+#: roll the timeline back, which can hide every body, and ``delete_feature`` removes
+#: one.  A caller reading growth here would learn the reverse of the truth.
+_NO_SYNTHETIC_DELTAS: frozenset[str] = frozenset(
+    {"undo", "set_timeline_position", "delete_feature"}
+)
 
 #: The box mock's one body occupies - ``_MOCK_DELTAS`` grows into it, and the unchanged
 #: deltas below sit on it.
@@ -159,14 +171,14 @@ def mock_command(command_type: str, params: dict[str, Any] | None = None) -> dic
     result = handler(params)
     result.setdefault("ok", True)
     # A refusal carries no deltas: nothing changed, and the synthetic "body
-    # appeared" numbers would claim otherwise.  ``undo`` is the other exception —
-    # it removes work, so the synthetic "body appeared" deltas would read as a
-    # growth and are exactly what an agent must not be told.
+    # appeared" numbers would claim otherwise.  ``_NO_SYNTHETIC_DELTAS`` lists the
+    # mutations whose answer *removes* work, where the same growth-shaped deltas
+    # would be the opposite of what happened — see the set's own comment.
     if (
         result["ok"]
         and command_type in _MUTATION_MOCKS
         and "deltas" not in result
-        and command_type != "undo"
+        and command_type not in _NO_SYNTHETIC_DELTAS
     ):
         deltas = dict(
             _NO_CHANGE_DELTAS if command_type == "execute_code" else _MOCK_DELTAS
@@ -201,9 +213,18 @@ def _health(_p: dict) -> dict:
 
 
 def _get_scene_info(_p: dict) -> dict:
+    # A summary on purpose: mock mode has no bodies to measure, so it reports names and
+    # a count instead of the per-body rows real mode builds from the model tree.  The
+    # keys that differ from real mode, named so a rehearsal is not surprised:
+    # ``bodies`` and ``sketches`` are lists of names (real mode: rows of dicts, with
+    # ``component``); ``design_type``, ``sketches_count``, ``features_count``,
+    # ``timeline_count`` and ``camera`` are absent; and ``features`` and ``components``
+    # are mock-only — real mode reports a count for the first and names the second
+    # through each body's ``component``.
     return {
         "design_name": "MockDesign",
         "bodies": ["Body1"],
+        "bodies_count": 1,
         "sketches": ["Sketch1"],
         "features": ["Extrude1"],
         "components": ["RootComponent"],
@@ -1534,6 +1555,209 @@ def _project_geometry(p: dict) -> dict:
 # ── timeline control ─────────────────────────────────────────────────
 
 
+#: The timeline mock mode rehearses against: four entries, the marker at the end.
+_MOCK_TIMELINE = [f"Feature{index + 1}" for index in range(4)]
+
+
+def _get_timeline(p: dict) -> dict:
+    """The envelope ``get_timeline`` answers, over the mock's four entries."""
+    limit = p.get("limit", 200)
+    # Same expression as the handler's: 0 or None means "at least one", never a
+    # different default, so a rehearsal cannot read a limit this call ignores.
+    limit = 200 if limit is None else max(1, int(limit))
+    items = [
+        {
+            "index": index,
+            "name": name,
+            "type": "ExtrudeFeature",
+            "applied": True,
+            "is_suppressed": False,
+            "health": "healthy",
+        }
+        for index, name in enumerate(_MOCK_TIMELINE)
+    ]
+    return {
+        "design_type": "parametric",
+        "timeline_count": len(_MOCK_TIMELINE),
+        "marker_position": len(_MOCK_TIMELINE),
+        "marker_feature": _MOCK_TIMELINE[-1],
+        "truncated": len(_MOCK_TIMELINE) > limit,
+        "items": items[:limit],
+        "note": (
+            "mock mode keeps no marker state: this marker is always the end of the "
+            "four-entry timeline, so a rehearsal of set_timeline_position is not "
+            "visible here afterwards"
+        ),
+    }
+
+
+def _timeline_selector_error(p: dict) -> dict | None:
+    """The add-in's refusal of a ``set_timeline_position`` selector, or None.
+
+    The choice is the caller's argument, not something Fusion decides, so mock mode
+    judges it with the same function the handler does: echoing an accepted call here
+    would rehearse a call the add-in refuses.
+    """
+    refusal = timeline_selector_refusal(p)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _timeline_position_error(p: dict, count: int) -> dict | None:
+    """The add-in's refusal of a marker position outside ``0..count``, or None.
+
+    A non-integer position is the selector rule's to refuse, so it answers None here
+    rather than comparing a string against a range.
+    """
+    position = p.get("position")
+    if isinstance(position, bool) or not isinstance(position, int):
+        return None
+    refusal = timeline_position_refusal(position, count)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _set_timeline_position(p: dict) -> dict:
+    """The envelope ``set_timeline_position`` answers, over the mock's four entries."""
+    if refused := _timeline_selector_error(p):
+        return refused
+    count = len(_MOCK_TIMELINE)
+    name = p.get("feature_name")
+    if name is not None:
+        if name not in _MOCK_TIMELINE:
+            return _refusal_error(
+                Refusal(
+                    "NAME_NOT_FOUND",
+                    f"Feature '{name}' not found in timeline",
+                    hints=(
+                        "Call get_timeline for the timeline names and their indexes.",
+                    ),
+                )
+            )
+        # A name places the marker *after* the entry, so the entry stays applied.
+        marker = _MOCK_TIMELINE.index(name) + 1
+    else:
+        if refused := _timeline_position_error(p, count):
+            return refused
+        asked = p.get("position")
+        # The selector rule refused a non-integer position and the range rule above
+        # refused one outside 0..count, so what is left is a whole number in range.
+        assert isinstance(asked, int) and not isinstance(asked, bool)
+        marker = asked
+    previous = count
+    return {
+        "moved": marker != previous,
+        "previous_marker_position": previous,
+        "marker_position": marker,
+        "direction": (
+            "none" if marker == previous else "back" if marker < previous else "forward"
+        ),
+        "timeline_count": count,
+        "index": marker - 1 if marker else None,
+        "feature_at_cursor": _MOCK_TIMELINE[marker - 1] if marker else None,
+        "bodies_visible": 1 if marker else 0,
+        "note": (
+            "mock mode keeps no marker state: previous_marker_position is always the "
+            "end of its four-entry timeline, and a repeated call is not modelled"
+        ),
+    }
+
+
+def _delete_selector_error(p: dict) -> dict | None:
+    """The add-in's refusal of a ``delete_feature`` selector, or None."""
+    refusal = delete_selector_refusal(p)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _delete_index_error(p: dict, count: int) -> dict | None:
+    """The add-in's refusal of a delete index outside ``0..count - 1``, or None."""
+    index = p.get("index")
+    if isinstance(index, bool) or not isinstance(index, int):
+        return None
+    refusal = delete_index_refusal(index, count)
+    if refusal is None:
+        return None
+    return _refusal_error(refusal)
+
+
+def _delete_feature(p: dict) -> dict:
+    """The envelope ``delete_feature`` answers, over the mock's four entries.
+
+    Mock mode keeps no state, so what it reports is the *judgement* the add-in makes
+    plus the counts a last-entry delete produces.  A cascade is not simulated - the
+    refusal is, because that is the branch a caller rehearses not to hit.
+    """
+    if refused := _delete_selector_error(p):
+        return refused
+    count = len(_MOCK_TIMELINE)
+    name = p.get("feature_name")
+    if name is not None:
+        if name not in _MOCK_TIMELINE:
+            return _refusal_error(
+                Refusal(
+                    "NAME_NOT_FOUND",
+                    f"Feature '{name}' not found in timeline",
+                    hints=(
+                        "Call get_timeline for the timeline names and their indexes.",
+                    ),
+                )
+            )
+        # The add-in takes the first entry carrying the name; these are unique.
+        target = _MOCK_TIMELINE.index(name)
+    else:
+        if refused := _delete_index_error(p, count):
+            return refused
+        asked = p.get("index")
+        # The selector rule refused a non-integer index and the range rule above
+        # refused one outside 0..count - 1, so what is left is an index in range.
+        assert isinstance(asked, int) and not isinstance(asked, bool)
+        target = asked
+    followers = count - 1 - target
+    if followers and not p.get("allow_cascade"):
+        plural = "entry" if followers == 1 else "entries"
+        return _refusal_error(
+            Refusal(
+                "INVALID_INPUT",
+                f"'{_MOCK_TIMELINE[target]}' is followed by {followers} timeline "
+                f"{plural}: deleting it can delete them too, which Fusion does "
+                "silently and cannot undo.",
+                hints=(
+                    "delete_feature(allow_cascade=True) accepts that.",
+                    "suppress_feature(feature_name) disables it reversibly instead.",
+                    "get_timeline names the entries after it.",
+                ),
+            )
+        )
+    result = {
+        "deleted": True,
+        "feature": _MOCK_TIMELINE[target],
+        "index": target,
+        "timeline_count_before": count,
+        "timeline_count_after": count - 1,
+        "also_deleted": [],
+    }
+    if not followers:
+        # Only a last-entry delete is modelled: the marker sits at the end of the mock
+        # timeline, so deleting the entry it follows pulls it back — measured on
+        # 2706.1.17, 5 -> 4 on a 5-entry timeline.
+        result["previous_marker_position"] = count
+        result["marker_position"] = count - 1
+        result["bodies_visible"] = 1 if count - 1 else 0
+    else:
+        # A cascade is not simulated, so say which of these numbers are fictions rather
+        # than inventing them silently: the marker fields are omitted, and the counts
+        # below are the last-entry ones, not what a cascade would leave.
+        result["note"] = (
+            "mock mode does not simulate a cascade: also_deleted is empty and "
+            "timeline_count_after is what deleting the last entry would give"
+        )
+    return result
+
+
 def _suppress_feature(p: dict) -> dict:
     return {
         "feature_name": p.get("feature_name", "Feature1"),
@@ -2052,6 +2276,9 @@ _DISPATCH: dict[str, Any] = {
     # project geometry
     "project_geometry": _project_geometry,
     # timeline control
+    "get_timeline": _get_timeline,
+    "set_timeline_position": _set_timeline_position,
+    "delete_feature": _delete_feature,
     "suppress_feature": _suppress_feature,
     "unsuppress_feature": _unsuppress_feature,
     # surface operations

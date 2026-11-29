@@ -1958,3 +1958,56 @@ def test_the_catalogue_guard_reads_only_the_name_column():
     page = TOOL_TABLE + "| `draw_circle` | sets `entityToken` on the body |\n"
 
     assert _catalogue_names(page, 0, "Tool") == {"draw_circle"}
+
+
+def test_the_prose_tool_count_matches_the_registry():
+    """Every surface that restates the tool count says the registry's number.
+
+    The count is read from the registry rather than written down here.  #205 shipped
+    with stale 101s in these files, because the registry went 101 -> 104 over three
+    tasks while they still said 101 — so this paragraph does not restate the tally.  The
+    interpolation fails the next tool; the "no other number" pass below catches a stale
+    count in a sentence nobody thought to list, which a listed-strings guard missed.
+    """
+    from fusion360_mcp.tools import TOOLS
+
+    count = len(TOOLS)
+    surfaces = {
+        "AGENTS.md": (f"({count} tools)", f"## Available tools ({count})"),
+        "README.md": (
+            f"{count} tools over the",
+            f"{count} tools in",
+        ),
+        "docs/TOOLS.md": (f"All {count} tools this server exposes",),
+        "llms.txt": (f"all {count} tools",),
+        ".github/ISSUE_TEMPLATE/config.yml": (f"the {count} tools",),
+        "src/fusion360_mcp/tools.py": (
+            f"all {count} of them share",
+            f"rather than {count} schema edits",
+        ),
+    }
+    for path, needles in surfaces.items():
+        text = (REPO_ROOT / path).read_text(encoding="utf-8")
+        for needle in needles:
+            assert needle in text, (path, needle)
+
+        # Every "N tools" in the file, not only the strings listed above: a stale count
+        # in a sentence nobody thought to list is exactly how llms.txt came to say 101
+        # in one paragraph and 104 in another.  A file that mentions no count passes
+        # silently, which is why the needles above stay.
+        numbers = {int(n) for n in re.findall(r"(\d+) tools", text)}
+        assert numbers <= {count}, (path, numbers)
+
+
+def test_the_prose_group_count_matches_the_index():
+    """``README.md`` advertises "N groups"; N is the rows of AGENTS.md's index."""
+    section = _catalogue_section((REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+    rows = [
+        line
+        for line in section.splitlines()
+        if line.startswith("| ")
+        and not line.startswith("| ---")
+        and not line.startswith("| Area")
+    ]
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"{len(rows)} groups" in readme, (len(rows), rows[:2])

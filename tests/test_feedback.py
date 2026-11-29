@@ -6,7 +6,7 @@ import mcp.types as types
 import pytest
 
 from fusion360_mcp.hints import Refusal, classify
-from fusion360_mcp.mock import _MUTATION_MOCKS, mock_command
+from fusion360_mcp.mock import _MUTATION_MOCKS, _NO_SYNTHETIC_DELTAS, mock_command
 from fusion360_mcp.server import _format_result
 
 
@@ -250,6 +250,7 @@ _MUTATION_MOCK_NAMES = {
     "boolean_operation": {"target_body": "Body1", "tool_body": "Body2"},
     "set_appearance": {"target_name": "Body1"},
     "project_geometry": {"source_name": "Body1"},
+    "set_timeline_position": {"position": 1},
     "stitch_surfaces": {"body_names": ["Body1"]},
     # ``trim_surface`` now refuses a call with neither tool, as the handler does.
     "trim_surface": {"tool_name": "Cutter", "keep_cells": [0]},
@@ -263,9 +264,10 @@ class TestMockDeltas:
         for cmd in _MUTATION_MOCKS:
             params = {"body_name": "Body1", **_MUTATION_MOCK_NAMES.get(cmd, {})}
             result = mock_command(cmd, params)
-            if cmd == "undo":
-                # undo removes work: the synthetic "body appeared" deltas would
-                # report growth, so it deliberately carries none.
+            if cmd in _NO_SYNTHETIC_DELTAS:
+                # These remove work: the synthetic "body appeared" deltas would report
+                # growth, so they deliberately carry none.  Read the set rather than
+                # restating it here, so a new one cannot be added in code alone.
                 assert "deltas" not in result
                 continue
             assert "deltas" in result, f"{cmd} should expose deltas"

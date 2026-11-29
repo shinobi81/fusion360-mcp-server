@@ -400,32 +400,32 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_base.py",
-            338,
+            341,
             "raise refusal: kind comes from _rules.point3d_refusal",
         ),
         (
             "handler_base.py",
-            343,
+            346,
             "raise refusal: kind comes from _rules.body_name_required_refusal",
         ),
         (
             "handler_base.py",
-            439,
+            442,
             "raise refusal: kind comes from _rules.construction_plane_name_refusal",
         ),
         (
             "handler_base.py",
-            454,
+            457,
             "raise refusal: kind comes from _rules.construction_axis_name_refusal",
         ),
         (
             "handler_base.py",
-            727,
+            730,
             "message is not a literal",
         ),
         (
             "handler_base.py",
-            768,
+            771,
             "message is not a literal",
         ),
         (
@@ -500,7 +500,7 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            763,
+            790,
             "message is not a literal",
         ),
         (
@@ -532,6 +532,26 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
             "handler_surface.py",
             173,
             "raise cells_refusal: kind comes from _rules.keep_cells_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            287,
+            "raise refusal: kind comes from _rules.timeline_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            296,
+            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            397,
+            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            404,
+            "raise range_refusal: kind comes from _rules.delete_index_refusal",
         ),
     }
 )

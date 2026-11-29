@@ -969,6 +969,142 @@ class TestMockProjectGeometry:
 
 
 class TestMockTimelineControl:
+    """The timeline mocks carry real mode's fields for the paths they model.
+
+    Two paths are deliberately not modelled — a cascade's counts and a marker the mock
+    keeps no state for — and each says so in its own test and docstring rather than
+    inventing numbers a rehearsal would then trust.
+    """
+
+    def test_set_timeline_position_has_real_modes_keys_plus_its_mock_only_note(self):
+        """Real mode's keys but for ``deltas``, plus mock-only ``note`` and ``mode``."""
+        result = mock_command("set_timeline_position", {"position": 2})
+
+        assert set(result) == {
+            "moved",
+            "previous_marker_position",
+            "marker_position",
+            "direction",
+            "timeline_count",
+            "index",
+            "feature_at_cursor",
+            "bodies_visible",
+            "note",
+            "ok",
+            "mode",
+        }
+        assert result["index"] == 1
+        assert result["direction"] == "back"
+        # The mock keeps no marker, so the field is a fiction it has to flag.
+        assert "keeps no marker state" in result["note"]
+
+    def test_set_timeline_position_hides_every_body_at_position_zero(self):
+        """A rollback to 0 has nothing applied, so nothing is visible."""
+        result = mock_command("set_timeline_position", {"position": 0})
+
+        assert result["marker_position"] == 0
+        assert result["bodies_visible"] == 0
+
+    def test_delete_feature_has_the_keys_real_mode_returns(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature4"})
+
+        assert set(result) == {
+            "deleted",
+            "feature",
+            "index",
+            "timeline_count_before",
+            "timeline_count_after",
+            "previous_marker_position",
+            "marker_position",
+            "bodies_visible",
+            "also_deleted",
+            "ok",
+            "mode",
+        }
+        assert result["index"] == 3
+        assert (result["previous_marker_position"], result["marker_position"]) == (4, 3)
+
+    def test_a_cascade_delete_omits_the_marker_and_flags_its_counts(self):
+        """A cascade's marker is omitted and its counts say what they really are."""
+        result = mock_command(
+            "delete_feature", {"feature_name": "Feature1", "allow_cascade": True}
+        )
+
+        assert result["deleted"] is True
+        assert "marker_position" not in result
+        assert "bodies_visible" not in result
+        assert "does not simulate a cascade" in result["note"]
+
+    def test_delete_feature_last_entry(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature4"})
+
+        assert result["deleted"] is True
+        assert result["feature"] == "Feature4"
+        assert (result["timeline_count_before"], result["timeline_count_after"]) == (
+            4,
+            3,
+        )
+        assert result["also_deleted"] == []
+
+    def test_delete_feature_refuses_a_mid_history_entry(self):
+        result = mock_command("delete_feature", {"feature_name": "Feature1"})
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+        assert "followed by 3" in result["error_message"]
+
+    def test_delete_feature_accepts_a_cascade_when_asked(self):
+        result = mock_command(
+            "delete_feature", {"feature_name": "Feature1", "allow_cascade": True}
+        )
+
+        assert result["deleted"] is True
+        assert result["feature"] == "Feature1"
+
+    def test_set_timeline_position(self):
+        result = mock_command("set_timeline_position", {"position": 2})
+
+        assert result["marker_position"] == 2
+        assert result["previous_marker_position"] == 4
+        assert result["direction"] == "back"
+        # A rollback removes bodies: the synthetic "body appeared" deltas would
+        # describe the opposite of what happened.
+        assert "deltas" not in result
+
+    def test_set_timeline_position_refuses_two_selectors(self):
+        result = mock_command(
+            "set_timeline_position", {"position": 1, "feature_name": "Feature1"}
+        )
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+
+    def test_get_timeline(self):
+        result = mock_command("get_timeline")
+
+        # The marker it reports is a fixture, not state: say so, or a rehearsal of
+        # set_timeline_position then get_timeline reads a fiction nobody flagged.
+        assert "keeps no marker state" in result["note"]
+
+        assert result["timeline_count"] == 4
+        assert result["marker_position"] == 4
+        assert result["marker_feature"] == "Feature4"
+        assert result["truncated"] is False
+        assert [item["name"] for item in result["items"]] == [
+            "Feature1",
+            "Feature2",
+            "Feature3",
+            "Feature4",
+        ]
+        assert result["mode"] == "mock"
+
+    def test_get_timeline_clips_to_the_limit(self):
+        result = mock_command("get_timeline", {"limit": 2})
+
+        assert len(result["items"]) == 2
+        assert result["timeline_count"] == 4
+        assert result["truncated"] is True
+
     def test_suppress_feature(self):
         result = mock_command("suppress_feature", {"feature_name": "Extrude1"})
         assert result["feature_name"] == "Extrude1"

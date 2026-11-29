@@ -68,6 +68,14 @@ class FakeTimelineEntity:
     def __init__(self, name: str, remove):
         self.name = name
         self._remove = remove
+        #: Fusion's ``FeatureHealthStates`` ordinal: 0 healthy, 1 warning, 2 error,
+        #: 3 suppressed, 4 rolled_back, 5 unknown (measured on 2706.1.17).  A
+        #: ``get_timeline`` row reports the word, so a test can set the number; the
+        #: map is ``handler_primitives._HEALTH_WORDS``.
+        self.healthState = 0
+        self.errorOrWarningMessage = ""
+        #: What ``get_timeline`` reads to say which kind of entry this is.
+        self.objectType = "adsk::fusion::ExtrudeFeature"
 
     def deleteMe(self) -> None:
         self._remove()
@@ -1517,7 +1525,9 @@ class FakeDesign:
         #: is a new design's state as far as anything here reads it.
         self.appearances = FakeAppearances()
         self.interference = FakeInterference(list(interferences))
-        self._timeline = FakeTimeline(self)
+        #: ``None`` models a parametric design that answers with no timeline object
+        #: — a state Fusion can be in and only a test creates.
+        self._timeline: FakeTimeline | None = FakeTimeline(self)
         self.rootComponent = FakeRoot(self, sketches, bodies, mesh_bodies)
         self.undo_commands_executed = 0
         #: ``design.analyses``: the typed sub-collections (section, zebra, draft...).
@@ -1528,6 +1538,9 @@ class FakeDesign:
         self.isValid = True
         self.compute_all_calls = 0
         self.marker_writes: list[int] = []
+        #: A marker write Fusion accepts but does not apply — the state a caller must
+        #: be able to tell apart from a move, because a read-back is the only proof.
+        self.marker_ignores_write = False
         self.parentDocument = type("FakeDocument", (), {"name": "fake-design"})()
         self.exportManager = FakeExportManager()
 
@@ -1543,6 +1556,10 @@ class FakeDesign:
             entry = holder["entry"]
             if entry in self.timeline_entries:
                 self.timeline_entries.remove(entry)
+            # Fusion pulls the marker back when the entries under it go away; a
+            # marker left past the end reads as a legal position that is not one.
+            if self.marker > self.timeline_count:
+                self.marker = self.timeline_count
 
         entry = FakeTimelineObject(f"Feature{index + 1}", remove)
         holder["entry"] = entry
@@ -1552,7 +1569,9 @@ class FakeDesign:
     def timeline(self) -> FakeTimeline:
         if self.timeline_raises:
             raise RuntimeError("3 : this is not a parametric design")
-        return self._timeline
+        # The declared shape is the normal one: a test that sets ``_timeline`` to
+        # None exercises the odd case without widening the property's type.
+        return cast(FakeTimeline, self._timeline)
 
     def computeAll(self) -> None:
         """Counted rather than simulated: a re-compute is observable, its effect not.
@@ -1563,7 +1582,15 @@ class FakeDesign:
         self.compute_all_calls += 1
 
     def set_marker(self, value: int) -> None:
+        # Measured on 2706.1.17: the marker takes 0..count inclusive and answers
+        # "3 : Bad position argument" outside it, so the fake refuses the same writes
+        # rather than storing a position Fusion would never hold.
+        in_range = isinstance(value, int) and not isinstance(value, bool)
+        if not in_range or not 0 <= value <= self.timeline_count:
+            raise RuntimeError("3 : Bad position argument")
         self.marker_writes.append(value)
+        if self.marker_ignores_write:
+            return
         self.marker = value
         if self.marker_switches_type:
             self.designType = DIRECT

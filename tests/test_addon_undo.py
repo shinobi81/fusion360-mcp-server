@@ -13,8 +13,9 @@ So undo is now two paths:
 
 * **parametric** — move ``timeline.markerPosition`` back one step. The API is
   synchronous, so the change is observable and verifiable in the same call.
-  The feature stays in the timeline (suppressed) and returns if the marker moves
-  forward again.
+  The feature stays in the timeline, rolled back rather than suppressed: measured on
+  2706.1.17 its row reads ``applied: false, is_suppressed: false, health: healthy``,
+  and it returns if the marker moves forward again.
 * **direct / no timeline** — Fusion has no synchronous handle, so the UI command
   is issued and reported as ``undone: "issued"`` with ``verified: False`` rather
   than claiming success nobody checked.
@@ -68,15 +69,37 @@ class TestParametricUndo:
         assert result["verified"] is True
         assert result["marker_position"] == 1
 
-    def test_leaves_the_feature_in_the_timeline(self, rig):
-        """Rollback suppresses rather than deletes — worth saying out loud."""
+    def test_leaves_the_feature_in_the_timeline_as_rolled_back(self, rig):
+        """Rolled back, not suppressed and not deleted — the three are different.
+
+        ``is_suppressed`` stays false: the marker is what hides the feature, and a note
+        that called it suppressed would send the caller to ``unsuppress_feature``,
+        which cannot bring it back.
+        """
         design, handler = rig(FakeDesign(features=2))
 
         result = handler.undo()
 
         assert design.timeline_count == 2, "the feature must not be deleted"
-        assert "suppressed" in result["note"].lower()
+        assert "applied: false" in result["note"]
+        assert "is_suppressed: false" in result["note"]
         assert result["timeline_count"] == 2
+
+    def test_the_note_names_the_tool_that_rolls_forward(self, rig):
+        """The note used to send a caller to execute_code, and to the wrong claim.
+
+        Measured on 2706.1.17: creating a feature while rolled back inserts it at the
+        marker and keeps the later entries - a chain of three survived an insert. So
+        the note must name ``set_timeline_position`` and must not say a rolled-back
+        creation discards what follows.
+        """
+        _, handler = rig(FakeDesign(features=2))
+
+        note = handler.undo()["note"]
+
+        assert "set_timeline_position" in note
+        assert "execute_code" not in note
+        assert "discard" not in note.lower()
 
     def test_does_not_use_the_async_ui_command(self, rig):
         design, handler = rig(FakeDesign(features=2))

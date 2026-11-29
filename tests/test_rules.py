@@ -1458,3 +1458,100 @@ def test_a_program_number_below_one_is_refused_on_both_sides(bare_handler):
     assert raised.value.error_kind == "INVALID_INPUT"
     assert "program_number" in str(raised.value)
     assert refused["error_message"] == str(raised.value)
+
+
+#: Refused from the parameters alone, so neither side needs a design to judge them.
+BAD_TIMELINE_SELECTORS = [
+    {},  # neither selector
+    {"position": 1, "feature_name": "Feature1"},  # both
+    {"position": True},  # a bool is an int in Python, not a timeline position
+    {"position": "2"},
+    {"position": 1.5},
+]
+
+
+@pytest.mark.parametrize("params", BAD_TIMELINE_SELECTORS)
+def test_the_handler_and_the_mock_refuse_a_timeline_selector_alike(
+    bare_handler, params
+):
+    """The selector is judged before any design is read, so a bare handler can answer.
+
+    ``set_timeline_position`` takes a position or a name and never both; mock mode has
+    no timeline to move, but the *choice* is the caller's argument, so echoing an
+    accepted call here would rehearse a call the add-in refuses.
+    """
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bare_handler.set_timeline_position(**params)
+
+    refused = mock._timeline_selector_error(params)
+
+    assert refused is not None
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+def test_a_usable_timeline_selector_is_refused_by_neither_side():
+    for params in ({"position": 0}, {"position": 2}, {"feature_name": "Feature1"}):
+        assert rules.timeline_selector_refusal(params) is None
+        assert mock._timeline_selector_error(params) is None
+
+
+#: Refused from the parameters alone, exactly like the timeline selector above.
+BAD_DELETE_SELECTORS = [
+    {},  # neither selector
+    {"index": 1, "feature_name": "Feature1"},  # both
+    {"index": True},  # a bool is an int in Python, not an entry index
+    {"index": "1"},
+]
+
+
+@pytest.mark.parametrize("params", BAD_DELETE_SELECTORS)
+def test_the_handler_and_the_mock_refuse_a_delete_selector_alike(bare_handler, params):
+    """``delete_feature`` names one entry, by name or by index, and never both."""
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bare_handler.delete_feature(**params)
+
+    refused = mock._delete_selector_error(params)
+
+    assert refused is not None
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+def test_the_delete_range_refusal_is_one_message_for_both_sides():
+    refusal = rules.delete_index_refusal(3, 3)
+    refused = mock._delete_index_error({"index": 3}, 3)
+
+    assert refusal is not None
+    assert refused is not None
+    assert refused["error_kind"] == refusal.error_kind
+    assert refused["error_message"] == str(refusal)
+    assert rules.delete_index_refusal(2, 3) is None
+    assert mock._delete_index_error({"index": 2}, 3) is None
+
+
+def test_an_empty_timeline_is_refused_with_a_message_that_makes_sense():
+    """``0..-1`` is not a range, and mock mode cannot reach this branch.
+
+    ``_MOCK_TIMELINE`` is fixed at four entries, so this one is rules-only — which is
+    why the message itself is asserted rather than compared across the two sides.
+    """
+    refusal = rules.delete_index_refusal(0, 0)
+
+    assert refusal is not None
+    assert refusal.error_kind == "INVALID_INPUT"
+    assert "empty" in str(refusal)
+    assert "0..-1" not in str(refusal)
+
+
+def test_the_timeline_range_refusal_is_one_message_for_both_sides():
+    """The range depends on the design, so the count is passed in, not looked up."""
+    refusal = rules.timeline_position_refusal(4, 3)
+    refused = mock._timeline_position_error({"position": 4}, 3)
+
+    assert refusal is not None
+    assert refused is not None
+    assert refused["error_kind"] == refusal.error_kind
+    assert refused["error_message"] == str(refusal)
+    assert rules.timeline_position_refusal(3, 3) is None
+    assert mock._timeline_position_error({"position": 3}, 3) is None

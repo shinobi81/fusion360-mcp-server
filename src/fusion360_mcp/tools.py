@@ -236,7 +236,7 @@ def _target_body(reaches: str) -> dict:
 def _tool(
     _name: str, _title: str, _description: str, *, required=(), **properties
 ) -> dict:
-    """One tool entry: the wrapper all 101 of them share.
+    """One tool entry: the wrapper all 104 of them share.
 
     ``required`` and every property are keyword arguments, so a schema reads as
     the arguments it describes rather than as five levels of dict literal.  The
@@ -266,12 +266,17 @@ TOOLS: list[dict] = [
     _tool(
         "get_scene_info",
         "Get Scene Info",
-        "Get design name, bodies, sketches, features, camera info",
+        "Get design name, bodies (the root's own and every occurrence's, each with "
+        "the component that holds it), sketches, features, camera info",
     ),
     _tool(
         "get_object_info",
         "Get Object Info",
-        "Get detailed info about a named body or sketch",
+        (
+            "Get detailed info about a named body or sketch. Bodies are looked up in "
+            "the root first and then in every component, and the reply names the "
+            "component that holds it — a name is not unique, so check `component`"
+        ),
         required=["name"],
         name={"type": "string", "description": "Object name"},
     ),
@@ -2070,6 +2075,76 @@ TOOLS: list[dict] = [
     ),
     # ── timeline control ──────────────────────────────────────────────
     _tool(
+        "get_timeline",
+        "Get Timeline",
+        (
+            "Read the parametric timeline: entries oldest-first, each with its index, "
+            "name, type, whether it is applied at the current marker, its suppression "
+            "flag and its health, plus where the marker sits. limit clips the list "
+            "from the oldest end; marker_position and marker_feature are always "
+            "reported"
+        ),
+        limit={
+            "type": "integer",
+            "minimum": 1,
+            "default": 200,
+            "description": (
+                "Maximum entries to return; timeline_count and truncated say what "
+                "was clipped"
+            ),
+        },
+    ),
+    _tool(
+        "set_timeline_position",
+        "Set Timeline Position",
+        (
+            "Move the timeline marker to a position or a named feature, so later "
+            "features are rolled back out of the model (kept in the timeline, not "
+            "deleted) or rolled forward in again. Verified by reading the marker "
+            "back. index in the reply is the 0-based entry the marker now sits "
+            "after, beside the 1-based marker_position"
+        ),
+        position={
+            "type": "integer",
+            "minimum": 0,
+            "description": (
+                "Number of features applied: 0 is before all of them, "
+                "timeline_count is all applied"
+            ),
+        },
+        feature_name={
+            "type": "string",
+            "description": (
+                "Put the marker just after this feature, so it stays applied"
+            ),
+        },
+    ),
+    _tool(
+        "delete_feature",
+        "Delete Feature",
+        (
+            "Delete one timeline feature. Refused by default when anything follows "
+            "it, because Fusion deletes the dependent features silently and cannot "
+            "undo it; allow_cascade=True accepts that, and the reply names every "
+            "entry the delete took with it. index is the deleted entry's 0-based "
+            "position; previous_marker_position says whether the delete pulled the "
+            "marker back with it"
+        ),
+        feature_name={"type": "string", "description": ("Timeline entry to delete")},
+        index={
+            "type": "integer",
+            "minimum": 0,
+            "description": "Entry index instead of a name; shifts after any delete",
+        },
+        allow_cascade={
+            "type": "boolean",
+            "default": False,
+            "description": (
+                "Delete a mid-history entry even though later entries may go with it"
+            ),
+        },
+    ),
+    _tool(
         "suppress_feature",
         "Suppress Feature",
         "Suppress (disable) a feature in the timeline",
@@ -2731,8 +2806,9 @@ _READ_ONLY = {
     "cam_get_operation_info",
     "get_design_type",
     "render_view",
+    "get_timeline",
 }
-_DESTRUCTIVE = {"delete_all", "delete_parameter", "execute_code"}
+_DESTRUCTIVE = {"delete_all", "delete_parameter", "delete_feature", "execute_code"}
 # Every read-only tool is also idempotent (repeating a read changes nothing),
 # plus the setters whose second application lands on the same state.
 _IDEMPOTENT = _READ_ONLY | {
@@ -2741,11 +2817,12 @@ _IDEMPOTENT = _READ_ONLY | {
     "set_color",
     "set_design_type",
     "rename_body",
+    "set_timeline_position",
 }
 
 for _t in TOOLS:
     _name = _t["name"]
-    # One loop rather than 101 schema edits: the gate validates every tool against
+    # One loop rather than 104 schema edits: the gate validates every tool against
     # this dict, and a client that skips the gate to reach :9876 directly must not
     # be the only caller an undeclared argument slips past.  A tool's inputSchema
     # lists every argument it accepts, so anything else is refused by name.

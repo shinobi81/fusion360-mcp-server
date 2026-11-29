@@ -7,7 +7,7 @@
 
 An MCP server that lets AI coding agents drive **Autodesk Fusion 360**: create sketches
 and features, assemble components, run CAM setups, measure, export, and look at the
-result. 101 tools over the [Model Context Protocol](https://modelcontextprotocol.io), with
+result. 104 tools over the [Model Context Protocol](https://modelcontextprotocol.io), with
 failures returned as structured data instead of exceptions.
 
 > **Beta.** Pre-1.0: tool behaviour can change between tags. Install a tag, not PyPI — the
@@ -35,7 +35,7 @@ Autodesk Fusion 360, and any MCP client (Claude Code, Codex, Cursor, VS Code, �
 
 ## What it can do
 
-101 tools in 18 groups — the full catalogue with descriptions is in
+104 tools in 19 groups — the full catalogue with descriptions is in
 **[docs/TOOLS.md](docs/TOOLS.md)**. The rows below are a sample.
 
 | Group | Examples |
@@ -193,10 +193,12 @@ Remove the client entry, stop the add-in (Shift+S → Add-Ins → Stop), and del
   45 s so you get a structured `TIMEOUT`. **Mutations are never auto-retried** — call
   `get_scene_info` to see whether anything applied before retrying.
 - **`undo` steps the timeline marker back** one feature (synchronous, so it reports
-  `verified: true`). The feature is suppressed, not deleted: rolling the marker forward
-  restores it, and creating a new feature while rolled back discards it. Direct-mode designs
-  have no timeline, so `undo` issues Fusion's async command and reports
-  `undone: "issued", verified: false` — confirm with `get_scene_info`.
+  `verified: true`). The feature stays in the timeline, rolled back rather than
+  suppressed (`applied: false`, `is_suppressed: false`), so rolling the marker forward
+  restores it — and a feature created while rolled back is inserted at the marker, kept
+  rather than discarded. Direct-mode designs have no timeline, so `undo` issues Fusion's
+  async command and reports `undone: "issued", verified: false` — confirm with
+  `get_scene_info`.
 - **Sketch draw tools ignore `z`.** Sketch curves live in the sketch plane; a `z` you pass
   is dropped and reported as `ignored_z`. Move the plane instead:
   `create_sketch(z_offset=...)`.

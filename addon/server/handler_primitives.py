@@ -1,18 +1,40 @@
-"""Direct primitives, and the two operations that empty or unwind a design.
+"""Direct primitives, the timeline commands, and the operations that empty a design.
 
 The commands and the helpers only they call.  A helper a second domain needs lives
 in ``handler_base``; this module imports nothing from another domain and nothing
-from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.
+from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.  The timeline
+commands live here because ``delete_all`` and ``undo`` already walk it.
 """
 
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from . import fusion_api as adsk
 from . import get_logger
 from . import hints as _hints
 from . import parameter_units as _param_units
+from . import rules as _rules
 
 log = get_logger("handler")
+
+#: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  The enum
+#: has six values, read from the binding on 2706.1.17: 0 healthy, 1 warning, 2 error,
+#: 3 suppressed, 4 rolled_back, 5 unknown.  Behind the marker an entry reports whatever
+#: Fusion says about it, and three shapes are captured: 0 (healthy) for most entries
+#: after a marker move or ``undo``; 4 (rolled_back) on ``Extrude3`` in a 4-entry
+#: scratch timeline, where an insert pushed it behind the marker and the sketch beside
+#: it read 0; and occurrence entries have **no ``healthState`` attribute at all**
+#: (measured on this design: five of them, attribute missing), which ``getattr`` turns
+#: into ``unknown``.
+#: An ordinal outside this map is ``unknown`` too, rather than guessed.
+_HEALTH_WORDS: dict[int, str] = {
+    0: "healthy",
+    1: "warning",
+    2: "error",
+    3: "suppressed",
+    4: "rolled_back",
+    5: "unknown",
+}
 
 
 if TYPE_CHECKING:  # pragma: no cover - the mixin's contract, for type checkers only
@@ -138,6 +160,306 @@ class PrimitiveCommands(_Contract):
 
         return {"deleted": deleted, "remaining": remaining, "errors": errors}
 
+    def _timeline_or_refusal(self):
+        """The design's timeline, or a refusal naming why there is none.
+
+        The design type is checked *before* ``design.timeline`` is touched: on a direct
+        design that attribute raises "3 : this is not a parametric design", which
+        classifies as UNKNOWN and tells the caller nothing about the fix.
+        """
+        design = self._design()
+        if design.designType != adsk.fusion.DesignTypes.ParametricDesignType:
+            raise _hints.Refusal(
+                "DESIGN_TYPE_MISMATCH",
+                "This design has no timeline: it is a direct design.",
+                hints=(
+                    "set_design_type('parametric') captures history, but a direct "
+                    "design cannot be rolled back.",
+                ),
+            )
+        timeline = design.timeline
+        if timeline is None:
+            # ``undo`` guards this too: a parametric design that answers None has no
+            # timeline, and an AttributeError here would classify as UNKNOWN.  The
+            # kind is FUSION_REFUSED because the design *is* parametric — telling the
+            # caller to call set_design_type('parametric') is advice that cannot help.
+            raise _hints.Refusal(
+                "FUSION_REFUSED",
+                "This design is parametric but reports no timeline object.",
+                hints=(
+                    "Reopen the design in Fusion and retry; if it persists, report it.",
+                ),
+            )
+        return timeline
+
+    def _timeline_entries(self, timeline):
+        """One row per timeline item, in timeline order, skipping nothing.
+
+        An item can wrap no entity — a group does — and ``item.entity.name`` would
+        raise.  Such a row reports an empty name and ``unknown`` health rather than
+        being dropped: a caller comparing the rows against ``timeline_count`` must see
+        the same number, or a group would read as a missing feature.
+        """
+        marker = timeline.markerPosition
+        rows = []
+        for index in range(timeline.count):
+            item = timeline.item(index)
+            entity = getattr(item, "entity", None)
+            object_type = getattr(entity, "objectType", None)
+            state = getattr(entity, "healthState", None)
+            rows.append(
+                {
+                    "index": index,
+                    "name": getattr(entity, "name", "") or "",
+                    "type": str(object_type).split("::")[-1] if object_type else None,
+                    "applied": index < marker,
+                    "is_suppressed": bool(getattr(item, "isSuppressed", False)),
+                    "health": _HEALTH_WORDS.get(
+                        state if isinstance(state, int) else -1, "unknown"
+                    ),
+                }
+            )
+        return rows
+
+    def get_timeline(self, limit: int = 200):
+        """Every timeline entry, where the marker sits, and what that leaves applied.
+
+        ``applied`` and ``is_suppressed`` are different states: the first is the
+        marker's doing, the second is the entry's own flag, and a rolled-back design
+        has entries that are neither applied nor suppressed.
+        """
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        marker = timeline.markerPosition
+        # None is a socket caller saying nothing, 0 is a floor violation: both mean
+        # "at least one", never a different default (as list_edges reads its limit).
+        limit = 200 if limit is None else max(1, int(limit))
+        return {
+            "design_type": "parametric",
+            "timeline_count": count,
+            "marker_position": marker,
+            "marker_feature": self._timeline_name_at(timeline, marker),
+            "truncated": count > limit,
+            "items": self._timeline_entries(timeline)[:limit],
+        }
+
+    @staticmethod
+    def _timeline_name_at(timeline, marker: int):
+        """The entry's name at *marker*, where a marker of n means n are applied."""
+        if not 0 < marker <= timeline.count:
+            return None
+        entity = getattr(timeline.item(marker - 1), "entity", None)
+        return getattr(entity, "name", "") or None
+
+    def _resolve_timeline_marker(self, timeline, position, feature_name) -> int:
+        """The marker position a selector asks for, or a ``NAME_NOT_FOUND`` refusal.
+
+        A name resolves to its entry's index + 1, so the named feature stays applied.
+        An entry with no entity has no name to match, so a group can never be named.
+        """
+        if feature_name is None:
+            return position
+        for row in self._timeline_entries(timeline):
+            if row["name"] and row["name"] == feature_name:
+                return int(row["index"]) + 1
+        raise _hints.Refusal(
+            "NAME_NOT_FOUND",
+            f"Feature '{feature_name}' not found in timeline",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+
+    def set_timeline_position(self, position=None, feature_name=None):
+        """Move the timeline marker, and prove the move by reading it back.
+
+        ``position`` counts applied features — 0 is before every one of them,
+        ``count`` is all applied — which is Fusion's own meaning of
+        ``markerPosition``.
+        ``feature_name`` resolves to that entry and places the marker *after* it, so the
+        named feature stays applied; "before feature X" is ``position`` = X's index.
+
+        The write is synchronous on 2706.1.17, so a mismatch on read-back is a real
+        failure and is reported as one rather than as a move nobody made.
+        """
+        refusal = _rules.timeline_selector_refusal(
+            {"position": position, "feature_name": feature_name}
+        )
+        if refusal is not None:
+            raise refusal
+
+        design = self._design()
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        marker = self._resolve_timeline_marker(timeline, position, feature_name)
+
+        range_refusal = _rules.timeline_position_refusal(marker, count)
+        if range_refusal is not None:
+            raise range_refusal
+
+        marker_before = timeline.markerPosition
+        if marker == marker_before:
+            return {
+                "moved": False,
+                "previous_marker_position": marker_before,
+                "marker_position": marker_before,
+                "direction": "none",
+                "timeline_count": count,
+                "index": marker_before - 1 if marker_before else None,
+                "feature_at_cursor": self._timeline_name_at(timeline, marker_before),
+                "bodies_visible": self._body_count(),
+            }
+
+        type_before = design.designType
+        timeline.markerPosition = marker
+        adsk.doEvents()
+        marker_after = timeline.markerPosition
+
+        if design.designType != type_before:
+            # A rollback that leaves direct mode is worse than the failure it reports:
+            # put the marker and the type back before saying anything.
+            try:
+                timeline.markerPosition = marker_before
+            except Exception as exc:
+                log.error("Could not restore the timeline marker: %s", exc)
+            try:
+                design.designType = type_before
+            except Exception as exc:
+                log.error(
+                    "Could not restore the design type after an aborted move: %s", exc
+                )
+            adsk.doEvents()
+            raise _hints.Refusal(
+                "FUSION_REFUSED",
+                f"Rolling the timeline to {marker} changed the design type; the "
+                "marker was restored.",
+                hints=(
+                    "If the design is stuck in direct mode, call "
+                    "set_design_type('parametric') first.",
+                ),
+            )
+
+        if marker_after != marker:
+            raise _hints.Refusal(
+                "FUSION_REFUSED",
+                f"The timeline marker did not move: asked {marker}, it reads "
+                f"{marker_after}.",
+                hints=(
+                    "Retry once; if the marker still does not move, Fusion's main "
+                    "thread is busy — check health, then move it in the UI.",
+                ),
+            )
+
+        return {
+            "moved": True,
+            "previous_marker_position": marker_before,
+            "marker_position": marker_after,
+            "direction": "back" if marker_after < marker_before else "forward",
+            "timeline_count": count,
+            "index": marker_after - 1 if marker_after else None,
+            "feature_at_cursor": self._timeline_name_at(timeline, marker_after),
+            "bodies_visible": self._body_count(),
+        }
+
+    def _resolve_timeline_index(self, timeline, index, feature_name) -> int:
+        """The entry index a delete selector names, or a ``NAME_NOT_FOUND`` refusal.
+
+        A name takes the **first** entry that carries it: Fusion lets a user rename two
+        features alike, and deleting both because one was named would be a different
+        operation from the one asked for.
+        """
+        if feature_name is None:
+            # ``delete_selector_refusal`` already refused a non-integer index.
+            assert isinstance(index, int) and not isinstance(index, bool)
+            return index
+        for row in self._timeline_entries(timeline):
+            if row["name"] and row["name"] == feature_name:
+                return int(row["index"])
+        raise _hints.Refusal(
+            "NAME_NOT_FOUND",
+            f"Feature '{feature_name}' not found in timeline",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+
+    def delete_feature(self, feature_name=None, index=None, allow_cascade=False):
+        """Delete one timeline feature, and refuse to do it by accident.
+
+        Measured on 2706.1.17: ``deleteMe()`` on a mid-history feature also deletes the
+        features that depend on it - no exception, no unhealthy feature left behind,
+        and no API path back.  Fusion exposes no dependency list, so the only knowable
+        fact is whether anything *follows* the target; when it does, the delete is
+        refused unless the caller passes ``allow_cascade``.  A cascade that happens
+        anyway is named in ``also_deleted``, because Silent is the one thing this tool
+        must not be.
+        """
+        selector_refusal = _rules.delete_selector_refusal(
+            {"index": index, "feature_name": feature_name}
+        )
+        if selector_refusal is not None:
+            raise selector_refusal
+
+        timeline = self._timeline_or_refusal()
+        count = timeline.count
+        target = self._resolve_timeline_index(timeline, index, feature_name)
+        range_refusal = _rules.delete_index_refusal(target, count)
+        if range_refusal is not None:
+            raise range_refusal
+
+        item = timeline.item(target)
+        entity = getattr(item, "entity", None)
+        if entity is None:
+            # Before the follower check: a group carries no name, and the cascade
+            # message would have said "''" about an entry the caller never named.
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"Entry {target} wraps no entity: it is a timeline group, not a "
+                "feature, and this tool deletes features.",
+                hints=("Delete the group in the Fusion UI.",),
+            )
+
+        name = getattr(entity, "name", "") or ""
+        followers = count - 1 - target
+        if followers and not allow_cascade:
+            plural = "entry" if followers == 1 else "entries"
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"'{name}' is followed by {followers} timeline {plural}: deleting it "
+                "can delete them too, which Fusion does silently and cannot undo.",
+                hints=(
+                    "delete_feature(allow_cascade=True) accepts that.",
+                    "suppress_feature(feature_name) disables it reversibly instead.",
+                    "get_timeline names the entries after it.",
+                ),
+            )
+
+        # Counts, not names: two entries can share a name, so a name *set* diff would
+        # swallow a duplicate follower or list it twice.  One occurrence of the target's
+        # own name is the target, and the rest is the cascade.
+        before = Counter(row["name"] for row in self._timeline_entries(timeline))
+        marker_before = timeline.markerPosition
+        entity.deleteMe()
+        adsk.doEvents()
+        after = Counter(row["name"] for row in self._timeline_entries(timeline))
+        gone = list((before - after).elements())
+        if name in gone:
+            gone.remove(name)
+        result = {
+            "deleted": True,
+            "feature": name,
+            "index": target,
+            "timeline_count_before": count,
+            "timeline_count_after": timeline.count,
+            "previous_marker_position": marker_before,
+            "marker_position": timeline.markerPosition,
+            "bodies_visible": self._body_count(),
+            "also_deleted": gone,
+        }
+        if gone:
+            plural = "feature" if len(gone) == 1 else "features"
+            result["warning"] = (
+                f"the delete also removed {len(gone)} later {plural}: "
+                f"{', '.join(gone)}"
+            )
+        return result
+
     def undo(self):
         """Step the design back one operation.
 
@@ -244,10 +566,12 @@ class PrimitiveCommands(_Contract):
             "timeline_count": timeline.count,
             "note": (
                 "Timeline stepped back one feature; it stays in the timeline "
-                "suppressed rather than being deleted. Rolling the marker "
-                "forward restores it (execute_code: "
-                "design.timeline.markerPosition = N) — but creating a new "
-                "feature while rolled back discards the suppressed ones."
+                "rather than being deleted, and get_timeline reports it as "
+                "applied: false, is_suppressed: false (measured 2706.1.17: those "
+                "rows read health: healthy, so do not read the marker's doing as "
+                "the entry's own flag). Roll it forward again with "
+                "set_timeline_position(position=N) — creating a feature while "
+                "rolled back inserts it at the marker and keeps the later features."
             ),
         }
 

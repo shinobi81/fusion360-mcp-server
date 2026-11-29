@@ -351,6 +351,7 @@ class TestToolAnnotations:
             "get_design_type",
             "render_view",
             "list_faces",
+            "get_timeline",
         }
         for t in TOOLS:
             ann = t["annotations"]
@@ -364,13 +365,66 @@ class TestToolAnnotations:
     def test_destructive_tools(self):
         from fusion360_mcp.tools import TOOLS
 
-        destructive = {"delete_all", "delete_parameter", "execute_code"}
+        destructive = {
+            "delete_all",
+            "delete_feature",
+            "delete_parameter",
+            "execute_code",
+        }
         for t in TOOLS:
             ann = t["annotations"]
             if t["name"] in destructive:
                 assert ann["destructiveHint"] is True
             else:
                 assert ann["destructiveHint"] is False
+
+    def test_idempotent_tools(self):
+        """The third annotation, pinned for every tool like the other two.
+
+        This pins the *membership*, not a criterion: `idempotentHint` is a claim about
+        repeating a call, and two members answer a repeat differently while staying in
+        the set — `rename_body` takes the body's *current* name, so a second identical
+        call is `BODY_NOT_FOUND` (and it has been pinned `True` since before this table
+        existed), and `set_timeline_position` answers `moved: false` on a repeat. Moving
+        one, or adding `set_joint_value` (pinned `False` today), is its own change to a
+        shipped tool's annotation: this test holds the line at what is there.
+        """
+        from fusion360_mcp.tools import TOOLS
+
+        read_only = {
+            "health",
+            "get_scene_info",
+            "get_object_info",
+            "list_edges",
+            "list_faces",
+            "get_bounding_box",
+            "list_components",
+            "get_parameters",
+            "get_physical_properties",
+            "measure_distance",
+            "measure_angle",
+            "check_interference",
+            "compare_meshes",
+            "ping",
+            "cam_list_setups",
+            "cam_list_operations",
+            "cam_get_operation_info",
+            "get_design_type",
+            "render_view",
+            "get_timeline",
+        }
+        idempotent = read_only | {
+            "set_parameter",
+            "set_appearance",
+            "set_color",
+            "set_design_type",
+            "rename_body",
+            "set_timeline_position",
+        }
+
+        for t in TOOLS:
+            ann = t["annotations"]
+            assert ann["idempotentHint"] is (t["name"] in idempotent), t["name"]
 
     def test_annotations_in_mcp_tool_objects(self):
         from fusion360_mcp.tools import get_tool_list
@@ -482,6 +536,8 @@ class TestStructuredErrors:
         assert not is_error
 
     def test_a_structured_error_renders_the_traceback(self):
+        import mcp.types as mcp_types
+
         from fusion360_mcp.connection import FusionError
         from fusion360_mcp.server import _fusion_error_result
 
@@ -496,7 +552,11 @@ class TestStructuredErrors:
         )
 
         assert result.isError is True
-        text = result.content[0].text
+        # ``content[0]`` is TextContent | ImageContent; a structured error renders text,
+        # so say which one this is instead of reading the attribute blindly.
+        block = result.content[0]
+        assert isinstance(block, mcp_types.TextContent), block
+        text = block.text
         assert "traceback:" in text
         assert "  boom" in text
 

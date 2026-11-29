@@ -125,6 +125,9 @@ class HandlerBase:
             "scale_body",
             "suppress_feature",
             "unsuppress_feature",
+            "get_timeline",
+            "set_timeline_position",
+            "delete_feature",
             # body operations
             "move_body",
             "rename_body",
@@ -809,6 +812,21 @@ class HandlerBase:
             }
         return {"saved_before": True}
 
+    def _body_count(self) -> int:
+        """Every body the design holds: the root's own plus one per occurrence.
+
+        ``root.bRepBodies`` counts none of the bodies that live inside components —
+        measured on 2706.1.17 on a design whose five bodies all sat in occurrences,
+        where the root read 0.  Anything reporting "how many bodies are there" wants
+        this number.  ``allOccurrences`` is walked unguarded, as ``get_scene_info`` and
+        ``_body_by_name`` walk it: measured on a brand-new empty document it answers.
+        """
+        root = self._root()
+        total = root.bRepBodies.count
+        for occ in root.allOccurrences:
+            total += occ.bRepBodies.count
+        return total
+
     def _snapshot(self) -> dict | None:
         """Capture body_count, overall bbox, and total mass of the design.
 
@@ -822,13 +840,9 @@ class HandlerBase:
             design = self._design()
             root = design.rootComponent
 
-            # Count bodies recursively (root + occurrences).
-            body_count = root.bRepBodies.count
-            try:
-                for occ in design.rootComponent.allOccurrences:
-                    body_count += occ.bRepBodies.count
-            except Exception:
-                pass  # allOccurrences can fail on empty designs
+            # Count bodies recursively (root + occurrences), the same way
+            # ``_body_count`` does and for the same reason.
+            body_count = self._body_count()
 
             bbox_dict = None
             if body_count > 0:

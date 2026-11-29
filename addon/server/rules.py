@@ -970,6 +970,102 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
     )
 
 
+def timeline_selector_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a ``set_timeline_position`` selector earns, or None.
+
+    Judged from the parameters alone, so mock mode refuses the same calls instead of
+    rehearsing one the add-in answers with a refusal.  A bool is not a position:
+    ``isinstance(True, int)`` is True in Python, and writing ``True`` would land on
+    marker 1 while the caller thinks it asked for something else.
+    """
+    position = params.get("position")
+    feature_name = params.get("feature_name")
+    if position is None and feature_name is None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "set_timeline_position needs position or feature_name",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+    if position is not None and feature_name is not None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "set_timeline_position takes position or feature_name, not both",
+        )
+    whole = not isinstance(position, bool) and isinstance(position, int)
+    if position is not None and not whole:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "position must be a whole number of timeline entries",
+        )
+    return None
+
+
+def timeline_position_refusal(position: int, count: int) -> _hints.Refusal | None:
+    """The refusal a marker position outside ``0..count`` earns, or None.
+
+    The range depends on the design, so the count is passed in rather than looked up:
+    the handler hands over the real one and mock mode its own, and the message is the
+    same sentence either way.
+    """
+    if 0 <= position <= count:
+        return None
+    return _hints.Refusal(
+        "INVALID_INPUT",
+        f"position {position} is outside this timeline: valid values are 0..{count}",
+    )
+
+
+def delete_selector_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a ``delete_feature`` selector earns, or None.
+
+    Judged from the parameters alone, so mock mode refuses the same calls.  A bool is
+    not an index: ``isinstance(True, int)`` is True in Python, and deleting entry 1
+    when the caller meant "no index" would remove work nobody named.
+    """
+    index = params.get("index")
+    feature_name = params.get("feature_name")
+    if index is None and feature_name is None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "delete_feature needs feature_name or index",
+            hints=("Call get_timeline for the timeline names and their indexes.",),
+        )
+    if index is not None and feature_name is not None:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "delete_feature takes feature_name or index, not both",
+        )
+    whole = not isinstance(index, bool) and isinstance(index, int)
+    if index is not None and not whole:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "index must be a whole number of timeline entries",
+        )
+    return None
+
+
+def delete_index_refusal(index: int, count: int) -> _hints.Refusal | None:
+    """The refusal an index outside ``0..count - 1`` earns, or None.
+
+    The count is passed in for the same reason the marker range takes one: the handler
+    knows the real timeline and mock mode its own, and neither can guess the other's.
+    """
+    if 0 <= index < count:
+        return None
+    if count == 0:
+        # "valid values are 0..-1" is not a range, and a fresh parametric document —
+        # or a timeline this tool just emptied — has nothing to delete.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "this timeline is empty: there is no entry to delete",
+            hints=("get_timeline reports timeline_count; build something first.",),
+        )
+    return _hints.Refusal(
+        "INVALID_INPUT",
+        f"index {index} is outside this timeline: valid values are 0..{count - 1}",
+    )
+
+
 def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """The refusal a ``trim_surface`` tool choice earns, or None when it has one.
 
