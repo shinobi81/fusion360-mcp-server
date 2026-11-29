@@ -129,6 +129,42 @@ class TestScrub:
         assert text == "draw_rectangle(width=5, height=3)"
         assert counts == {}
 
+    def test_a_design_name_with_an_apostrophe_does_not_survive(self):
+        """`Bob's Bracket.f3d` is an ordinary Fusion name, apostrophe and all."""
+        text, counts = reporting.scrub(
+            r"saved C:\Users\bob\Desktop\Bob's Bracket.f3d",
+            home=self.HOME,
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "saved <path>"
+        assert "Bob" not in text
+        assert counts == {"home": 1, "design": 1}
+
+    def test_a_design_on_a_network_share_does_not_survive(self):
+        """A UNC root has no drive letter and no tilde, and names the server."""
+        text, counts = reporting.scrub(
+            r"saved \\fileserver\share\Bracket v3.f3d",
+            home=self.HOME,
+            user="bob",
+            host="bobsdesktop",
+        )
+
+        assert text == "saved <path>"
+        assert "fileserver" not in text
+        assert counts == {"design": 1}
+
+    def test_a_url_that_ends_in_a_design_extension_is_left_alone(self):
+        """An issue body may quote a URL; it is not a path and must not be cut."""
+        url = "see https://x.test/designs/a.f3d"
+        text, counts = reporting.scrub(
+            url, home=self.HOME, user="bob", host="bobsdesktop"
+        )
+
+        assert text == url
+        assert counts == {}
+
     def test_the_labels_cover_every_count_key(self):
         """A count the draft cannot label would vanish from the human's screen."""
         assert set(reporting.REDACTION_LABELS) == {

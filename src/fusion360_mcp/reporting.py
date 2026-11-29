@@ -43,14 +43,24 @@ REDACTION_LABELS: dict[str, str] = {
 # A design file's path carries the customer's project names, so the whole path becomes
 # a placeholder. These run before the path rule, which would otherwise leave the
 # design's name behind as a file name. The home pass has already run, so the second
-# form — a path under `~` — has to be matched too, and a name with a space in it
-# ("Bracket v3.f3d") is the normal case, not the exception. IGNORECASE because the
-# extension of a `.F3D` on a case-insensitive filesystem is the same design.
+# form — a path under `~` — has to be matched too, and a name with a space or an
+# apostrophe in it ("Bracket v3.f3d", "Bob's Bracket.f3d") is the normal case, not the
+# exception, so the body stops only at a double quote or a newline. A design on a
+# network share arrives as a UNC root, which has neither drive letter nor tilde, and
+# it is the server or share name that would otherwise escape. IGNORECASE because the
+# extension of a `.F3D` on a case-insensitive filesystem is the same design. The
+# lookbehind keeps a root from being the tail of something else: `:` in both, because
+# `https://x.test/a.f3d` is a URL, not a path. The POSIX form also excludes `/`, since
+# its root is a bare `/` and the second `/` of a URL's `//` would otherwise start a
+# match; a drive root needs no such guard — `X:/` after a slash is still a path, and
+# `file:///D:/proj/Bob's Bracket.f3d` is one that must be scrubbed.
 _DESIGN_PATTERNS = (
     re.compile(
-        r'(?:[A-Za-z]:[\\/]|~[\\/])[^"\'\n]*?\.(?:f3d|f3z|f3dhub)\b', re.IGNORECASE
+        r'(?<![\w.~:-])(?:[A-Za-z]:[\\/]|~[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])[^"\n]*?'
+        r"\.(?:f3d|f3z|f3dhub)\b",
+        re.IGNORECASE,
     ),
-    re.compile(r'(?<![\w.~-])(?:~/|/)[^"\'\n]*?\.(?:f3d|f3z|f3dhub)\b', re.IGNORECASE),
+    re.compile(r'(?<![\w.~:/-])(?:~/|/)[^"\n]*?\.(?:f3d|f3z|f3dhub)\b', re.IGNORECASE),
 )
 
 # Any other absolute path keeps only its last component: the file name is what makes a
