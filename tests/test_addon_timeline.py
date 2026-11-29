@@ -6,8 +6,8 @@ Measured on Fusion 2706.1.17, in a scratch document:
   ``0..count`` inclusive; outside that range Fusion raises
   ``RuntimeError: 3 : Bad position argument``.
 * ``deleteMe()`` on a mid-history feature **cascades silently** to the features that
-  depend on it — deleting ``Extrude1`` also removed ``Move1``, with no exception and no
-  unhealthy feature left behind.
+  depend on it — deleting ``Extrude1`` also removed ``Move1``, with no exception and
+  no unhealthy feature left behind.
 * Fusion exposes no dependency list, so "would this cascade?" cannot be asked; the only
   knowable fact is whether anything *follows* the target.
 * Deleting while the marker sits before the target is allowed.
@@ -111,6 +111,7 @@ class TestSetTimelinePosition:
         ) == (True, 5, 2)
         assert out["direction"] == "back"
         assert out["feature_at_cursor"] == "Feature2"
+        assert out["index"] == 1, "the resolved entry index, not the marker count"
         assert out["timeline_count"] == 5
         assert design.marker_writes == [2]
 
@@ -205,7 +206,12 @@ class TestDeleteFeature:
 
         assert out["deleted"] is True
         assert out["feature"] == "Feature3"
+        assert out["index"] == 2
         assert (out["timeline_count_before"], out["timeline_count_after"]) == (3, 2)
+        # Measured on 2706.1.17: deleting the entry the marker sits after pulls the
+        # marker back with it (6 -> 5 on a 6-entry timeline).
+        assert (out["previous_marker_position"], out["marker_position"]) == (3, 2)
+        assert out["bodies_visible"] == design.rootComponent.bRepBodies.count
         assert out["also_deleted"] == []
         assert "warning" not in out
         assert design.timeline_count == 2
@@ -240,6 +246,10 @@ class TestDeleteFeature:
         def remove():  # what Fusion does to a dependent, measured on 2706.1.17
             design.timeline_entries.remove(doomed)
             design.timeline_entries.remove(follower)
+            # Fusion pulls the marker in when entries under it go away, and the fake's
+            # own ``set_marker`` refuses a position past the end, so an unclamped marker
+            # here would put the reply in a state the fake cannot otherwise hold.
+            design.marker = min(design.marker, design.timeline_count)
 
         doomed.entity._remove = remove
 
@@ -249,6 +259,7 @@ class TestDeleteFeature:
 
         assert out["also_deleted"] == ["Feature2"]
         assert out["timeline_count_after"] == 1
+        assert out["marker_position"] == 1
         assert "Feature2" in out["warning"]
 
     def test_deleting_by_index_works(self, bound_handler):
@@ -331,7 +342,81 @@ class TestBodiesVisible:
 
         assert out["bodies_visible"] == 1
 
-    def test_reports_the_root_count_when_that_is_all_there_is(self, bound_handler):
-        out = bound_handler(FakeDesign(features=2)).set_timeline_position(position=1)
+    def test_counts_root_and_occurrence_bodies_together(self, bound_handler):
+        """One of each: a root-only count answers 1 here, the design holds 2."""
+        design = FakeDesign(features=2)
+        occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+        occurrence.component.bRepBodies.add(FakeBody("NestedBody"))
+        assert design.rootComponent.bRepBodies.count == 1
 
-        assert out["bodies_visible"] == 1
+        out = bound_handler(design).set_timeline_position(position=1)
+
+        assert out["bodies_visible"] == 2
+
+
+class TestDeleteEdgeCases:
+    """The cases the review found: a cascade that empties, a group, duplicate names."""
+
+    def test_a_cascade_that_empties_the_timeline_still_reports_the_counts(
+        self, bound_handler
+    ):
+        """Two entries, the first deleting both: the reply must not need a survivor."""
+        design = FakeDesign(features=2)
+        first, second = design.timeline_entries
+
+        def remove():
+            design.timeline_entries.remove(first)
+            design.timeline_entries.remove(second)
+            design.marker = min(design.marker, design.timeline_count)
+
+        first.entity._remove = remove
+
+        out = bound_handler(design).delete_feature(index=0, allow_cascade=True)
+
+        assert out["timeline_count_after"] == 0
+        assert out["marker_position"] == 0
+        assert out["also_deleted"] == ["Feature2"]
+        assert design.timeline_count == 0
+
+    def test_a_group_is_refused_before_the_cascade_check(self, bound_handler):
+        """A group entry has no entity and no name; the message must not say "''"."""
+        design = FakeDesign(features=3)
+        vars(design.timeline_entries[0]).pop("entity")
+
+        with pytest.raises(RuntimeError, match="timeline group") as raised:
+            bound_handler(design).delete_feature(index=0)
+
+        assert addon_hints.classify(raised.value)[0] == "INVALID_INPUT"
+        assert "''" not in str(raised.value)
+
+    def test_also_deleted_compares_entries_not_names(self, bound_handler):
+        """A cascading follower that shares the target's name is still reported.
+
+        Names are not identities: Fusion lets two entries be called the same thing, so
+        a name-diff swallows the follower or lists it twice.
+        """
+        design = FakeDesign(features=3)
+        first, second, _third = design.timeline_entries
+        second.entity.name = "Feature1"
+
+        def remove():
+            design.timeline_entries.remove(first)
+            design.timeline_entries.remove(second)
+            design.marker = min(design.marker, design.timeline_count)
+
+        first.entity._remove = remove
+
+        out = bound_handler(design).delete_feature(
+            feature_name="Feature1", allow_cascade=True
+        )
+
+        assert out["also_deleted"] == ["Feature1"], (
+            "the follower's name, once, even though it matches the target's"
+        )
+
+    def test_deleting_from_an_empty_timeline_says_so(self, bound_handler):
+        """``0..-1`` is not a range; a fresh document has nothing to delete."""
+        with pytest.raises(RuntimeError, match="empty") as raised:
+            bound_handler(FakeDesign(features=0)).delete_feature(index=0)
+
+        assert addon_hints.classify(raised.value)[0] == "INVALID_INPUT"

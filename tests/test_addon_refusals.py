@@ -500,7 +500,7 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            763,
+            774,
             "message is not a literal",
         ),
         (
@@ -535,23 +535,23 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_primitives.py",
-            269,
-            "raise refusal: kind comes from _rules.timeline_position_refusal",
-        ),
-        (
-            "handler_primitives.py",
             278,
-            "raise refusal: kind comes from _rules.timeline_position_refusal",
+            "raise refusal: kind comes from _rules.timeline_selector_refusal",
         ),
         (
             "handler_primitives.py",
-            378,
-            "raise refusal: kind comes from _rules.delete_index_refusal",
+            287,
+            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
         ),
         (
             "handler_primitives.py",
-            385,
-            "raise refusal: kind comes from _rules.delete_index_refusal",
+            388,
+            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            395,
+            "raise range_refusal: kind comes from _rules.delete_index_refusal",
         ),
     }
 )

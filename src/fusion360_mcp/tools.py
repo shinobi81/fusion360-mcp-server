@@ -236,7 +236,7 @@ def _target_body(reaches: str) -> dict:
 def _tool(
     _name: str, _title: str, _description: str, *, required=(), **properties
 ) -> dict:
-    """One tool entry: the wrapper all 101 of them share.
+    """One tool entry: the wrapper all 104 of them share.
 
     ``required`` and every property are keyword arguments, so a schema reads as
     the arguments it describes rather than as five levels of dict literal.  The
@@ -2073,9 +2073,11 @@ TOOLS: list[dict] = [
         "get_timeline",
         "Get Timeline",
         (
-            "Read the parametric timeline: every entry with its index, name, type, "
-            "whether it is applied at the current marker, its suppression flag and "
-            "its health, plus where the marker sits"
+            "Read the parametric timeline: entries oldest-first, each with its index, "
+            "name, type, whether it is applied at the current marker, its suppression "
+            "flag and its health, plus where the marker sits. limit clips the list "
+            "from the oldest end; marker_position and marker_feature are always "
+            "reported"
         ),
         limit={
             "type": "integer",
@@ -2812,7 +2814,7 @@ _IDEMPOTENT = _READ_ONLY | {
 
 for _t in TOOLS:
     _name = _t["name"]
-    # One loop rather than 101 schema edits: the gate validates every tool against
+    # One loop rather than 104 schema edits: the gate validates every tool against
     # this dict, and a client that skips the gate to reach :9876 directly must not
     # be the only caller an undeclared argument slips past.  A tool's inputSchema
     # lists every argument it accepts, so anything else is refused by name.

@@ -171,9 +171,9 @@ def mock_command(command_type: str, params: dict[str, Any] | None = None) -> dic
     result = handler(params)
     result.setdefault("ok", True)
     # A refusal carries no deltas: nothing changed, and the synthetic "body
-    # appeared" numbers would claim otherwise.  ``undo`` is the other exception —
-    # it removes work, so the synthetic "body appeared" deltas would read as a
-    # growth and are exactly what an agent must not be told.
+    # appeared" numbers would claim otherwise.  ``_NO_SYNTHETIC_DELTAS`` lists the
+    # mutations whose answer *removes* work, where the same growth-shaped deltas
+    # would be the opposite of what happened — see the set's own comment.
     if (
         result["ok"]
         and command_type in _MUTATION_MOCKS
@@ -1641,8 +1641,9 @@ def _set_timeline_position(p: dict) -> dict:
             "none" if marker == previous else "back" if marker < previous else "forward"
         ),
         "timeline_count": count,
+        "index": marker - 1 if marker else None,
         "feature_at_cursor": _MOCK_TIMELINE[marker - 1] if marker else None,
-        "bodies_visible": 1,
+        "bodies_visible": 1 if marker else 0,
     }
 
 
@@ -1716,9 +1717,14 @@ def _delete_feature(p: dict) -> dict:
     return {
         "deleted": True,
         "feature": _MOCK_TIMELINE[target],
+        "index": target,
         "timeline_count_before": count,
         "timeline_count_after": count - 1,
+        # The marker sits at the end of the mock's timeline, so deleting an entry it
+        # follows pulls it back — measured on 2706.1.17: 6 -> 5 on a 6-entry timeline.
+        "previous_marker_position": count,
         "marker_position": count - 1,
+        "bodies_visible": 1 if count - 1 else 0,
         "also_deleted": [],
     }
 

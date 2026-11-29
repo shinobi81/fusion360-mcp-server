@@ -1,6 +1,6 @@
 # Tools
 
-All 101 tools this server exposes, grouped by what they do. Every tool returns the same
+All 104 tools this server exposes, grouped by what they do. Every tool returns the same
 envelope — `ok`, plus tool-specific fields, plus `deltas` for mutations — and failures come
 back as data (`error_kind`, `hints`, `traceback`) rather than exceptions.
 

@@ -68,8 +68,10 @@ class FakeTimelineEntity:
     def __init__(self, name: str, remove):
         self.name = name
         self._remove = remove
-        #: Fusion's ``FeatureHealthState`` ordinal: 0 healthy, 1 warning, 2 error.
-        #: A ``get_timeline`` row reports the word, so a test can set the number.
+        #: Fusion's ``FeatureHealthStates`` ordinal: 0 healthy, 1 warning, 2 error,
+        #: 3 suppressed, 4 rolled_back, 5 unknown (measured on 2706.1.17).  A
+        #: ``get_timeline`` row reports the word, so a test can set the number; the
+        #: map is ``handler_primitives._HEALTH_WORDS``.
         self.healthState = 0
         self.errorOrWarningMessage = ""
         #: What ``get_timeline`` reads to say which kind of entry this is.

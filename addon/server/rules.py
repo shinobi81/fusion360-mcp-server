@@ -1052,6 +1052,14 @@ def delete_index_refusal(index: int, count: int) -> _hints.Refusal | None:
     """
     if 0 <= index < count:
         return None
+    if count == 0:
+        # "valid values are 0..-1" is not a range, and a fresh parametric document —
+        # or a timeline this tool just emptied — has nothing to delete.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "this timeline is empty: there is no entry to delete",
+            hints=("get_timeline reports timeline_count; build something first.",),
+        )
     return _hints.Refusal(
         "INVALID_INPUT",
         f"index {index} is outside this timeline: valid values are 0..{count - 1}",

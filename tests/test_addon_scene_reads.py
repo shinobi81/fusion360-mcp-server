@@ -47,7 +47,13 @@ from tests.fakes.bodies import (
 from tests.fakes.collection import FakeCollection
 from tests.fakes.design import FakeComponent, FakeDesign, FakeOccurrence
 from tests.fakes.features import FakeMeasureManager
-from tests.fakes.runtime import DIRECT, PARAMETRIC, FakePoint3D, FakeValueInput
+from tests.fakes.runtime import (
+    DIRECT,
+    PARAMETRIC,
+    FakeMatrix3D,
+    FakePoint3D,
+    FakeValueInput,
+)
 from tests.fakes.sketch import FakeSketch
 
 
@@ -550,3 +556,24 @@ def test_health_with_no_document_and_no_bridge_answers_with_nulls(bound_handler)
     assert reply["active_document"] is None
     assert reply["queue_depth"] is None
     assert reply["app_version"] == "2706.1.17"
+
+
+def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler):
+    """A body inside an occurrence is a body in the design.
+
+    Measured on 2706.1.17, on a 62-feature design whose five bodies all sat in
+    occurrences: ``get_scene_info`` answered ``bodies_count: 0`` with an empty list
+    while the mutation snapshot counted five, and a caller reading it concluded the
+    design was empty.  ``HandlerBase._body_count`` is that same recursive count.
+    """
+    design = FakeDesign(features=1)
+    occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+    occurrence.component.name = "Housing"
+    occurrence.component.bRepBodies.add(FakeBody("Nested"))
+
+    out = bound_handler(design).get_scene_info()
+
+    assert out["bodies_count"] == 1 + design.rootComponent.bRepBodies.count
+    assert "Nested" in [body["name"] for body in out["bodies"]]
+    nested = next(body for body in out["bodies"] if body["name"] == "Nested")
+    assert nested["component"] == "Housing"

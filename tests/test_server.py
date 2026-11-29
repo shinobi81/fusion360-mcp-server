@@ -378,6 +378,26 @@ class TestToolAnnotations:
             else:
                 assert ann["destructiveHint"] is False
 
+    def test_idempotent_tools(self):
+        """The third annotation, pinned like the other two.
+
+        Without this, a tool whose second call lands on a different state can carry
+        `idempotentHint` and nothing notices — `delete_feature` is the case that
+        matters: its second call is `NAME_NOT_FOUND`, so it must never be idempotent.
+        """
+        from fusion360_mcp.tools import TOOLS
+
+        not_idempotent = {"delete_all", "delete_feature", "delete_parameter"}
+
+        for t in TOOLS:
+            ann = t["annotations"]
+            if t["name"] in not_idempotent:
+                assert ann["idempotentHint"] is False, f"{t['name']} is not idempotent"
+            elif t["name"] in ("set_timeline_position", "get_timeline"):
+                assert ann["idempotentHint"] is True, (
+                    f"{t['name']} should be idempotent"
+                )
+
     def test_annotations_in_mcp_tool_objects(self):
         from fusion360_mcp.tools import get_tool_list
 

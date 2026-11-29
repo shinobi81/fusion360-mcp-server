@@ -1,10 +1,12 @@
-"""Direct primitives, and the two operations that empty or unwind a design.
+"""Direct primitives, the timeline commands, and the operations that empty a design.
 
 The commands and the helpers only they call.  A helper a second domain needs lives
 in ``handler_base``; this module imports nothing from another domain and nothing
-from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.
+from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.  The timeline
+commands live here because ``delete_all`` and ``undo`` already walk it.
 """
 
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from . import fusion_api as adsk
@@ -169,7 +171,18 @@ class PrimitiveCommands(_Contract):
                     "design cannot be rolled back.",
                 ),
             )
-        return design.timeline
+        timeline = design.timeline
+        if timeline is None:
+            # ``undo`` guards this too: a parametric design that answers None has no
+            # timeline, and an AttributeError here would classify as UNKNOWN.
+            raise _hints.Refusal(
+                "DESIGN_TYPE_MISMATCH",
+                "This design reports no timeline object.",
+                hints=(
+                    "Open the design in Fusion and retry; if it persists, report it.",
+                ),
+            )
+        return timeline
 
     def _timeline_entries(self, timeline):
         """One row per timeline item, in timeline order, skipping nothing.
@@ -213,15 +226,11 @@ class PrimitiveCommands(_Contract):
         # None is a socket caller saying nothing, 0 is a floor violation: both mean
         # "at least one", never a different default (as list_edges reads its limit).
         limit = 200 if limit is None else max(1, int(limit))
-        marker_feature = None
-        if 0 < marker <= count:
-            entity = getattr(timeline.item(marker - 1), "entity", None)
-            marker_feature = getattr(entity, "name", "") or None
         return {
             "design_type": "parametric",
             "timeline_count": count,
             "marker_position": marker,
-            "marker_feature": marker_feature,
+            "marker_feature": self._timeline_name_at(timeline, marker),
             "truncated": count > limit,
             "items": self._timeline_entries(timeline)[:limit],
         }
@@ -273,12 +282,11 @@ class PrimitiveCommands(_Contract):
         count = timeline.count
         marker = self._resolve_timeline_marker(timeline, position, feature_name)
 
-        refusal = _rules.timeline_position_refusal(marker, count)
-        if refusal is not None:
-            raise refusal
+        range_refusal = _rules.timeline_position_refusal(marker, count)
+        if range_refusal is not None:
+            raise range_refusal
 
         marker_before = timeline.markerPosition
-        bodies_visible = self._body_count()
         if marker == marker_before:
             return {
                 "moved": False,
@@ -286,8 +294,9 @@ class PrimitiveCommands(_Contract):
                 "marker_position": marker_before,
                 "direction": "none",
                 "timeline_count": count,
+                "index": marker_before - 1 if marker_before else None,
                 "feature_at_cursor": self._timeline_name_at(timeline, marker_before),
-                "bodies_visible": bodies_visible,
+                "bodies_visible": self._body_count(),
             }
 
         type_before = design.designType
@@ -336,6 +345,7 @@ class PrimitiveCommands(_Contract):
             "marker_position": marker_after,
             "direction": "back" if marker_after < marker_before else "forward",
             "timeline_count": count,
+            "index": marker_after - 1 if marker_after else None,
             "feature_at_cursor": self._timeline_name_at(timeline, marker_after),
             "bodies_visible": self._body_count(),
         }
@@ -371,18 +381,30 @@ class PrimitiveCommands(_Contract):
         anyway is named in ``also_deleted``, because Silent is the one thing this tool
         must not be.
         """
-        refusal = _rules.delete_selector_refusal(
+        selector_refusal = _rules.delete_selector_refusal(
             {"index": index, "feature_name": feature_name}
         )
-        if refusal is not None:
-            raise refusal
+        if selector_refusal is not None:
+            raise selector_refusal
 
         timeline = self._timeline_or_refusal()
         count = timeline.count
         target = self._resolve_timeline_index(timeline, index, feature_name)
-        refusal = _rules.delete_index_refusal(target, count)
-        if refusal is not None:
-            raise refusal
+        range_refusal = _rules.delete_index_refusal(target, count)
+        if range_refusal is not None:
+            raise range_refusal
+
+        item = timeline.item(target)
+        entity = getattr(item, "entity", None)
+        if entity is None:
+            # Before the follower check: a group carries no name, and the cascade
+            # message would have said "''" about an entry the caller never named.
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"Entry {target} wraps no entity: it is a timeline group, not a "
+                "feature, and this tool deletes features.",
+                hints=("Delete the group in the Fusion UI.",),
+            )
 
         name = self._timeline_name_at(timeline, target + 1) or ""
         followers = count - 1 - target
@@ -399,38 +421,33 @@ class PrimitiveCommands(_Contract):
                 ),
             )
 
-        item = timeline.item(target)
-        entity = getattr(item, "entity", None)
-        if entity is None:
-            raise _hints.Refusal(
-                "INVALID_INPUT",
-                f"Entry {target} wraps no entity: it is a timeline group, not a "
-                "feature, and this tool deletes features.",
-                hints=("Delete the group in the Fusion UI.",),
-            )
-
-        names_before = [row["name"] for row in self._timeline_entries(timeline)]
+        # Counts, not names: two entries can share a name, so a name *set* diff would
+        # swallow a duplicate follower or list it twice.  One occurrence of the target's
+        # own name is the target, and the rest is the cascade.
+        before = Counter(row["name"] for row in self._timeline_entries(timeline))
+        marker_before = timeline.markerPosition
         entity.deleteMe()
         adsk.doEvents()
-        names_after = {row["name"] for row in self._timeline_entries(timeline)}
-        also_deleted = [
-            other
-            for other in names_before
-            if other not in names_after and other != name
-        ]
+        after = Counter(row["name"] for row in self._timeline_entries(timeline))
+        gone = list((before - after).elements())
+        if name in gone:
+            gone.remove(name)
         result = {
             "deleted": True,
             "feature": name,
+            "index": target,
             "timeline_count_before": count,
             "timeline_count_after": timeline.count,
+            "previous_marker_position": marker_before,
             "marker_position": timeline.markerPosition,
-            "also_deleted": also_deleted,
+            "bodies_visible": self._body_count(),
+            "also_deleted": gone,
         }
-        if also_deleted:
-            plural = "feature" if len(also_deleted) == 1 else "features"
+        if gone:
+            plural = "feature" if len(gone) == 1 else "features"
             result["warning"] = (
-                f"the delete also removed {len(also_deleted)} later {plural}: "
-                f"{', '.join(also_deleted)}"
+                f"the delete also removed {len(gone)} later {plural}: "
+                f"{', '.join(gone)}"
             )
         return result
 
@@ -540,9 +557,10 @@ class PrimitiveCommands(_Contract):
             "timeline_count": timeline.count,
             "note": (
                 "Timeline stepped back one feature; it stays in the timeline "
-                "suppressed rather than being deleted. Roll it forward again with "
-                "set_timeline_position(position=N) — creating a feature while "
-                "rolled back inserts it at the marker and keeps the later "
+                "rolled back rather than deleted, which get_timeline reports as "
+                "health: rolled_back (is_suppressed stays false). Roll it forward "
+                "again with set_timeline_position(position=N) — creating a feature "
+                "while rolled back inserts it at the marker and keeps the later "
                 "features (measured on 2706.1.17)."
             ),
         }

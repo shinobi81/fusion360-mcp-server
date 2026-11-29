@@ -71,17 +71,28 @@ class SceneCommands(_Contract):
         root = self._root()
 
         bodies = []
+
+        def _row(b, component=None):
+            return {
+                "name": b.name,
+                "volume": b.volume,
+                "area": b.area,
+                "material": b.material.name if b.material else None,
+                "is_visible": b.isVisible,
+                # Which component holds it: a caller that then asks for the body by
+                # name needs to know it is not the root's own.
+                "component": component,
+            }
+
         for i in range(root.bRepBodies.count):
-            b = root.bRepBodies.item(i)
-            bodies.append(
-                {
-                    "name": b.name,
-                    "volume": b.volume,
-                    "area": b.area,
-                    "material": b.material.name if b.material else None,
-                    "is_visible": b.isVisible,
-                }
-            )
+            bodies.append(_row(root.bRepBodies.item(i)))
+        # Measured on 2706.1.17: a design whose five bodies all sat in occurrences
+        # answered bodies_count: 0 with an empty list, and a caller read that as an
+        # empty design.  ``_body_count`` is the same recursive count the mutation
+        # snapshot uses.
+        for occ in root.allOccurrences:
+            for i in range(occ.bRepBodies.count):
+                bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
 
         sketches = []
         for i in range(root.sketches.count):
@@ -99,7 +110,7 @@ class SceneCommands(_Contract):
             "design_type": design.productType,
             "bodies": bodies,
             "sketches": sketches,
-            "bodies_count": root.bRepBodies.count,
+            "bodies_count": self._body_count(),
             "sketches_count": root.sketches.count,
             "features_count": root.features.count,
             "timeline_count": self._timeline_count(design),
