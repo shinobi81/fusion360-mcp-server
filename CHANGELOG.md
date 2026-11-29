@@ -7,6 +7,36 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.12.1] - 2026-11-29
+
+No tool, argument, reply key or `error_kind` changes: a patch by the table above. The
+three tables the server shares with the add-in stop existing twice, and the catalogue
+settles on the four columns it kept.
+
+### Changed
+
+- **The add-in's error table, validation rules and mutation set are imported, not
+  regenerated.** They could not be imported before because `addon/` carries no
+  `__init__.py`, so `src/` held a copy of each and `scripts/sync_mirrors.py` rendered
+  them. The package now resolves the add-in's `server/` directory — beside the package
+  inside a wheel, beside `src/` in a checkout — registers it as a private namespace
+  package, and the three `src/` modules adopt its namespace at runtime, so the tables are
+  one object rather than two that agree. That removes 2,085 lines of generated mirror,
+  the 197-line script, and the tests that kept the copies in step. Measured on Fusion
+  `2706.1.17`: an unknown body still answers `BODY_NOT_FOUND` with its hints, and a
+  mutated table fails the suite instead of drifting quietly.
+- **The type gate now covers those tables, not a copy of them.** One `mypy_path` entry
+  and a `TYPE_CHECKING` re-import per shim make the checker read the canonical files, so
+  `uv run mypy src` also reports a type error inside `addon/server/hints.py`. A test
+  pins that the gate sees the real signatures rather than `Any`: it fails if the config
+  entry goes.
+
+### Fixed
+
+- **The tool catalogue keeps four columns, maintained by hand.** The generated
+  five-column form shipped earlier in this range and was withdrawn; the row now carries
+  `Tool · Use cases · Fusion360 version · Description`, one `Use cases` line per case.
+
 ## [0.12.0] - 2026-11-29
 
 A failure an agent hits can now become a GitHub issue, filed under the user's own
@@ -1272,6 +1302,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.10.0...v0.11.0
