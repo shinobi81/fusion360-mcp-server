@@ -290,17 +290,34 @@ def test_tools_match_addon_dispatch():
     """Every MCP tool must have an add-in handler, and vice versa.
 
     This is the drift guard that catches "added a tool to tools.py but
-    forgot the CommandHandler entry" (and the reverse) at CI time.
+    forgot the CommandHandler entry" (and the reverse) at CI time.  The names in
+    ``SERVER_LOCAL_TOOLS`` are the documented exception: the server answers them
+    itself, before the wire, so no handler exists to declare them.
     """
-    from fusion360_mcp.tools import TOOLS
+    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
 
     tool_names = {t["name"] for t in TOOLS}
     dispatch = _extract_class_attr_set(HANDLER_BASE, "HandlerBase", "_COMMAND_NAMES")
-    assert tool_names == dispatch, (
+    unhandled = sorted(tool_names - SERVER_LOCAL_TOOLS - dispatch)
+    undeclared = sorted(dispatch - tool_names)
+    assert tool_names - SERVER_LOCAL_TOOLS == dispatch, (
         f"tools.py and HandlerBase._COMMAND_NAMES have drifted.\n"
-        f"  tools without handler: {sorted(tool_names - dispatch)}\n"
-        f"  handlers without tool: {sorted(dispatch - tool_names)}"
+        f"  tools without handler: {unhandled}\n"
+        f"  handlers without tool: {undeclared}"
     )
+
+
+def test_the_server_local_tools_are_ones_the_add_in_must_not_carry():
+    """Every exempted name is answered by the MCP server itself, before the wire."""
+    from fusion360_mcp import server
+    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS
+
+    assert sorted(SERVER_LOCAL_TOOLS) == ["report_issue"]
+    source = Path(server.__file__).read_text(encoding="utf-8")
+    for name in SERVER_LOCAL_TOOLS:
+        assert f'command_type == "{name}"' in source, (
+            f"{name} is exempted from the add-in but _send does not intercept it"
+        )
 
 
 #: Schema-required arguments whose handler default is ``None``, and why each is safe.
@@ -326,11 +343,13 @@ def test_every_handler_declares_exactly_its_schema_properties(handler_module):
     ``NONE_DEFAULT_REQUIRED`` names: a new one fails this test until it is added
     there with the reason it is safe.
     """
-    from fusion360_mcp.tools import TOOLS
+    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
 
     mismatched = {}
     for tool in TOOLS:
         name = tool["name"]
+        if name in SERVER_LOCAL_TOOLS:
+            continue  # client-side: no add-in handler exists, by design
         signature = inspect.signature(getattr(handler_module.CommandHandler, name))
         parameters = [
             parameter for parameter in signature.parameters if parameter != "self"

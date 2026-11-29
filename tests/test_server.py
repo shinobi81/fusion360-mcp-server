@@ -113,9 +113,19 @@ class TestSendRouting:
         """Every registered tool should succeed through mock routing."""
         from fusion360_mcp.tools import TOOLS
 
+        # ``report_issue`` is exempt from the marker: `mode: "mock"` means "this
+        # answer is mock data instead of Fusion's", and its draft is built from a real
+        # journal in either mode, so the key would be a lie in both directions.  The
+        # honest marker for a simulated answer on that tool is `via: "mock"` on the
+        # confirmation, which its mock phase already carries.
+        without_mode_marker = {"report_issue"}
+
         for tool in TOOLS:
             result = _send("mock", tool["name"], _minimal_args(tool))
             assert isinstance(result, dict)
+            if tool["name"] in without_mode_marker:
+                assert result["draft"] is True
+                continue
             assert result.get("mode") == "mock", (
                 f"Tool {tool['name']} missing mode=mock in mock response"
             )
@@ -210,9 +220,10 @@ class TestSendJournals:
     def test_a_refused_report_issue_is_not_journaled(self, monkeypatch):
         """The report path stays out of the journal on the refusal route too.
 
-        ``report_issue`` has no schema yet, so the refusal is forced here; once one
-        lands, a mistyped argument reaches the gate, and journalling it would put the
-        agent's own prose into the steps of the next draft.
+        ``report_issue`` has a schema, so a mistyped argument reaches the gate before
+        the interception; the refusal is forced here so this test holds the journalling
+        rule alone, whatever shape the tool's schema takes.  Journalling it would put
+        the agent's own prose into the steps of the next draft.
         """
         refused = {
             "ok": False,
