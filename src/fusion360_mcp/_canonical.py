@@ -1,0 +1,70 @@
+"""Import the add-in's own copies of the tables both halves share.
+
+The add-in's file is canonical and lives in ``addon/server/``.  Inside a wheel that
+directory is ``fusion360_mcp/addon/server``, because ``pyproject.toml`` maps it there;
+inside a source checkout it is two levels above ``src/``.  Neither layout gives those
+files a name the package can import in both, which is why they were copied - so this
+resolves the directory and registers it as a namespace package, and the canonical
+modules import through exactly the code they already contain, their own relative
+imports included.
+"""
+
+from __future__ import annotations
+
+import importlib
+import sys
+import types
+from pathlib import Path
+
+_PACKAGE = f"{__package__}._addon_server"
+
+#: The names a shim must keep as its own: copying them over would make the module answer
+#: to the canonical file's identity, and ``import fusion360_mcp.<name>`` reads them.
+_SKIP = frozenset({"__name__", "__loader__", "__spec__", "__package__"})
+
+
+def candidates(package_dir: Path) -> tuple[Path, Path]:
+    """Where the add-in's ``server/`` can be, in the order they are tried.
+
+    The installed copy first: inside a wheel it is beside this module, and a checkout
+    that also holds an ``addon/`` is the tree the installed package was built from,
+    whose copy the package is already shipping.  ``hints.py`` is the marker file
+    because it is the one module of the three that nothing else in the set imports.
+    """
+    return (
+        package_dir / "addon" / "server",
+        package_dir.parents[1] / "addon" / "server",
+    )
+
+
+def server_dir(package_dir: Path | None = None) -> Path:
+    """The add-in's ``server/`` directory, or a refusal naming both places looked in.
+
+    *package_dir* is a seam for a test that builds a layout of its own; nothing
+    reaches it from the package.
+    """
+    tried = candidates(package_dir or Path(__file__).resolve().parent)
+    for candidate in tried:
+        if (candidate / "hints.py").is_file():
+            return candidate
+    raise ImportError(
+        "the add-in's tables are neither beside this package nor in the checkout above "
+        "it: looked in " + ", ".join(str(path) for path in tried)
+    )
+
+
+def load(name: str) -> types.ModuleType:
+    """Import ``addon/server/<name>.py`` as a submodule of a private namespace."""
+    if _PACKAGE not in sys.modules:
+        package = types.ModuleType(_PACKAGE)
+        package.__path__ = [str(server_dir())]
+        package.__package__ = _PACKAGE
+        sys.modules[_PACKAGE] = package
+    return importlib.import_module(f"{_PACKAGE}.{name}")
+
+
+def adopt(namespace: dict[str, object], name: str) -> None:
+    """Copy ``addon/server/<name>.py``'s namespace over *namespace*."""
+    namespace.update(
+        {key: value for key, value in vars(load(name)).items() if key not in _SKIP}
+    )
