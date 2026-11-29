@@ -92,15 +92,23 @@ _DESIGN_PATTERNS = (
 # says "under home" without saying whose. A UNC root is absolute too, and the server and
 # the share above the file name are network identity, so it is reduced the same way.
 # A directory with a space in it is the normal case on Windows (`My Client`,
-# `Autodesk Fusion 360`), so the directories above the file name stop at a quote or a
-# newline rather than at whitespace: a pattern that stopped at the first space would
-# leave the rest of the directory behind, which is the leak it exists to close.
+# `Autodesk Fusion 360`), so the directories above the file name may cross a space: a
+# pattern that stopped at the first one would leave the rest of the directory behind,
+# which is the leak it exists to close. What such a chain may *not* cross is a `:`, a
+# `/`, or a second path — measured on 2706.1.17, a middle that could cross anything ran
+# to the last separator on the line, so
+# `Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE` arrived as `Fillet1 chamfer …`:
+# the diagnostic code, the only useful part of the message, was deleted as if it were a
+# directory. A `:` starts a scheme or a second drive root; the POSIX form stops the same
+# way, at a `/` followed by a space or by another `/`, so a URL and a sentence's slash
+# survive while a directory whose name has a space is still crossed.
+# Both forms require a final component, so a bare `/` is never rewritten to nothing.
 _PATH_PATTERNS = (
     re.compile(
         r"(?<![~\w])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9.$_-]+[\\/])"
-        r'(?:[^"\n]*[\\/])?[^\s"\'\\/]*'
+        r'(?:[^"\\:\n]*\\)*[^\s"\'\\]+'
     ),
-    re.compile(r'(?<![\w.~:/-])/(?:[^"\n]*/)?[^\s"\'/\]]*'),
+    re.compile(r'(?<![\w.~:/-])/(?:[^/\n]*/(?![\s/]))*[^\s"\'/\]]+'),
 )
 
 

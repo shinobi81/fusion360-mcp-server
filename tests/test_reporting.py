@@ -81,7 +81,9 @@ class TestJournal:
 
     def test_a_non_iterable_hints_field_is_never_a_raise(self):
         """`record` runs on every routed call's hot path, outside any `try`."""
-        reporting.record("ping", {}, result={"ok": True}, hints=7)
+        # Deliberately the wrong type: no shipped path sends this, and the guard exists
+        # for the one that eventually does. The ignore is the claim being tested.
+        reporting.record("ping", {}, result={"ok": True}, hints=7)  # type: ignore[arg-type]
 
         assert reporting.journal()[-1]["hints"] == [], "a success still records"
 
@@ -250,6 +252,37 @@ class TestScrub:
         assert text == "import_mesh failed for notes.txt"
         assert "My Share" not in text
         assert counts == {"path": 1}
+
+    def test_prose_and_a_url_after_a_path_on_one_line_survive(self):
+        """The path ends at its own file name, not at the last slash on the line."""
+        text, counts = reporting.scrub(
+            r"opened D:\a\b.txt and/or see https://x.test/u/1", home=self.HOME
+        )
+
+        assert text == "opened b.txt and/or see https://x.test/u/1"
+        assert counts == {"path": 1}
+
+    def test_two_absolute_paths_on_one_line_each_keep_their_file_name(self):
+        """One greedy match spanning both paths would keep only the second's name."""
+        text, counts = reporting.scrub(
+            r"read D:\a\x.txt then C:\b\y.txt", home=self.HOME
+        )
+
+        assert text == "read x.txt then y.txt"
+        assert counts == {"path": 2}
+
+    def test_a_message_with_a_slash_keeps_its_diagnostic_code(self):
+        """Measured on 2706.1.17: this exact wording lost `ASM_BL_SETBACK_TOO_LARGE`."""
+        message = (
+            "3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE -   "
+            "The fillet/chamfer could not be created where edges meet at a corner."
+        )
+
+        text, counts = reporting.scrub(message, home=self.HOME)
+
+        assert text == message
+        assert "ASM_BL_SETBACK_TOO_LARGE" in text
+        assert counts == {}
 
     def test_the_labels_cover_every_count_key(self):
         """A count the draft cannot label would vanish from the human's screen."""
