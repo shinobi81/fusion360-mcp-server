@@ -1,4 +1,4 @@
-"""The journal and the scrubber: what is kept, and what leaves it."""
+"""The journal, the scrubber and the draft: what is kept, and what leaves it."""
 
 import pytest
 
@@ -220,3 +220,274 @@ class TestScrub:
             "design",
         }
         assert reporting.REDACTION_LABELS["home"] == "home directory → ~"
+
+
+def _draft(entries, params=None, **kwargs):
+    return reporting.build_draft(
+        params or {}, entries=entries, version="0.11.1", repo="shinji/repo", **kwargs
+    )
+
+
+class TestDraft:
+    def test_the_steps_are_the_calls_that_led_to_the_failure(self):
+        entries = [
+            {"tool": "new_document", "params": {"name": "Bracket"}, "ok": True},
+            {"tool": "draw_rectangle", "params": {"width": 5, "height": 3}, "ok": True},
+            {
+                "tool": "fillet",
+                "params": {"radius": 0.2},
+                "ok": False,
+                "error_kind": "GEOMETRY_UNSUPPORTED",
+                "error_message": "no acceptable edge",
+                "hints": ["pick another edge"],
+                "traceback": "",
+            },
+        ]
+
+        draft = _draft(entries)
+
+        assert draft["title"] == "fillet: GEOMETRY_UNSUPPORTED — no acceptable edge"
+        assert '1. new_document(name="Bracket")' in draft["body"]
+        assert "3. fillet(radius=0.2)" in draft["body"]
+        assert draft["body"].count("← failed here") == 1
+        assert "### Envelope" in draft["body"]
+        assert "GEOMETRY_UNSUPPORTED" in draft["body"]
+
+    def test_the_agent_prose_goes_in_expected_and_actual(self):
+        entries = [{"tool": "ping", "params": {}, "ok": True}]
+
+        draft = _draft(
+            entries,
+            {"summary": "fillet refused", "expected": "a fillet", "actual": "an error"},
+        )
+
+        assert "**Summary:** fillet refused" in draft["body"]
+        assert "**Expected:** a fillet" in draft["body"]
+        assert "**Actual:** an error" in draft["body"]
+
+    def test_a_blank_error_message_drops_the_title_clause(self):
+        """A `fillet: REGEN_FAILED — ` with nothing after the dash reads as broken."""
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "REGEN_FAILED",
+                "error_message": "",
+            }
+        ]
+
+        assert _draft(entries)["title"] == "fillet: REGEN_FAILED"
+
+    def test_the_older_failure_can_be_the_one_reported(self):
+        entries = [
+            {
+                "tool": "extrude",
+                "params": {},
+                "ok": False,
+                "error_kind": "REGEN_FAILED",
+                "error_message": "older",
+            },
+            {"tool": "sketch_ok", "params": {}, "ok": True},
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "TIMEOUT",
+                "error_message": "newer",
+            },
+        ]
+
+        draft = _draft(entries, {"failure_index": 1})
+
+        assert "REGEN_FAILED" in draft["body"]
+        assert "TIMEOUT" not in draft["body"]
+
+    def test_a_failure_index_past_the_end_falls_back_to_the_newest(self):
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "TIMEOUT",
+                "error_message": "newest",
+            }
+        ]
+
+        assert "newest" in _draft(entries, {"failure_index": 9})["body"]
+
+    def test_at_most_ten_steps_are_described(self):
+        entries = [{"tool": "ping", "params": {"i": i}, "ok": True} for i in range(20)]
+
+        steps = _draft(entries)["steps"]
+
+        assert len(steps) == 10
+        assert "i=19" in steps[-1]
+
+    def test_a_huge_argument_is_clipped_not_dropped(self):
+        huge = {"tool_json": "x" * 50_000}
+        entries = [{"tool": "cam_create_operation", "params": huge, "ok": True}]
+
+        step = _draft(entries)["steps"][0]
+
+        assert len(step) <= reporting.STEP_PARAM_LIMIT + 60
+        assert "truncated" in step
+
+    def test_a_health_answer_supplies_the_fusion_build(self):
+        """The build comes from a real `health` answer, the only one that carries it."""
+        reporting.record("health", {}, result={"ok": True, "app_version": "2706.1.17"})
+        reporting.record("fillet", {}, error_kind="TIMEOUT", error_message="no answer")
+
+        assert "2706.1.17" in _draft(reporting.journal())["body"]
+
+    def test_without_health_the_build_is_unknown_not_guessed(self):
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "TIMEOUT",
+                "error_message": "no answer",
+            }
+        ]
+
+        assert "Fusion unknown" in _draft(entries)["body"]
+
+    def test_an_empty_journal_still_drafts(self):
+        draft = _draft([], {"summary": "the tool descriptions are wrong"})
+
+        assert "(no tool calls recorded in this session)" in draft["body"]
+        assert draft["steps"] == []
+        assert draft["title"].startswith("the tool descriptions are wrong")
+
+    def test_the_body_and_the_title_are_scrubbed_including_agent_prose(self):
+        entries = [
+            {
+                "tool": "ping",
+                "params": {"note": r"C:\Users\bob\Desktop\x.txt"},
+                "ok": True,
+            }
+        ]
+
+        draft = _draft(
+            entries,
+            {"summary": r"opened C:\Users\bob\secret\plan.txt then it broke ✗"},
+            home=r"C:\Users\bob",
+        )
+
+        assert "bob" not in draft["body"]
+        assert "bob" not in draft["title"]
+        assert "✗" in draft["body"]
+        assert draft["redactions"], "a scrub that happened must be listed"
+        assert draft["redactions"][0] == "home directory → ~ (2)"
+
+    def test_the_envelope_carries_the_hints_and_the_traceback(self):
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "SELF_INTERSECTION",
+                "error_message": "the fillet crosses itself",
+                "hints": ["reduce the radius"],
+                "traceback": (
+                    "Traceback (most recent call last):\n"
+                    '  File "x.py", line 1, in run\n'
+                    "SELF_INTERSECTION"
+                ),
+            }
+        ]
+
+        body = _draft(entries)["body"]
+
+        assert "hints:\n  - reduce the radius" in body
+        assert "traceback:\nTraceback (most recent call last):" in body
+        assert "SELF_INTERSECTION" in body.split("### Envelope")[1]
+
+    def test_a_long_traceback_keeps_its_last_lines(self):
+        """The frames nearest the failure are the ones a maintainer reads."""
+        frames = "\n".join(f'  File "x.py", line {n}, in f{n}' for n in range(400))
+        entries = [
+            {
+                "tool": "fillet",
+                "params": {},
+                "ok": False,
+                "error_kind": "REGEN_FAILED",
+                "error_message": "regen failed",
+                "traceback": (
+                    f"Traceback (most recent call last):\n{frames}\nRuntimeError: boom"
+                ),
+            }
+        ]
+
+        body = _draft(entries)["body"]
+
+        assert "(earlier frames dropped)" in body
+        assert "RuntimeError: boom" in body
+        assert "Traceback (most recent call last):" not in body
+
+    def test_no_image_data_survives_a_render(self):
+        entries = [{"tool": "render_view", "params": {"preset": "iso"}, "ok": True}]
+
+        body = _draft(entries)["body"]
+
+        assert "image_base64" not in body
+        assert "AAAA" not in body
+
+    def test_the_would_run_line_names_the_repo_and_not_the_body(self):
+        entries = [{"tool": "ping", "params": {}, "ok": True}]
+
+        would_run = _draft(entries)["would_run"]
+
+        assert "gh issue create --repo shinji/repo" in would_run
+        assert "<the body above>" in would_run
+
+    def test_every_draft_gets_a_distinct_id(self):
+        entries = [{"tool": "ping", "params": {}, "ok": True}]
+
+        assert _draft(entries)["draft_id"] != _draft(entries)["draft_id"]
+
+
+class TestTemplateUrl:
+    def test_the_link_prefills_every_form_field_but_the_log(self):
+        url = reporting.template_url(
+            "shinji/repo",
+            title="fillet: TIMEOUT",
+            steps=["1. ping()"],
+            expected="geometry",
+            actual="an error",
+            fusion_build="2706.1.17",
+            tool="fillet",
+            version="0.11.1",
+        )
+
+        assert url.startswith(
+            "https://github.com/shinji/repo/issues/new?template=bug_report.yml&"
+        )
+        for field in reporting.PREFILLED_FIELDS:
+            assert f"{field.replace('-', '%2D')}=" in url or f"{field}=" in url
+
+    def test_the_constant_matches_the_shipped_form(self):
+        """The wheel does not carry the YAML, so drift has to fail here instead."""
+        import re
+        from pathlib import Path
+
+        text = Path(".github/ISSUE_TEMPLATE/bug_report.yml").read_text(encoding="utf-8")
+        ids = set(re.findall(r"^\s+id: ([\w-]+)$", text, re.MULTILINE))
+
+        assert ids == set(reporting.TEMPLATE_FIELDS)
+        assert set(reporting.PREFILLED_FIELDS) == ids - {"log"}
+
+    def test_the_package_version_is_read_not_typed(self):
+        assert reporting._package_version() != ""
+
+    def test_an_uninstalled_distribution_is_unknown_not_a_crash(self, monkeypatch):
+        """A source run still imports the module; the distribution may not be there."""
+        import importlib.metadata
+
+        def _missing(name):
+            raise importlib.metadata.PackageNotFoundError(name)
+
+        monkeypatch.setattr(importlib.metadata, "version", _missing)
+
+        assert reporting._package_version() == "unknown"
