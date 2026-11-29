@@ -68,9 +68,22 @@ class TestGetTimeline:
         assert rows[1]["health"] == "unknown"
 
     @pytest.mark.parametrize(
-        "state,word", [(0, "healthy"), (1, "warning"), (2, "error")]
+        "state,word",
+        [
+            (0, "healthy"),
+            (1, "warning"),
+            (2, "error"),
+            (3, "suppressed"),
+            (4, "rolled_back"),
+            (5, "unknown"),
+        ],
     )
     def test_the_health_word_names_the_state(self, bound_handler, state, word):
+        """All six of Fusion's ``FeatureHealthStates``, measured on 2706.1.17.
+
+        4 is what an entry behind the marker reports; a three-entry map called every
+        rolled-back entry "unknown", which the live pass caught.
+        """
         design = FakeDesign(features=1)
         design.timeline_entries[0].entity.healthState = state
 

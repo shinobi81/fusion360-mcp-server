@@ -15,10 +15,18 @@ from . import rules as _rules
 
 log = get_logger("handler")
 
-#: Fusion's ``FeatureHealthState`` ordinal -> the word a caller branches on.  An ordinal
-#: outside this map, or an entry that has no health at all, is reported as ``unknown``
-#: rather than guessed at.
-_HEALTH_WORDS: dict[int, str] = {0: "healthy", 1: "warning", 2: "error"}
+#: Fusion's ``FeatureHealthStates`` ordinal -> the word a caller branches on.  Measured
+#: on 2706.1.17: the enum has six values, and 4 is what a rolled-back entry reports, so
+#: a three-entry map called every entry behind the marker "unknown".  An ordinal outside
+#: this map, or an entry with no health at all, is reported as ``unknown``, not guessed.
+_HEALTH_WORDS: dict[int, str] = {
+    0: "healthy",
+    1: "warning",
+    2: "error",
+    3: "suppressed",
+    4: "rolled_back",
+    5: "unknown",
+}
 
 
 if TYPE_CHECKING:  # pragma: no cover - the mixin's contract, for type checkers only
