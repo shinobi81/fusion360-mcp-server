@@ -1,0 +1,1750 @@
+{
+  "groups": [
+    {
+      "name": "Scene & Query",
+      "order": 1
+    },
+    {
+      "name": "Document",
+      "order": 2
+    },
+    {
+      "name": "Sketching",
+      "order": 3
+    },
+    {
+      "name": "Features",
+      "order": 4
+    },
+    {
+      "name": "Body Operations",
+      "order": 5
+    },
+    {
+      "name": "Direct Primitives",
+      "order": 6
+    },
+    {
+      "name": "Surface Operations",
+      "order": 7
+    },
+    {
+      "name": "Sheet Metal",
+      "order": 8
+    },
+    {
+      "name": "Construction Geometry",
+      "order": 9
+    },
+    {
+      "name": "Assembly",
+      "order": 10
+    },
+    {
+      "name": "Inspection & Analysis",
+      "order": 11
+    },
+    {
+      "name": "Appearance",
+      "order": 12
+    },
+    {
+      "name": "Parameters",
+      "order": 13
+    },
+    {
+      "name": "Import / Export",
+      "order": 14
+    },
+    {
+      "name": "CAM / Manufacturing",
+      "order": 15
+    },
+    {
+      "name": "Code Execution",
+      "order": 16
+    },
+    {
+      "name": "Perception",
+      "order": 17
+    },
+    {
+      "name": "Diagnostics",
+      "order": 18
+    }
+  ],
+  "tools": [
+    {
+      "tool": "ping",
+      "group": "Scene & Query",
+      "order": 1,
+      "description": "Health check (instant, no Fusion API)",
+      "cases": [
+        {
+          "case": "answered `{status: pong}`",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `{status: pong}` — from the socket fast path, never from the handler"
+        }
+      ]
+    },
+    {
+      "tool": "health",
+      "group": "Scene & Query",
+      "order": 2,
+      "description": "Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers",
+      "cases": [
+        {
+          "case": "answered `app_version` `2706.1.17`, `active_document` and",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "answered `app_version` `2706.1.17`, `active_document` and `queue_depth: 0` from the main thread after the add-in was restarted, and failed at the 3 s `--timeout` while the thread was blocked (#161); the hand-off and the depth it reads are pinned by `tests/test_addon_bridge.py`, `tests/test_addon_importable.py` and `tests/test_addon_scene_reads.py`"
+        },
+        {
+          "case": "main thread wedged",
+          "tested": false,
+          "note": "no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161)"
+        }
+      ]
+    },
+    {
+      "tool": "get_scene_info",
+      "group": "Scene & Query",
+      "order": 3,
+      "description": "Design name, bodies, sketches, features, camera",
+      "cases": [
+        {
+          "case": "reported a one-body parametric design's bodies, counts and",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "reported a one-body parametric design's bodies, counts and camera"
+        }
+      ]
+    },
+    {
+      "tool": "get_object_info",
+      "group": "Scene & Query",
+      "order": 4,
+      "description": "Detailed info about a named body or sketch",
+      "cases": [
+        {
+          "case": "answered a body's face/edge/vertex counts, volume and bbox",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered a body's face/edge/vertex counts, volume and bbox"
+        }
+      ]
+    },
+    {
+      "tool": "list_edges",
+      "group": "Scene & Query",
+      "order": 5,
+      "description": "A body's edges: index, endpoints, midpoint, length, curve type",
+      "cases": [
+        {
+          "case": "answered a box's twelve edges with index and midpoint",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered a box's twelve edges with index and midpoint"
+        }
+      ]
+    },
+    {
+      "tool": "list_faces",
+      "group": "Scene & Query",
+      "order": 6,
+      "description": "A body's faces: index, surface type, planarity, area, centroid, and normal when planar",
+      "cases": [
+        {
+          "case": "answered a box's six faces with index, surface_type and",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered a box's six faces with index, surface_type and normal (#147)"
+        }
+      ]
+    },
+    {
+      "tool": "get_bounding_box",
+      "group": "Scene & Query",
+      "order": 7,
+      "description": "Axis-aligned bbox (min/max/size/center) for body or component; unions all bodies when called on a component",
+      "cases": [
+        {
+          "case": "answered a box's min/max/size/center",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered a box's min/max/size/center"
+        }
+      ]
+    },
+    {
+      "tool": "list_components",
+      "group": "Scene & Query",
+      "order": 8,
+      "description": "List all components in the design",
+      "cases": [
+        {
+          "case": "answered `Component1` with `count`",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `Component1` with `count`"
+        }
+      ]
+    },
+    {
+      "tool": "new_document",
+      "group": "Document",
+      "order": 1,
+      "description": "Create a design document and make it active — the way in from a cold start",
+      "cases": [
+        {
+          "case": "created an active parametric design document",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "created an active parametric design document"
+        }
+      ]
+    },
+    {
+      "tool": "save_document",
+      "group": "Document",
+      "order": 2,
+      "description": "Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored`",
+      "cases": [
+        {
+          "case": "refused an untitled document with no name (nothing",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 162,
+          "measured": "refused an untitled document with no name (nothing written), saved it by name into the active data folder (`saved_as: true`, `is_modified: false`), then — after `create_box` modified it, `isSaved: True`/`isModified: True` — saved in place (`saved_as: false`, `is_modified: false`, read back as `True False`); `checkpoint=True` reported `saved_before: true` on `execute_code` and `cam_create_operation`; saving an *unmodified* document twice answered `saved: true` both times with no version added"
+        }
+      ]
+    },
+    {
+      "tool": "get_design_type",
+      "group": "Document",
+      "order": 3,
+      "description": "Check if the design is parametric or direct",
+      "cases": [
+        {
+          "case": "answered `parametric` with `design_type_id`",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `parametric` with `design_type_id`"
+        }
+      ]
+    },
+    {
+      "tool": "set_design_type",
+      "group": "Document",
+      "order": 4,
+      "description": "Switch design type (parametric/direct recovery)",
+      "cases": [
+        {
+          "case": "switched parametric -> direct -> parametric",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "switched parametric -> direct -> parametric: `changed: true` both ways"
+        }
+      ]
+    },
+    {
+      "tool": "create_sketch",
+      "group": "Sketching",
+      "order": 1,
+      "description": "New sketch on xy/yz/xz plane, optional offset",
+      "cases": [
+        {
+          "case": "created `Sketch1` on xy with a z offset",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "created `Sketch1` on xy with a z offset"
+        }
+      ]
+    },
+    {
+      "tool": "draw_rectangle",
+      "group": "Sketching",
+      "order": 2,
+      "description": "Rectangle in most recent sketch, or in `sketch_name`",
+      "cases": [
+        {
+          "case": "reported `model_origin` for a 10x10 rectangle",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "reported `model_origin` for a 10x10 rectangle"
+        }
+      ]
+    },
+    {
+      "tool": "draw_circle",
+      "group": "Sketching",
+      "order": 3,
+      "description": "Circle in most recent sketch, or in `sketch_name`",
+      "cases": [
+        {
+          "case": "drew a R1.5 cm circle at (5,3) and reported `model_center`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drew a R1.5 cm circle at (5,3) and reported `model_center`"
+        }
+      ]
+    },
+    {
+      "tool": "draw_line",
+      "group": "Sketching",
+      "order": 4,
+      "description": "Line in most recent sketch, or in `sketch_name`",
+      "cases": [
+        {
+          "case": "drew (-5,8)->(5,8.4) and reported `model_start`/`model_end`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drew (-5,8)->(5,8.4) and reported `model_start`/`model_end` in model space"
+        }
+      ]
+    },
+    {
+      "tool": "draw_arc",
+      "group": "Sketching",
+      "order": 5,
+      "description": "Arc (center + start + sweep angle)",
+      "cases": [
+        {
+          "case": "drew a 90 deg arc of radius 2 centred (15,3), reporting",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drew a 90 deg arc of radius 2 centred (15,3), reporting `model_center`"
+        }
+      ]
+    },
+    {
+      "tool": "draw_spline",
+      "group": "Sketching",
+      "order": 6,
+      "description": "Fit-point or control-point spline",
+      "cases": [
+        {
+          "case": "a four-point `fit_points` spline through (20,0)..(26,2)",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "a four-point `fit_points` spline through (20,0)..(26,2), with `model_points` reported"
+        }
+      ]
+    },
+    {
+      "tool": "create_polygon",
+      "group": "Sketching",
+      "order": 7,
+      "description": "Regular polygon (3–64 sides)",
+      "cases": [
+        {
+          "case": "added a 6-sided R2 cm polygon at (-8,3), as six",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "added a 6-sided R2 cm polygon at (-8,3), as six `SketchLine`s"
+        }
+      ]
+    },
+    {
+      "tool": "draw_circles",
+      "group": "Sketching",
+      "order": 8,
+      "description": "Several equally spaced circles in one solve — far faster than one call per circle",
+      "cases": [
+        {
+          "case": "three R0.5 circles at 2 cm spacing in one deferred solve",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "three R0.5 circles at 2 cm spacing in one deferred solve: `added: 3`, `total_curves: 17`"
+        }
+      ]
+    },
+    {
+      "tool": "add_constraint",
+      "group": "Sketching",
+      "order": 9,
+      "description": "Geometric constraint (coincident, parallel, tangent, etc.)",
+      "cases": [
+        {
+          "case": "applied `horizontal` to a sloped `SketchLine` by index",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "applied `horizontal` to a sloped `SketchLine` by index"
+        }
+      ]
+    },
+    {
+      "tool": "auto_constrain",
+      "group": "Sketching",
+      "order": 10,
+      "description": "**(2026+)** Auto-constrain a sketch via the AutoConstrain API — 3 result options (thorough / fast / tolerance-adjusting)",
+      "cases": [
+        {
+          "case": "every case",
+          "tested": false,
+          "note": "only a refusal is exercised: `NOT_ENTITLED`, `3 : AutoConstrain is not available since user is restricted` (2026-11-28, `2706.1.17`) — the account, not the call"
+        }
+      ]
+    },
+    {
+      "tool": "add_dimension",
+      "group": "Sketching",
+      "order": 11,
+      "description": "Driving dimension (distance, angle, radial, diameter)",
+      "cases": [
+        {
+          "case": "applied a `distance` of 10 between two rectangle edges and",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "applied a `distance` of 10 between two rectangle edges and a `radial` of 2 to a circle, both by index"
+        }
+      ]
+    },
+    {
+      "tool": "offset_curve",
+      "group": "Sketching",
+      "order": 12,
+      "description": "Offset connected sketch curves",
+      "cases": [
+        {
+          "case": "offset a spline by 1 cm",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "offset a spline by 1 cm"
+        }
+      ]
+    },
+    {
+      "tool": "trim_curve",
+      "group": "Sketching",
+      "order": 13,
+      "description": "Trim at intersections",
+      "cases": [
+        {
+          "case": "trimmed a 20 cm line at its crossing, keeping (0,0)-(10,0)",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "trimmed a 20 cm line at its crossing, keeping (0,0)-(10,0)"
+        }
+      ]
+    },
+    {
+      "tool": "extend_curve",
+      "group": "Sketching",
+      "order": 14,
+      "description": "Extend to nearest intersection",
+      "cases": [
+        {
+          "case": "extended a line past its end",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "extended a line past its end"
+        }
+      ]
+    },
+    {
+      "tool": "project_geometry",
+      "group": "Sketching",
+      "order": 15,
+      "description": "Project edges/bodies onto sketch plane",
+      "cases": [
+        {
+          "case": "projected a body's 30 edges into a new sketch",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "projected a body's 30 edges into a new sketch: `projected_curves: 30`, linked"
+        }
+      ]
+    },
+    {
+      "tool": "extrude",
+      "group": "Features",
+      "order": 1,
+      "description": "Extrude a sketch profile; `target_body` limits a cut/join/intersect",
+      "cases": [
+        {
+          "case": "cut a 15.7 g void from a box",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "cut a 15.7 g void from a box; a cut whose profile reached nothing was refused by Fusion (`3 : No target body found to cut or intersect!`)"
+        }
+      ]
+    },
+    {
+      "tool": "revolve",
+      "group": "Features",
+      "order": 2,
+      "description": "Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect",
+      "cases": [
+        {
+          "case": "revolved a 2x4 cm rectangle 360 deg about the vertical",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "revolved a 2x4 cm rectangle 360 deg about the vertical model axis at x=10: `body_count` 1 -> 2, `axis_model_start` (10,0,0), `axis_model_end` (10,10,0)"
+        },
+        {
+          "case": "axis out of the sketch plane",
+          "tested": false,
+          "note": "refused as `AXIS_OUT_OF_PLANE`: the axis left the profile's sketch plane, so Fusion never saw the call (2706.1.17)"
+        }
+      ]
+    },
+    {
+      "tool": "sweep",
+      "group": "Features",
+      "order": 3,
+      "description": "Sweep a profile along a path; `target_body` limits a cut/join/intersect",
+      "cases": [
+        {
+          "case": "swept a circle on xz along a line on xy",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "swept a circle on xz along a line on xy: `body_count` 2 -> 3, `Sweep1`"
+        }
+      ]
+    },
+    {
+      "tool": "loft",
+      "group": "Features",
+      "order": 4,
+      "description": "Loft between two or more profiles; `target_body` limits a cut/join/intersect",
+      "cases": [
+        {
+          "case": "lofted a square at z=0 to a circle at z=10",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "lofted a square at z=0 to a circle at z=10: `body_count` 3 -> 4, `Loft1`"
+        }
+      ]
+    },
+    {
+      "tool": "fillet",
+      "group": "Features",
+      "order": 5,
+      "description": "Round edges: all/top/bottom/vertical, or `edge_indices` / `edge_points`",
+      "cases": [
+        {
+          "case": "filleted the four top edges at r=0.3",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "filleted the four top edges at r=0.3: mass 625.49 -> 623.14 g"
+        },
+        {
+          "case": "radius above half an edge",
+          "tested": false,
+          "note": "`3 : Fillet1 chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191)"
+        },
+        {
+          "case": "tapered face",
+          "tested": false,
+          "note": "Fusion refused a fillet on a tapered face (2706.1.17)"
+        }
+      ]
+    },
+    {
+      "tool": "chamfer",
+      "group": "Features",
+      "order": 6,
+      "description": "Chamfer edges: same three selectors as `fillet`",
+      "cases": [
+        {
+          "case": "chamfered edge 0 at 0.4",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "chamfered edge 0 at 0.4: mass 628.0 -> 625.49 g"
+        }
+      ]
+    },
+    {
+      "tool": "shell",
+      "group": "Features",
+      "order": 7,
+      "description": "Hollow out a body; `face_selection` (top/bottom) is the face left **open**",
+      "cases": [
+        {
+          "case": "removed the top face at a 0.25 cm wall",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "removed the top face at a 0.25 cm wall: mass 623.14 -> 168.67 g, `faces_removed: 1`"
+        }
+      ]
+    },
+    {
+      "tool": "mirror",
+      "group": "Features",
+      "order": 8,
+      "description": "Mirror a body across a plane",
+      "cases": [
+        {
+          "case": "mirrored a body across yz",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "mirrored a body across yz: `body_count` 5 -> 6"
+        }
+      ]
+    },
+    {
+      "tool": "create_hole",
+      "group": "Features",
+      "order": 9,
+      "description": "Hole feature on a body face",
+      "cases": [
+        {
+          "case": "cut a 1 cm hole 3 cm deep into a box's top face",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "cut a 1 cm hole 3 cm deep into a box's top face: `actual_diameter: 1.0`"
+        }
+      ]
+    },
+    {
+      "tool": "rectangular_pattern",
+      "group": "Features",
+      "order": 10,
+      "description": "Pattern in rows and columns",
+      "cases": [
+        {
+          "case": "copied a body 2x1 at 8 cm X spacing",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "copied a body 2x1 at 8 cm X spacing: `body_count` 2 -> 3, `R-Pattern1`"
+        }
+      ]
+    },
+    {
+      "tool": "circular_pattern",
+      "group": "Features",
+      "order": 11,
+      "description": "Pattern around an axis",
+      "cases": [
+        {
+          "case": "three copies about z",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "three copies about z: `body_count` 3 -> 5, `C-Pattern1`"
+        }
+      ]
+    },
+    {
+      "tool": "create_thread",
+      "group": "Features",
+      "order": 12,
+      "description": "Add threads (cosmetic or modeled). **Refuses** a designation that does not match the face - Fusion would resize the body to it (an `M6x1` thread on a 20 mm shaft leaves a 5.88 mm one) - and names the thread that fits; `allow_resize=true` accepts the resize. `thread_class` defaults to 6H internal / 6g external (ISO 965)",
+      "cases": [
+        {
+          "case": "cut an M10x1.5 6g thread on a Ø10 mm cylinder's lateral face",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "cut an M10x1.5 6g thread on a Ø10 mm cylinder's lateral face: `face_diameter_cm` 1.0, `thread_diameter_cm` 0.9997, `is_modeled` true"
+        }
+      ]
+    },
+    {
+      "tool": "draft_faces",
+      "group": "Features",
+      "order": 13,
+      "description": "Draft/taper faces for mold release",
+      "cases": [
+        {
+          "case": "drafted a body's vertical faces by 2 deg, `face_count`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drafted a body's vertical faces by 2 deg, `face_count` reported"
+        }
+      ]
+    },
+    {
+      "tool": "split_body",
+      "group": "Features",
+      "order": 14,
+      "description": "Split a body using a plane",
+      "cases": [
+        {
+          "case": "split a body across xz",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "split a body across xz: `body_count` 7 -> 8, `Split1`"
+        }
+      ]
+    },
+    {
+      "tool": "split_face",
+      "group": "Features",
+      "order": 15,
+      "description": "Split faces of a body",
+      "cases": [
+        {
+          "case": "split face 0 with the yz plane",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "split face 0 with the yz plane: `SplitFace1`"
+        }
+      ]
+    },
+    {
+      "tool": "offset_faces",
+      "group": "Features",
+      "order": 16,
+      "description": "Push/pull faces by a distance",
+      "cases": [
+        {
+          "case": "ran with distance 0 and its `deltas` counted the surface",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "ran with distance 0 and its `deltas` counted the surface body it created"
+        }
+      ]
+    },
+    {
+      "tool": "scale_body",
+      "group": "Features",
+      "order": 17,
+      "description": "Scale uniformly or non-uniformly about `anchor_*`. The anchor is a *reference*: it becomes a sketch point in a hidden reference sketch (named in the reply), because Fusion refuses a bare coordinate with `3 : invalid ref point`",
+      "cases": [
+        {
+          "case": "`Scale1` about (1,2,3) at 1.5x",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`Scale1` about (1,2,3) at 1.5x: mass 502.4 -> 1695.6 g with `reference_sketch` named; the anchor is a sketch point, because a raw point answers `3 : invalid ref point`"
+        }
+      ]
+    },
+    {
+      "tool": "suppress_feature",
+      "group": "Features",
+      "order": 18,
+      "description": "Suppress a timeline feature",
+      "cases": [
+        {
+          "case": "suppressed `Hole1`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "suppressed `Hole1`: `body_count` 7 -> 6"
+        }
+      ]
+    },
+    {
+      "tool": "unsuppress_feature",
+      "group": "Features",
+      "order": 19,
+      "description": "Re-enable a suppressed feature",
+      "cases": [
+        {
+          "case": "restored `Hole1`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "restored `Hole1`: `body_count` 6 -> 7"
+        }
+      ]
+    },
+    {
+      "tool": "move_body",
+      "group": "Body Operations",
+      "order": 1,
+      "description": "Translate a body by (x, y, z)",
+      "cases": [
+        {
+          "case": "moved a body and the root bbox followed, measured (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "moved a body and the root bbox followed, measured (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "rename_body",
+      "group": "Body Operations",
+      "order": 2,
+      "description": "Rename a body (searches root and all components)",
+      "cases": [
+        {
+          "case": "renamed a body, reporting `old_name` and `new_name` (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "renamed a body, reporting `old_name` and `new_name` (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "boolean_operation",
+      "group": "Body Operations",
+      "order": 3,
+      "description": "Join/cut/intersect two bodies; `keep_tool` keeps the tool",
+      "cases": [
+        {
+          "case": "joined `ParaBox` into `Body1`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "joined `ParaBox` into `Body1`: `body_count` 4 -> 3, `Combine1`"
+        }
+      ]
+    },
+    {
+      "tool": "delete_all",
+      "group": "Body Operations",
+      "order": 4,
+      "description": "Clear the design",
+      "cases": [
+        {
+          "case": "swept a sketch-only design and reported what it removed",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "swept a sketch-only design and reported what it removed (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "undo",
+      "group": "Body Operations",
+      "order": 5,
+      "description": "Step back one timeline feature (verified; see note)",
+      "cases": [
+        {
+          "case": "stepped a parametric timeline back, `verified: true` (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "stepped a parametric timeline back, `verified: true` (#157)"
+        },
+        {
+          "case": "parametric design",
+          "tested": false,
+          "note": "nothing left to undo: `{undone: false, verified: true}` (2706)"
+        },
+        {
+          "case": "direct design",
+          "tested": false,
+          "note": "no timeline to step back: `{undone: \"issued\", verified: false}`, confirmed with `get_scene_info` (2706)"
+        }
+      ]
+    },
+    {
+      "tool": "create_box",
+      "group": "Direct Primitives",
+      "order": 1,
+      "description": "Box (via TemporaryBRepManager, history-less), centred on `center_x`/`center_y`/`center_z`: it spans half its size either side of that point on every axis",
+      "cases": [
+        {
+          "case": "reported `deltas` body_count 0 -> 1 and 502.4 g",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "reported `deltas` body_count 0 -> 1 and 502.4 g"
+        }
+      ]
+    },
+    {
+      "tool": "create_box_parametric",
+      "group": "Direct Primitives",
+      "order": 2,
+      "description": "History-based box: sketch rectangle + dimensions + extrude. `length`/`width`/`height` accept numbers (cm) or string expressions referencing User Parameters (e.g. `\"boxL\"`, `\"outer - 2*wall_t\"`)",
+      "cases": [
+        {
+          "case": "reported `deltas` body_count 0 -> 1 and 62.8 g (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "reported `deltas` body_count 0 -> 1 and 62.8 g (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "create_cylinder",
+      "group": "Direct Primitives",
+      "order": 3,
+      "description": "Cylinder",
+      "cases": [
+        {
+          "case": "`body_count` 1 -> 2 for R0.5 x 3 cm at (10,0,0)",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`body_count` 1 -> 2 for R0.5 x 3 cm at (10,0,0)"
+        }
+      ]
+    },
+    {
+      "tool": "create_sphere",
+      "group": "Direct Primitives",
+      "order": 4,
+      "description": "Sphere",
+      "cases": [
+        {
+          "case": "`body_count` 1 -> 2 for R3 at (30,0,0)",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`body_count` 1 -> 2 for R3 at (30,0,0)"
+        }
+      ]
+    },
+    {
+      "tool": "create_torus",
+      "group": "Direct Primitives",
+      "order": 5,
+      "description": "Torus",
+      "cases": [
+        {
+          "case": "`body_count` 2 -> 3 for major 4 / minor 1 at (50,0,0)",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`body_count` 2 -> 3 for major 4 / minor 1 at (50,0,0)"
+        }
+      ]
+    },
+    {
+      "tool": "patch_surface",
+      "group": "Surface Operations",
+      "order": 1,
+      "description": "Create a patch surface from a sketch profile. `continuity` applies to B-Rep edge boundaries and is ignored for sketch curves, which is this tool's only accepted boundary",
+      "cases": [
+        {
+          "case": "created a surface body, body_count +1 (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "created a surface body, body_count +1 (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "stitch_surfaces",
+      "group": "Surface Operations",
+      "order": 2,
+      "description": "Stitch surface bodies into one",
+      "cases": [
+        {
+          "case": "stitched a patch with the surface ruled off its edge",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "stitched a patch with the surface ruled off its edge: `body_count` 2 -> 1"
+        }
+      ]
+    },
+    {
+      "tool": "thicken_surface",
+      "group": "Surface Operations",
+      "order": 3,
+      "description": "Thicken a surface into a solid",
+      "cases": [
+        {
+          "case": "thickened the stitched surface by 0.2 cm",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "thickened the stitched surface by 0.2 cm: `body_count` 1 -> 2"
+        }
+      ]
+    },
+    {
+      "tool": "ruled_surface",
+      "group": "Surface Operations",
+      "order": 4,
+      "description": "Ruled surface from a **free** edge — a sheet body's boundary. A solid's edge is shared by two faces and Fusion refuses it (`invalid free edge`); patch or stitch to a surface body first",
+      "cases": [
+        {
+          "case": "ruled 1 cm off a patch's edge",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "ruled 1 cm off a patch's edge: `body_count` 1 -> 2"
+        }
+      ]
+    },
+    {
+      "tool": "trim_surface",
+      "group": "Surface Operations",
+      "order": 5,
+      "description": "Trim a surface with a body or a base plane. `keep_cells` lists the cells that survive; every other cell is removed. Fusion offers no side to name - a trimmed patch's cells all report a zero centroid - so the indices are the caller's choice, and the refusal reports how many there are",
+      "cases": [
+        {
+          "case": "trimmed a surface with a plane and shrank the bbox (#157)",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "trimmed a surface with a plane and shrank the bbox (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "create_flange",
+      "group": "Sheet Metal",
+      "order": 1,
+      "description": "Create an edge flange. `distance` is the flange length; `bend_radius_override` applies to this flange only",
+      "cases": [
+        {
+          "case": "a 2 cm, 90 deg edge flange on a sheet-metal body",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "a 2 cm, 90 deg edge flange on a sheet-metal body: `EdgeFlange2`"
+        }
+      ]
+    },
+    {
+      "tool": "create_bend",
+      "group": "Sheet Metal",
+      "order": 2,
+      "description": "Fold along a sketch line. `stationary_face_index` is the face that stays fixed - a wrong one bends the part the wrong way; `line_position` is where the line sits in the flat state",
+      "cases": [
+        {
+          "case": "a 90 deg fold along a sketch line on the bottom face",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "a 90 deg fold along a sketch line on the bottom face: `Fold1`, mass +0.46 g; faces 0 and 12 were refused `FOLD_GENERIC_FEATURE_FAILURE`, so the stationary face has to be the one the line lies on"
+        }
+      ]
+    },
+    {
+      "tool": "flat_pattern",
+      "group": "Sheet Metal",
+      "order": 3,
+      "description": "Create flat pattern, pinned on the body's largest planar face (its top or bottom)",
+      "cases": [
+        {
+          "case": "`FlatPattern1` from the largest planar face",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`FlatPattern1` from the largest planar face; the first planar face of a 10x10x0.25 cm flange is a 0.37 cm2 side wall, which Fusion refuses with `a side face may have been selected`"
+        }
+      ]
+    },
+    {
+      "tool": "unfold",
+      "group": "Sheet Metal",
+      "order": 4,
+      "description": "Unfold specific bends, or every one; pinned on the same largest planar face",
+      "cases": [
+        {
+          "case": "`Unfold1` over every bend",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`Unfold1` over every bend: mass 196.71 -> 196.25 g, the flange unfolded"
+        }
+      ]
+    },
+    {
+      "tool": "create_construction_plane",
+      "group": "Construction Geometry",
+      "order": 1,
+      "description": "Offset, angle, midplane, 3-point, tangent (`body_name` + `face_index`; `angle` + `plane`, or `point_one`)",
+      "cases": [
+        {
+          "case": "built a plane (`Plane1`, then `Plane2` for `edge_name=\"Y\"`)",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 160,
+          "measured": "built a plane (`Plane1`, then `Plane2` for `edge_name=\"Y\"`); refused `edge_name=\"w\"` with the axis sentence, and a missing angle with `3 : invalid expression` before this PR's rule (#160)"
+        }
+      ]
+    },
+    {
+      "tool": "create_construction_axis",
+      "group": "Construction Geometry",
+      "order": 2,
+      "description": "Two-point, intersection, edge, perpendicular (`face_index` + `point_one`)",
+      "cases": [
+        {
+          "case": "`perpendicular_at_point` on face 0 of a box answered",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 163,
+          "measured": "`perpendicular_at_point` on face 0 of a box answered `created: true`, `name: \"Axis1\"`; `list_faces` reported that face as `surface_type: \"Plane\"` before the call, and the axis was read back through `execute_code` from `rootComponent.constructionAxes` — `get_scene_info` reports bodies, sketches and counts, and no construction geometry"
+        }
+      ]
+    },
+    {
+      "tool": "create_ucs",
+      "group": "Construction Geometry",
+      "order": 3,
+      "description": "**(2026+, preview API)** User Coordinate System at a point with optional rotation",
+      "cases": [
+        {
+          "case": "built `UCS1` at (3,2,1) with 30 deg about z, reporting the",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "built `UCS1` at (3,2,1) with 30 deg about z, reporting the hidden `UCS_UCS1_ref` sketch it anchors on"
+        }
+      ]
+    },
+    {
+      "tool": "create_component",
+      "group": "Assembly",
+      "order": 1,
+      "description": "Create a sub-assembly component",
+      "cases": [
+        {
+          "case": "created `C1`",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "created `C1`; a body added to it is counted in the snapshot"
+        }
+      ]
+    },
+    {
+      "tool": "add_joint",
+      "group": "Assembly",
+      "order": 2,
+      "description": "Joint between two components",
+      "cases": [
+        {
+          "case": "a revolute joint from two Ø10 mm cylindrical faces",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "a revolute joint from two Ø10 mm cylindrical faces: `Revolute 1`, `RevoluteJointMotion`"
+        }
+      ]
+    },
+    {
+      "tool": "set_joint_value",
+      "group": "Assembly",
+      "order": 3,
+      "description": "Drive a joint and read the value back (angles in deg, slides in cm)",
+      "cases": [
+        {
+          "case": "drove `Revolute 1` to 45 deg",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drove `Revolute 1` to 45 deg: `read_back` 0.785398 rad, `applied: true`"
+        }
+      ]
+    },
+    {
+      "tool": "create_as_built_joint",
+      "group": "Assembly",
+      "order": 4,
+      "description": "Joint from current positions",
+      "cases": [
+        {
+          "case": "a rigid as-built joint between two components",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "a rigid as-built joint between two components: `Rigid 1`, `kept_current_positions`"
+        }
+      ]
+    },
+    {
+      "tool": "create_rigid_group",
+      "group": "Assembly",
+      "order": 5,
+      "description": "Lock components together",
+      "cases": [
+        {
+          "case": "grouped two components",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "grouped two components: `created: true`, `component_count: 2`"
+        }
+      ]
+    },
+    {
+      "tool": "measure_distance",
+      "group": "Inspection & Analysis",
+      "order": 1,
+      "description": "Minimum distance between entities",
+      "cases": [
+        {
+          "case": "measured 1.0 cm between two points given as `x,y,z` strings",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "measured 1.0 cm between two points given as `x,y,z` strings"
+        }
+      ]
+    },
+    {
+      "tool": "measure_angle",
+      "group": "Inspection & Analysis",
+      "order": 2,
+      "description": "Angle between entities",
+      "cases": [
+        {
+          "case": "answered 90.0 deg between face 0 of two boxes",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "answered 90.0 deg between face 0 of two boxes; a box against a sphere is refused `3 : measurement failed`, so both faces have to be planar"
+        }
+      ]
+    },
+    {
+      "tool": "get_physical_properties",
+      "group": "Inspection & Analysis",
+      "order": 3,
+      "description": "Mass, volume, area, center of mass",
+      "cases": [
+        {
+          "case": "answered mass, volume, area, density and center of mass",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered mass, volume, area, density and center of mass"
+        }
+      ]
+    },
+    {
+      "tool": "create_section_analysis",
+      "group": "Inspection & Analysis",
+      "order": 4,
+      "description": "Section plane through model",
+      "cases": [
+        {
+          "case": "`Section1` on xz at offset 2 through",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "`Section1` on xz at offset 2 through `design.analyses.sectionAnalyses`; a Component has no `analyses` live"
+        }
+      ]
+    },
+    {
+      "tool": "check_interference",
+      "group": "Inspection & Analysis",
+      "order": 5,
+      "description": "Detect collisions between components",
+      "cases": [
+        {
+          "case": "reported one interference of 32.0 cm3 between two",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "reported one interference of 32.0 cm3 between two components whose 4 cm boxes overlap by 2 cm"
+        }
+      ]
+    },
+    {
+      "tool": "compare_meshes",
+      "group": "Inspection & Analysis",
+      "order": 6,
+      "description": "**(2026+)** Deviation statistics between two mesh bodies (min/max/mean/RMS, cm) — e.g. validate against a reference STL",
+      "cases": [
+        {
+          "case": "compared `block` with `block (1)`, the same STL imported",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "compared `block` with `block (1)`, the same STL imported twice: 20 nodes, every deviation 0.0"
+        }
+      ]
+    },
+    {
+      "tool": "set_appearance",
+      "group": "Appearance",
+      "order": 1,
+      "description": "Assign material appearance from library",
+      "cases": [
+        {
+          "case": "applied `Steel - Satin` to a body",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "applied `Steel - Satin` to a body: `applied: true`"
+        }
+      ]
+    },
+    {
+      "tool": "set_color",
+      "group": "Appearance",
+      "order": 2,
+      "description": "**(2026+)** Assign a flat RGB color (+ opacity) to a body",
+      "cases": [
+        {
+          "case": "answered `ok` with identical deltas and no no-op warning",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `ok` with identical deltas and no no-op warning (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "get_parameters",
+      "group": "Parameters",
+      "order": 1,
+      "description": "List all user parameters",
+      "cases": [
+        {
+          "case": "answered `count: 0` and an empty parameter list",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `count: 0` and an empty parameter list"
+        }
+      ]
+    },
+    {
+      "tool": "create_parameter",
+      "group": "Parameters",
+      "order": 2,
+      "description": "Create a new parameter",
+      "cases": [
+        {
+          "case": "created `plate_width` at 42 mm",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "created `plate_width` at 42 mm: `unit` `mm`, `expression` `42 mm`"
+        }
+      ]
+    },
+    {
+      "tool": "set_parameter",
+      "group": "Parameters",
+      "order": 3,
+      "description": "Update a parameter value",
+      "cases": [
+        {
+          "case": "drove `plate_width` 42 -> 55",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "drove `plate_width` 42 -> 55: `expression` `55 mm`, and the body mass followed"
+        }
+      ]
+    },
+    {
+      "tool": "delete_parameter",
+      "group": "Parameters",
+      "order": 4,
+      "description": "Remove a parameter",
+      "cases": [
+        {
+          "case": "deleted `plate_width`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "deleted `plate_width`; `get_parameters` went 1 -> 0"
+        }
+      ]
+    },
+    {
+      "tool": "import_mesh",
+      "group": "Import / Export",
+      "order": 1,
+      "description": "Import STL/OBJ/3MF as mesh body via `MeshBodies.add()`. Unit-aware (`mm`/`cm`/`m`/`in`/`ft`). Returns the mesh name and bounding box",
+      "cases": [
+        {
+          "case": "imported `block.stl` twice as mesh bodies `block` and",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "imported `block.stl` twice as mesh bodies `block` and `block (1)`, each with a bounding box"
+        }
+      ]
+    },
+    {
+      "tool": "export_stl",
+      "group": "Import / Export",
+      "order": 2,
+      "description": "Export body as STL (supports bodies inside components)",
+      "cases": [
+        {
+          "case": "wrote a 10x10x10 cm body to `block.stl`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "wrote a 10x10x10 cm body to `block.stl`: `exported: true` with the path echoed"
+        }
+      ]
+    },
+    {
+      "tool": "export_step",
+      "group": "Import / Export",
+      "order": 3,
+      "description": "Export as STEP. Fusion's factory takes a **Component**, not a body (`3 : invlid argument geometry`), so this writes the component that owns the named body and the reply says `scope: component`, names it and counts `bodies_in_component`; a component holding more than one body carries a `note`. Use `export_stl` for one body",
+      "cases": [
+        {
+          "case": "wrote `one.step` (8,941 bytes) for a single-body component",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 165,
+          "measured": "wrote `one.step` (8,941 bytes) for a single-body component and said so — `scope: component`, `bodies_in_component: 1`; with a second body it wrote both (14,479 bytes) and carried the note. Fusion's `createSTEPExportOptions` takes a Component, so the unit is the component that owns the body, never the body"
+        }
+      ]
+    },
+    {
+      "tool": "export_f3d",
+      "group": "Import / Export",
+      "order": 4,
+      "description": "Export design as Fusion archive",
+      "cases": [
+        {
+          "case": "wrote the design to `design.f3d`",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "wrote the design to `design.f3d`: `exported: true`"
+        }
+      ]
+    },
+    {
+      "tool": "export_view_sheet",
+      "group": "Import / Export",
+      "order": 5,
+      "description": "Export multi-view PNG sheet (iso/front/top/right) for visual inspection, plus a shareable HTML sheet",
+      "cases": [
+        {
+          "case": "wrote an HTML sheet and the `iso`+`front` PNGs to the",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "wrote an HTML sheet and the `iso`+`front` PNGs to the Desktop default: `html_path` returned"
+        }
+      ]
+    },
+    {
+      "tool": "export",
+      "group": "Import / Export",
+      "order": 6,
+      "description": "Unified dispatcher — routes to `export_stl`/`export_step`/`export_f3d` based on explicit `format` or file-extension inference",
+      "cases": [
+        {
+          "case": "`format: stl` exported a body (`exported: true`, body and",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 165,
+          "measured": "`format: stl` exported a body (`exported: true`, body and path echoed) and `format: step` wrote the component that owns it (`scope: component`, `bodies_in_component: 2`, 14,486 bytes), as `export_step` alone does"
+        }
+      ]
+    },
+    {
+      "tool": "cam_create_setup",
+      "group": "CAM / Manufacturing",
+      "order": 1,
+      "description": "Create a manufacturing setup (milling/turning/cutting); applies stock mode/offsets",
+      "cases": [
+        {
+          "case": "created `Setup1` over a body with relative-box stock offsets",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 159,
+          "measured": "created `Setup1` over a body with relative-box stock offsets"
+        }
+      ]
+    },
+    {
+      "tool": "cam_create_operation",
+      "group": "CAM / Manufacturing",
+      "order": 2,
+      "description": "Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the six strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not)",
+      "cases": [
+        {
+          "case": "aimed a `face` operation through its `stockContours`",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 159,
+          "measured": "aimed a `face` operation through its `stockContours` boundary (`useStockContours` measured `true`), then generated it"
+        },
+        {
+          "case": "no tool selected",
+          "tested": false,
+          "note": "`hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17)"
+        }
+      ]
+    },
+    {
+      "tool": "cam_generate_toolpath",
+      "group": "CAM / Manufacturing",
+      "order": 3,
+      "description": "Generate toolpaths for operations",
+      "cases": [
+        {
+          "case": "answered `generated: true` for a `face` operation with no",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 159,
+          "measured": "answered `generated: true` for a `face` operation with no face selection"
+        }
+      ]
+    },
+    {
+      "tool": "cam_post_process",
+      "group": "CAM / Manufacturing",
+      "order": 4,
+      "description": "Post-process to G-code — pass a full `.cps` path (cloud-post builds don't ship local posts). `program_number` (default 1001) is what the post reads as its program name: a post that sets `programNameIsInteger` parses it, and the setup's name parsed to `NaN`, failing every post of the setup",
+      "cases": [
+        {
+          "case": "posted the `face` operation `Face1` through Fusion's own",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 165,
+          "measured": "posted the `face` operation `Face1` through Fusion's own `fanuc.cps`, producing `1001.nc` whose first line is `O1001`, and again at `program_number` 2048 (`2048.nc`, `O2048`). The setup's name used to be passed as the program name, which a post that sets `programNameIsInteger` reads as `NaN`"
+        }
+      ]
+    },
+    {
+      "tool": "cam_list_setups",
+      "group": "CAM / Manufacturing",
+      "order": 5,
+      "description": "List all manufacturing setups",
+      "cases": [
+        {
+          "case": "answered `count: 0` on a design with no CAM setups",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "answered `count: 0` on a design with no CAM setups"
+        }
+      ]
+    },
+    {
+      "tool": "cam_list_operations",
+      "group": "CAM / Manufacturing",
+      "order": 6,
+      "description": "List operations in a setup",
+      "cases": [
+        {
+          "case": "answered the one `Face1` operation",
+          "tested": true,
+          "date": "2026-11-28",
+          "build": "2706.1.17",
+          "pr": 164,
+          "measured": "answered the one `Face1` operation with `has_toolpath: true` and `is_valid: true`"
+        }
+      ]
+    },
+    {
+      "tool": "cam_get_operation_info",
+      "group": "CAM / Manufacturing",
+      "order": 7,
+      "description": "Get operation details (strategy, tool, parameters)",
+      "cases": [
+        {
+          "case": "answered `is_valid: true` and `has_toolpath: true` after",
+          "tested": true,
+          "date": "2026-11-27",
+          "build": "2706.1.17",
+          "pr": 159,
+          "measured": "answered `is_valid: true` and `has_toolpath: true` after generating the aimed operation"
+        }
+      ]
+    },
+    {
+      "tool": "execute_code",
+      "group": "Code Execution",
+      "order": 1,
+      "description": "Run arbitrary Python in Fusion (REPL-style); `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not)",
+      "cases": [
+        {
+          "case": "ran a script",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "ran a script; a no-op script carries the snapshot warning (#157)"
+        }
+      ]
+    },
+    {
+      "tool": "render_view",
+      "group": "Perception",
+      "order": 1,
+      "description": "Capture the active viewport as PNG (optional camera preset: iso/front/top/...). Returns an image block for visual verification",
+      "cases": [
+        {
+          "case": "returned a PNG",
+          "tested": true,
+          "date": "2026-11-26",
+          "build": "2706.1.17",
+          "pr": 158,
+          "measured": "returned a PNG: `bytes`, `width`, `height`, `image_format`"
+        }
+      ]
+    },
+    {
+      "tool": "report_issue",
+      "group": "Diagnostics",
+      "order": 1,
+      "description": "File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field",
+      "cases": [
+        {
+          "case": "filed via gh and GITHUB_TOKEN, and degraded to the form",
+          "tested": true,
+          "date": "2026-11-29",
+          "build": "0.11.1",
+          "pr": 191,
+          "measured": "filed <https://github.com/shinobi81/fusion360-mcp-server/issues/192> via `gh` and <https://github.com/shinobi81/fusion360-mcp-server/issues/193> via `GITHUB_TOKEN` from a live session whose `fillet(radius=50)` on a 10 cm box was refused on 2706.1.17, and degraded to the prefilled form with neither credential; `grep` found no home path, user name or hostname in either body"
+        },
+        {
+          "case": "via `gh`",
+          "tested": true,
+          "date": "2026-11-29",
+          "build": "2706.1.17",
+          "pr": 191,
+          "measured": "filed issues/192 via gh"
+        },
+        {
+          "case": "via `GITHUB_TOKEN`",
+          "tested": true,
+          "date": "2026-11-29",
+          "build": "2706.1.17",
+          "pr": 191,
+          "measured": "filed issues/193 through the token, with gh made invisible"
+        },
+        {
+          "case": "neither credential",
+          "tested": true,
+          "date": "2026-11-29",
+          "build": "2706.1.17",
+          "pr": 191,
+          "measured": "answered filed: false with the prefilled bug_report.yml link"
+        }
+      ]
+    }
+  ]
+}
