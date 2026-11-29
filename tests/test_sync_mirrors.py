@@ -44,7 +44,6 @@ MARKER = "GENERATED, do not edit"
 
 #: Every mirror the tree ships, as ``MIRRORS`` must declare it.
 EXPECTED_MIRRORS = [
-    (Path("addon/server/hints.py"), Path("src/fusion360_mcp/hints.py")),
     (
         Path("addon/server/mutation_commands.py"),
         Path("src/fusion360_mcp/_mutation_commands.py"),

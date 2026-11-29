@@ -6,9 +6,8 @@ stable ``error_kind`` tag plus a small list of contextual repair hints.
 
 This file is canonical — the addon is installed into Fusion's AddIns folder
 at deploy time and cannot import from the MCP server package, so
-``src/fusion360_mcp/hints.py`` is generated from it.  Edit here, then run
-``uv run python scripts/sync_mirrors.py``; a hand edit in the ``src`` copy is
-overwritten.
+``src/fusion360_mcp/hints.py`` imports this file by path (see
+``src/fusion360_mcp/_canonical.py``) instead of copying it.
 """
 
 import re

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from fusion360_mcp import _canonical
+from fusion360_mcp import _canonical, hints
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -69,3 +71,27 @@ def test_adopt_copies_the_namespace_and_keeps_the_shims_identity():
     assert namespace["classify"] is canonical.classify
     assert namespace["_KIND_HINTS"] is canonical._KIND_HINTS
     assert namespace["__name__"] == "fusion360_mcp.synthetic"
+
+
+def test_hints_is_the_canonicals_objects():
+    canonical = _canonical.load("hints")
+
+    assert hints.classify is canonical.classify
+    assert hints.Refusal is canonical.Refusal
+    assert hints._KIND_HINTS is canonical._KIND_HINTS
+
+
+def test_one_hints_module_whichever_entry_point_is_imported_first():
+    """`server` imports `hints` at module scope, a client may import it directly."""
+    code = (
+        "import sys, fusion360_mcp.server, fusion360_mcp.hints as shim;"
+        "canonical = sys.modules['fusion360_mcp._addon_server.hints'];"
+        "assert shim.classify is canonical.classify;"
+        "assert shim.Refusal is canonical.Refusal"
+    )
+
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True
+    )
+
+    assert done.returncode == 0, done.stderr

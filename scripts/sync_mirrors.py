@@ -69,11 +69,6 @@ _RULES_HEADER = (
 # is the whole module docstring of the generated file.
 MIRRORS: tuple[tuple[Path, Path, str], ...] = (
     (
-        Path("addon/server/hints.py"),
-        Path("src/fusion360_mcp/hints.py"),
-        _HINTS_HEADER,
-    ),
-    (
         Path("addon/server/mutation_commands.py"),
         Path("src/fusion360_mcp/_mutation_commands.py"),
         _MUTATION_HEADER,
