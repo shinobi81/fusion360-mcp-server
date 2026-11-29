@@ -368,11 +368,27 @@ reported what it removed (#157)
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `get_timeline` | ❌ no passing run yet — proof lands in this PR's live pass | — | Read the timeline: entries, applied state, health, marker |
-| `set_timeline_position` | ❌ no passing run yet — proof lands in this PR's live pass | — | Move the timeline marker to a position or a named feature, verified |
-| `delete_feature` | ❌ no passing run yet — proof lands in this PR's live pass | — | Delete one timeline feature, refusing a silent cascade unless `allow_cascade` |
+| `get_timeline` | ✅ read a 62-entry timeline at marker 62, and `limit=3` answered `truncated: true` (#205) | 2706.1.17 | Read the timeline: entries, applied state, health, marker |
+| `set_timeline_position` | ✅ rolled 62 → 30 → 62, each read back and `direction` reported (#205) | 2706.1.17 | Move the timeline marker to a position or a named feature, verified |
+| `delete_feature` | ✅ deleted a 7-entry timeline's last entry (#205)<br>❌ a mid-history name is refused by policy — `INVALID_INPUT`, naming the entries after it — unless `allow_cascade` (#205) | 2706.1.17 | Delete one timeline feature, refusing a silent cascade unless `allow_cascade` |
 
 <details><summary>Record</summary>
+
+**`get_timeline`** — 2026-11-29, `2706.1.17`, #205: read a 62-entry design at marker 62:
+every entry reported its index, name, type, `applied` and health, `marker_feature` was
+`Fillet3`, and `limit=3` answered `truncated: true` with `timeline_count: 62`. A
+rolled-back entry reports `healthState` 4, so the map carries Fusion's six ordinals
+(`rolled_back` rather than `unknown`).
+
+**`set_timeline_position`** — 2026-11-29, `2706.1.17`, #205: rolled 62 → 30
+(`bodies_visible` 5 → 1, mass 1445.2 → 954.5 g, `feature_at_cursor` `Extrude12`) and back
+to 62 (`bodies_visible` 5, `Fillet3`), each `moved: true` after the marker was read back;
+`bodies_visible` counts occurrence bodies, which the root does not.
+
+**`delete_feature`** — 2026-11-29, `2706.1.17`, #205: deleted the last entry of a 7-entry
+scratch timeline (`timeline_count_before` 7, `timeline_count_after` 6,
+`also_deleted: []`); a mid-history name was refused with `INVALID_INPUT` naming the six
+entries after it, which is the policy, not a failure.
 
 </details>
 
