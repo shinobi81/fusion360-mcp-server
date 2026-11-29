@@ -1,6 +1,6 @@
 # Tools
 
-All 100 tools this server exposes, grouped by what they do. Every tool returns the same
+All 101 tools this server exposes, grouped by what they do. Every tool returns the same
 envelope — `ok`, plus tool-specific fields, plus `deltas` for mutations — and failures come
 back as data (`error_kind`, `hints`, `traceback`) rather than exceptions.
 
@@ -28,6 +28,9 @@ the tools that predate the rule below. It is **generated** from the `Evidence` c
 never typed: `uv run python scripts/sync_proven_column.py` rewrites it and `--check`
 reports a cell that disagrees. A new tool arrives proven, so its cell names the build its
 PR measured against; the dash only marks the backlog.
+
+A tool the server answers itself has no `app.version` to cite, so its row names this
+package's version and its `Evidence` links the issues the run filed.
 
 `Evidence` is the record, one line per row, and the only part written by hand:
 
@@ -393,3 +396,9 @@ and `Operation.tool` takes the result without the library count changing.
 | Tool          | Proven      | Description                                                                                                                    | Evidence                                                                                           |
 | ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | `render_view` | `2706.1.17` | Capture the active viewport as PNG (optional camera preset: iso/front/top/...). Returns an image block for visual verification | proven — 2026-11-26, `2706.1.17`, #158: returned a PNG: `bytes`, `width`, `height`, `image_format` |
+
+## Diagnostics
+
+| Tool           | Proven | Description                                                                                                                                                                                                                                                                                                                             | Evidence                                                                                                                                                                                                                                               |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `report_issue` | —      | File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field | unproven — the serialisation, the credential chain, the confirm gate and the redaction harness are exercised offline by `tests/test_reporting.py`, and a live draft was produced against Fusion 2706.1.17; no issue has been filed from a user machine |
