@@ -385,7 +385,7 @@ class TestDraft:
         assert "bob" not in draft["steps"][0], "the step leaves the draft too"
 
     def test_the_returned_steps_are_scrubbed_like_the_body(self):
-        """`template_url` scrubs nothing, so a raw home path here would reach GitHub."""
+        """The draft's own `steps` field is scrubbed, not only the body it came from."""
         entries = [
             {
                 "tool": "ping",
@@ -513,6 +513,48 @@ class TestTemplateUrl:
         for field in reporting.PREFILLED_FIELDS:
             assert f"{field.replace('-', '%2D')}=" in url or f"{field}=" in url
 
+    def test_a_home_path_in_expected_does_not_reach_the_link(self):
+        """A form URL reaches browser history and screenshots: it is not private."""
+        import urllib.parse
+        from pathlib import Path
+
+        home = str(Path.home())
+
+        url = reporting.template_url(
+            "shinji/repo",
+            title="fillet: TIMEOUT",
+            steps=["ping()"],
+            expected=f"{home}/notes.txt",
+            actual="an error",
+            fusion_build="2706.1.17",
+            tool="fillet",
+            version="0.11.1",
+        )
+
+        assert urllib.parse.quote(home) not in url
+        assert "notes.txt" in url, "the file name is what makes it readable"
+
+    def test_text_that_is_already_scrubbed_is_unchanged(self):
+        """`template_url` is handed scrubbed fields, so a second pass moves nothing."""
+        import urllib.parse
+
+        url = reporting.template_url(
+            "shinji/repo",
+            title="fillet: TIMEOUT",
+            steps=['ping(note="~/Desktop/x.txt")'],
+            expected="<path>",
+            actual="~/a.txt",
+            fusion_build="2706.1.17",
+            tool="fillet",
+            version="0.11.1",
+        )
+
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+
+        assert query["steps"] == ['ping(note="~/Desktop/x.txt")']
+        assert query["expected"] == ["<path>"]
+        assert query["actual"] == ["~/a.txt"]
+
     def test_the_constant_matches_the_shipped_form(self):
         """The wheel does not carry the YAML, so drift has to fail here instead."""
         import re
@@ -537,3 +579,307 @@ class TestTemplateUrl:
         monkeypatch.setattr(importlib.metadata, "version", _missing)
 
         assert reporting._package_version() == "unknown"
+
+
+def _completed(returncode=0, stdout="", stderr=""):
+    import subprocess
+
+    return subprocess.CompletedProcess(
+        args=["gh"], returncode=returncode, stdout=stdout, stderr=stderr
+    )
+
+
+class TestFiling:
+    TITLE = "fillet: TIMEOUT — no answer"
+    BODY = "steps"
+    LINK = "https://github.com/shinji/repo/issues/new?template=bug_report.yml"
+
+    def test_gh_is_used_when_it_is_installed_and_authenticated(self, monkeypatch):
+        calls = []
+
+        def run(args):
+            calls.append(args)
+            if args[1:3] == ["auth", "status"]:
+                return _completed(0)
+            return _completed(0, stdout="https://github.com/shinji/repo/issues/7\n")
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK, run=run
+        )
+
+        assert result == {
+            "ok": True,
+            "filed": True,
+            "url": "https://github.com/shinji/repo/issues/7",
+            "issue_number": 7,
+            "via": "gh",
+        }
+        assert calls[-1][:4] == [calls[-1][0], "issue", "create", "--repo"]
+        assert "shinji/repo" in calls[-1]
+
+    def test_gh_installed_but_not_authenticated_falls_through_to_the_token(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.setenv("GH_TOKEN", "t0ken")
+        posted = []
+
+        def post(url, payload, token):
+            posted.append((url, payload, token))
+            return 201, {
+                "html_url": "https://github.com/shinji/repo/issues/8",
+                "number": 8,
+            }
+
+        result = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            run=lambda args: _completed(1),
+            post=post,
+        )
+
+        assert result["via"] == "token"
+        assert result["issue_number"] == 8
+        assert posted[0][0] == "https://api.github.com/repos/shinji/repo/issues"
+        assert posted[0][2] == "t0ken"
+
+    def test_no_credentials_degrades_to_the_link(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK
+        )
+
+        assert result["ok"] is True
+        assert result["filed"] is False
+        assert result["via"] == "none"
+        assert result["url"] == self.LINK
+        assert "GH_TOKEN" in result["reason"]
+
+    def test_a_failed_gh_create_does_not_retry_through_the_token(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.setenv("GH_TOKEN", "t0ken")
+        posted = []
+
+        def run(args):
+            if args[1:3] == ["auth", "status"]:
+                return _completed(0)
+            return _completed(1, stderr="could not resolve host github.com")
+
+        result = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            run=run,
+            post=lambda *a: posted.append(a) or (201, {}),
+        )
+
+        assert result["filed"] is False
+        assert result["via"] == "gh"
+        assert "could not resolve host" in result["reason"]
+        assert result["url"] == self.LINK
+        assert posted == [], "a network error is not a reason to file twice"
+
+    def test_a_422_from_the_api_still_leaves_a_usable_link(self, monkeypatch):
+        """A body past GitHub's limit is real: the human must still get the form."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+
+        result = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            post=lambda *a: (422, {"message": "body is too long"}),
+        )
+
+        assert result["filed"] is False
+        assert result["status"] == 422
+        assert result["url"] == self.LINK
+        assert "too long" in result["reason"]
+
+    def test_a_missing_gh_binary_is_not_an_exception(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+        def run(args):
+            raise FileNotFoundError("gh")
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK, run=run
+        )
+
+        assert result["filed"] is False
+        assert result["url"] == self.LINK
+
+    def test_gh_stderr_is_scrubbed_before_it_reaches_the_reason(self, monkeypatch):
+        """gh's own config path names the account, and the human reads the reason."""
+        from pathlib import Path
+
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+        home = str(Path.home())
+
+        def run(args):
+            if args[1:3] == ["auth", "status"]:
+                return _completed(0)
+            return _completed(1, stderr=f"could not read {home}/.config/gh/hosts.yml")
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK, run=run
+        )
+
+        assert f"{home}/.config" not in result["reason"]
+        assert "~/.config/gh/hosts.yml" in result["reason"]
+
+    def test_a_passed_environment_supplies_the_token(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+        posted = []
+
+        def post(url, payload, token):
+            posted.append(token)
+            return 201, {
+                "html_url": "https://github.com/shinji/repo/issues/9",
+                "number": 9,
+            }
+
+        result = reporting.file_issue(
+            "shinji/repo",
+            title=self.TITLE,
+            body=self.BODY,
+            url=self.LINK,
+            post=post,
+            env={"GH_TOKEN": "from-env"},
+        )
+
+        assert result["filed"] is True
+        assert posted == ["from-env"]
+
+    def test_a_gh_that_cannot_create_is_not_an_exception(self, monkeypatch):
+        """A binary that answered auth status can still refuse to start."""
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
+        monkeypatch.delenv("GH_TOKEN", raising=False)
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+        def run(args):
+            if args[1:3] == ["auth", "status"]:
+                return _completed(0)
+            raise FileNotFoundError("gh")
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK, run=run
+        )
+
+        assert result["filed"] is False
+        assert result["via"] == "gh"
+        assert "could not run" in result["reason"]
+        assert result["url"] == self.LINK
+
+    def test_an_unreachable_api_is_not_an_exception(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
+        monkeypatch.setenv("GH_TOKEN", "t0ken")
+
+        def post(url, payload, token):
+            raise OSError("connection refused")
+
+        result = reporting.file_issue(
+            "shinji/repo", title=self.TITLE, body=self.BODY, url=self.LINK, post=post
+        )
+
+        assert result["filed"] is False
+        assert result["via"] == "token"
+        assert "connection refused" in result["reason"]
+        assert "status" not in result, "no HTTP answer means no status to report"
+        assert result["url"] == self.LINK
+
+    def test_a_timed_out_gh_is_a_failed_attempt_not_an_exception(self, monkeypatch):
+        import subprocess
+
+        def _timeout(*args, **kwargs):
+            assert kwargs["timeout"] == reporting.FILE_TIMEOUT
+            raise subprocess.TimeoutExpired(cmd="gh", timeout=reporting.FILE_TIMEOUT)
+
+        monkeypatch.setattr(reporting.subprocess, "run", _timeout)
+
+        completed = reporting._run(["gh", "issue", "create"])
+
+        assert completed.returncode == -1
+        assert "timed out after 20 s" in completed.stderr
+
+    def test_the_api_post_sends_a_bearer_token_and_the_two_fields(self, monkeypatch):
+        import json
+
+        requests = []
+
+        class _Answer:
+            status = 201
+
+            def read(self):
+                return b'{"html_url": "github.example/x", "number": 9}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exception):
+                return False
+
+        def urlopen(request, timeout):
+            requests.append((request, timeout))
+            return _Answer()
+
+        monkeypatch.setattr(reporting.urllib.request, "urlopen", urlopen)
+
+        status, answer = reporting._post(
+            "https://api.github.com/repos/shinji/repo/issues",
+            {"title": "t", "body": "b"},
+            "t0ken",
+        )
+
+        request, timeout = requests[0]
+        assert status == 201
+        assert answer["number"] == 9
+        assert timeout == reporting.FILE_TIMEOUT
+        assert request.get_header("Authorization") == "Bearer t0ken"
+        assert request.method == "POST"
+        assert json.loads(request.data) == {"title": "t", "body": "b"}
+
+    def test_an_http_refusal_is_an_answer_with_its_status(self, monkeypatch):
+        """A 422 must reach `file_issue` as data, or the human loses the link."""
+        import email.message
+        import io
+        import urllib.error
+
+        def urlopen(request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url,
+                422,
+                "Unprocessable Entity",
+                email.message.Message(),
+                io.BytesIO(b'{"message": "body is too long"}'),
+            )
+
+        monkeypatch.setattr(reporting.urllib.request, "urlopen", urlopen)
+
+        status, answer = reporting._post("https://api.github.com/x", {}, "t0ken")
+
+        assert status == 422
+        assert answer["message"] == "body is too long"
+
+    def test_the_repo_comes_from_the_environment_when_it_is_set(self, monkeypatch):
+        monkeypatch.setenv(reporting.REPO_ENV, "someone/fork")
+
+        assert reporting._repo() == "someone/fork"
+
+    def test_the_repo_defaults_to_this_one(self, monkeypatch):
+        monkeypatch.delenv(reporting.REPO_ENV, raising=False)
+
+        assert reporting._repo() == reporting.DEFAULT_REPO

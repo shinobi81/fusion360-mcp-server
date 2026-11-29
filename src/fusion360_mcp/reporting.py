@@ -14,6 +14,9 @@ chain built on top of this module enforces.
 
 ``build_draft`` turns the journal into the title and body a human approves: one scrub
 pass over the assembled text, so the agent's own prose is covered like the envelope.
+
+``file_issue`` files an approved draft through ``gh``, then a token, then nothing — the
+prefilled form link — so every outcome leaves the human a usable issue.
 """
 
 from __future__ import annotations
@@ -22,13 +25,19 @@ import getpass
 import hashlib
 import importlib.metadata
 import json
+import os
 import platform
 import re
 import secrets
+import shutil
 import socket
+import subprocess
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from collections import deque
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -430,11 +439,10 @@ def build_draft(
     title = _title(failure, summary)
     body, body_counts = scrub(body, home=home, user=user, host=host)
     title, title_counts = scrub(title, home=home, user=user, host=host)
-    # `steps` and `title` leave the draft as fields of their own, and `template_url`
-    # scrubs nothing, so each of them is scrubbed here too — a raw home path in a step
-    # argument would otherwise land in a GitHub form URL. A step is one line of the
-    # body scrubbed above, so its counts are already in `body_counts`; counting them
-    # again would report the same redaction twice.
+    # `steps` and `title` leave the draft as fields of their own, so each is scrubbed
+    # here too: a raw home path in a step argument would otherwise reach whoever renders
+    # it. A step is one line of the body scrubbed above, so its counts are already in
+    # `body_counts`; counting them again would report the same redaction twice.
     steps = [scrub(step, home=home, user=user, host=host)[0] for step in steps]
     counts = {
         key: body_counts.get(key, 0) + title_counts.get(key, 0)
@@ -492,7 +500,16 @@ def template_url(
     chooser, so the fallback still saves the typing: every field but the log is filled
     from the draft. ``PREFILLED_FIELDS`` says which, and a test holds it against the
     shipped form.
+
+    Every field goes through ``scrub`` first. A URL is not a private channel — it lands
+    in browser history, a screenshot and the clipboard — so raw input must not reach it,
+    whoever built the link. Text already scrubbed comes out unchanged: the placeholders
+    these rules leave behind are not shapes they match again.
     """
+    title = scrub(title)[0]
+    expected = scrub(expected)[0]
+    actual = scrub(actual)[0]
+    steps = [scrub(step)[0] for step in steps]
     query = urllib.parse.urlencode(
         {
             "title": title,
@@ -506,3 +523,194 @@ def template_url(
         }
     )
     return f"https://github.com/{repo}/issues/new?template=bug_report.yml&{query}"
+
+
+# --- filing ------------------------------------------------------------------
+
+
+# Where a report goes unless `FUSION_MCP_ISSUE_REPO` names somewhere else: the
+# repository this server was published from. A fork reports to itself by setting it.
+DEFAULT_REPO: str = "shinobi81/fusion360-mcp-server"
+REPO_ENV: str = "FUSION_MCP_ISSUE_REPO"
+# Both attempts are bounded here. A human is waiting on the answer, and a credential
+# helper waiting on a prompt must not hold the tool call open.
+FILE_TIMEOUT: float = 20.0
+_REASON_LIMIT = 500
+_ISSUE_URL = re.compile(r"https://\S+/issues/(\d+)")
+_NO_CREDENTIALS = "no gh on PATH and no GH_TOKEN or GITHUB_TOKEN"
+
+RunResult = subprocess.CompletedProcess[str]
+PostResult = tuple[int, dict[str, Any]]
+
+
+def _repo() -> str:
+    """The repository a report is filed against."""
+    return os.environ.get(REPO_ENV) or DEFAULT_REPO
+
+
+def _run(args: list[str]) -> RunResult:
+    """Run one ``gh`` command, bounded, reporting a timeout as a failed attempt.
+
+    A ``TimeoutExpired`` leaving this module would be an exception on a tool that
+    promises data, so it becomes a return code of ``-1`` with its cause in stderr —
+    the same shape a failed command takes, which the caller already answers.
+    """
+    try:
+        return subprocess.run(
+            args, capture_output=True, text=True, timeout=FILE_TIMEOUT, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            args=args, returncode=-1, stdout="", stderr="timed out after 20 s"
+        )
+
+
+def _json_object(raw: bytes) -> dict[str, Any]:
+    """An API answer's body as an object; anything else is not data we can read."""
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _post(url: str, payload: dict[str, Any], token: str) -> PostResult:
+    """POST one issue to the API and answer its status with the decoded body.
+
+    GitHub refuses with a 4xx and a JSON ``message``, so an ``HTTPError`` is an answer
+    rather than a failure: it is decoded like any other and its status is what tells
+    the caller the issue was not filed.
+    """
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=FILE_TIMEOUT) as response:
+            return response.status, _json_object(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, _json_object(error.read())
+
+
+def _reason(text: str) -> str:
+    """A command's or an API's own words, as one line a human can read."""
+    line = " ".join(text.split())
+    return line if len(line) <= _REASON_LIMIT else line[:_REASON_LIMIT] + "…"
+
+
+def _not_filed(
+    reason: str, via: str, url: str, *, status: int | None = None
+) -> dict[str, Any]:
+    """The one shape every attempt that filed nothing answers with.
+
+    The reason is scrubbed here rather than at each call site: it is a command's stderr
+    or an API's message, which names a config directory or a remote as readily as the
+    rest of this module's text does.
+    """
+    result: dict[str, Any] = {
+        "ok": True,
+        "filed": False,
+        "reason": scrub(reason)[0],
+        "via": via,
+        "url": url,
+    }
+    if status is not None:
+        result["status"] = status
+    return result
+
+
+def _authenticated(run: Callable[[list[str]], RunResult], gh_path: str) -> bool:
+    """Whether ``gh auth status`` answers clean. A binary that cannot run is not."""
+    try:
+        return run([gh_path, "auth", "status"]).returncode == 0
+    except OSError, subprocess.SubprocessError:
+        return False
+
+
+def file_issue(
+    repo: str,
+    *,
+    title: str,
+    body: str,
+    url: str,
+    run: Callable[[list[str]], RunResult] | None = None,
+    post: Callable[[str, dict[str, Any], str], PostResult] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """File one issue: ``gh`` if it is installed and authenticated, then a token.
+
+    ``url`` is the prefilled form link built by ``template_url``, and it is the answer
+    to every attempt that filed nothing — a human can always finish the job by hand,
+    so a missing credential or a refusal degrades instead of failing.
+
+    Each credential gets one attempt and only one: a ``gh create`` that failed must not
+    be retried through the token, since a network error is not a reason to file the same
+    issue twice. ``run`` and ``post`` are the seams — no test shells out or opens a
+    socket — and ``env`` defaults to this process's environment.
+    """
+    run = _run if run is None else run
+    post = _post if post is None else post
+    environment = os.environ if env is None else env
+
+    gh_path = shutil.which("gh")
+    if gh_path and _authenticated(run, gh_path):
+        try:
+            completed = run(
+                [
+                    gh_path,
+                    "issue",
+                    "create",
+                    "--repo",
+                    repo,
+                    "--title",
+                    title,
+                    "--body",
+                    body,
+                ]
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            return _not_filed(f"gh could not run: {error}", "gh", url)
+        match = _ISSUE_URL.search(completed.stdout)
+        if completed.returncode == 0 and match:
+            return {
+                "ok": True,
+                "filed": True,
+                "url": match.group(0),
+                "issue_number": int(match.group(1)),
+                "via": "gh",
+            }
+        # A zero exit with no URL in it names no issue to show the human, so it is not
+        # a filing either.
+        said = _reason(completed.stderr or completed.stdout) or "gh said nothing"
+        return _not_filed(f"gh could not file the issue: {said}", "gh", url)
+
+    token = environment.get("GH_TOKEN") or environment.get("GITHUB_TOKEN")
+    if not token:
+        return _not_filed(_NO_CREDENTIALS, "none", url)
+
+    try:
+        status, answer = post(
+            f"https://api.github.com/repos/{repo}/issues",
+            {"title": title, "body": body},
+            token,
+        )
+    except (OSError, ValueError) as error:
+        return _not_filed(f"the GitHub API could not be reached: {error}", "token", url)
+    if status == 201:
+        return {
+            "ok": True,
+            "filed": True,
+            "url": str(answer.get("html_url") or ""),
+            "issue_number": int(answer.get("number") or 0),
+            "via": "token",
+        }
+    said = _reason(str(answer.get("message") or "no message")) or "no message"
+    return _not_filed(
+        f"the GitHub API answered {status}: {said}", "token", url, status=status
+    )
