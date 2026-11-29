@@ -441,6 +441,45 @@ class TestStructuredErrors:
         assert exc_info.value.error_kind == "TIMEOUT"
         assert exc_info.value.hints == ["split it up"]
 
+    def test_a_failure_carries_the_add_in_traceback(self):
+        """Pins the client's handling of a `traceback` key in an error envelope.
+
+        The add-in emits no such key today: a handler failure's traceback reaches the
+        client inside `result`, not here.
+        """
+        envelope = {
+            "status": "error",
+            "message": "regen failed",
+            "error_kind": "REGEN_FAILED",
+            "hints": ["check the profile"],
+            "traceback": (
+                'Traceback (most recent call last):\n  File "x.py", line 1\nValueError'
+            ),
+        }
+        port = self._make_error_server(envelope)
+        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn.connect()
+        with pytest.raises(FusionError) as excinfo:
+            conn.send_command("extrude")
+
+        assert excinfo.value.error_kind == "REGEN_FAILED"
+        assert excinfo.value.traceback.startswith("Traceback (most recent call last):")
+
+    def test_a_failure_without_a_traceback_answers_an_empty_string(self):
+        """No key in the envelope is an empty string, never ``None``."""
+        envelope = {
+            "status": "error",
+            "message": "regen failed",
+            "error_kind": "REGEN_FAILED",
+        }
+        port = self._make_error_server(envelope)
+        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn.connect()
+        with pytest.raises(FusionError) as excinfo:
+            conn.send_command("extrude")
+
+        assert excinfo.value.traceback == ""
+
 
 class TestMutationTimeoutSafety:
     """A timed-out mutation must NOT be retried — the add-in may have

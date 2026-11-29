@@ -2,7 +2,7 @@
 
 ## Overview
 
-An MCP server (100 tools) connecting AI coding agents to Autodesk Fusion 360 for CAD
+An MCP server (101 tools) connecting AI coding agents to Autodesk Fusion 360 for CAD
 automation. Two pieces:
 
 1. **MCP server** (this repo) — speaks MCP over stdio, forwards commands over TCP
@@ -178,7 +178,7 @@ red `threads` check is never "fine, merge anyway", and failing to _query_ thread
 failure too: an unchecked merge is not a clean merge. Bot findings are review threads
 too — fix each one, or record in the thread why it does not apply.
 
-## Available tools (100)
+## Available tools (101)
 
 Grouped by area; `docs/TOOLS.md` has the argument-level description of each tool and
 `src/fusion360_mcp/tools.py` is the schema. A name not in this table is not a tool:
@@ -206,6 +206,7 @@ nothing has, and the build in the `Proven` cell beside it.
 | CAM / Manufacturing | `cam_create_setup`, `cam_create_operation`, `cam_generate_toolpath`, `cam_post_process`, `cam_list_setups`, `cam_list_operations`, `cam_get_operation_info` |
 | Code Execution | `execute_code` |
 | Perception | `render_view` |
+| Diagnostics | `report_issue` |
 
 ## Response shape
 

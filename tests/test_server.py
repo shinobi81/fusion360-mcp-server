@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from fusion360_mcp import connection, server
+from fusion360_mcp import connection, hints, reporting, server
 from fusion360_mcp.server import _send
 
 
@@ -113,9 +113,19 @@ class TestSendRouting:
         """Every registered tool should succeed through mock routing."""
         from fusion360_mcp.tools import TOOLS
 
+        # ``report_issue`` is exempt from the marker: `mode: "mock"` means "this
+        # answer is mock data instead of Fusion's", and its draft is built from a real
+        # journal in either mode, so the key would be a lie in both directions.  The
+        # honest marker for a simulated answer on that tool is `via: "mock"` on the
+        # confirmation, which its mock phase already carries.
+        without_mode_marker = {"report_issue"}
+
         for tool in TOOLS:
             result = _send("mock", tool["name"], _minimal_args(tool))
             assert isinstance(result, dict)
+            if tool["name"] in without_mode_marker:
+                assert result["draft"] is True
+                continue
             assert result.get("mode") == "mock", (
                 f"Tool {tool['name']} missing mode=mock in mock response"
             )
@@ -138,6 +148,146 @@ class TestSendRouting:
             pass  # Expected when no Fusion add-in is running
         finally:
             conn_mod._connection = saved
+
+
+class TestSendJournals:
+    """Every routed call is journalled once - ``report_issue`` excepted from itself."""
+
+    def test_a_successful_mock_call_is_journaled_without_its_result(self):
+        reporting.reset_session()
+        _send("mock", "get_scene_info", None)
+
+        entries = reporting.journal()
+        assert entries[-1]["tool"] == "get_scene_info"
+        assert entries[-1]["ok"] is True
+        assert "bodies" not in entries[-1]
+
+    def test_a_mock_failure_is_journaled_with_its_envelope(self):
+        """A handler failure is an ``ok: false`` reply, so its envelope is the record.
+
+        ``save_document`` with no name is a refusal mock mode reports itself;
+        ``__mock_error__`` cannot stand in here, since the schema gate refuses an
+        undeclared argument before either mode sees it.
+        """
+        reporting.reset_session()
+        _send("mock", "save_document", {})
+
+        entry = reporting.journal()[-1]
+        assert entry["ok"] is False
+        assert entry["error_kind"] == "INVALID_INPUT"
+        assert "never been saved" in entry["error_message"]
+
+    def test_report_issue_never_journals_itself_and_never_reaches_fusion(self):
+        reporting.reset_session()
+        result = _send("mock", "report_issue", {})
+
+        assert result["draft"] is True
+        assert reporting.journal() == []
+
+    def test_a_schema_refusal_is_journaled_too(self):
+        reporting.reset_session()
+        _send("mock", "create_sketch", {"plane": "not-a-plane"})
+
+        assert reporting.journal()[-1]["ok"] is False
+        assert reporting.journal()[-1]["error_kind"] == "INVALID_INPUT"
+
+    def test_an_add_in_error_is_journaled_with_its_traceback_and_still_raised(
+        self, monkeypatch
+    ):
+        from fusion360_mcp.connection import FusionError
+
+        class _Broken:
+            def send_command(self, *args, **kwargs):
+                raise FusionError(
+                    "boom",
+                    "REGEN_FAILED",
+                    ["try again"],
+                    "Traceback (most recent call last):\n  boom",
+                )
+
+        monkeypatch.setattr(server, "get_connection", lambda **_: _Broken())
+        reporting.reset_session()
+
+        with pytest.raises(FusionError):
+            _send("socket", "ping", None)
+
+        entry = reporting.journal()[-1]
+        assert entry["ok"] is False
+        assert entry["error_kind"] == "REGEN_FAILED"
+        assert entry["hints"] == ["try again"]
+        assert entry["traceback"].startswith("Traceback")
+
+    def test_a_refused_report_issue_is_not_journaled(self, monkeypatch):
+        """The report path stays out of the journal on the refusal route too.
+
+        ``report_issue`` has a schema, so a mistyped argument reaches the gate before
+        the interception; the refusal is forced here so this test holds the journalling
+        rule alone, whatever shape the tool's schema takes.  Journalling it would put
+        the agent's own prose into the steps of the next draft.
+        """
+        refused = {
+            "ok": False,
+            "error_kind": "INVALID_INPUT",
+            "error_message": "summary is required",
+            "hints": ["say what went wrong"],
+            "traceback": "",
+        }
+        monkeypatch.setattr(server, "_schema_refusal", lambda *_: dict(refused))
+        reporting.reset_session()
+
+        assert _send("mock", "report_issue", {}) == refused
+        assert reporting.journal() == []
+
+        _send("mock", "ping", None)
+
+        assert reporting.journal()[-1]["tool"] == "ping"
+        assert reporting.journal()[-1]["error_kind"] == "INVALID_INPUT"
+
+    def test_a_raising_report_issue_answers_data_without_resetting_the_connection(
+        self, monkeypatch
+    ):
+        """``report_issue`` never touches Fusion, so its failures are not socket ones.
+
+        A raise here used to reach ``call_tool``'s generic handler, which answers
+        "make sure Fusion 360 is running" and calls ``reset_connection()`` — advice for
+        a dead add-in, and a dropped connection for a path that never opened one.
+        """
+
+        def _raise(*_args, **_kwargs):
+            raise RuntimeError("draft assembly failed")
+
+        reset_calls: list[int] = []
+        monkeypatch.setattr(reporting, "handle", _raise)
+        monkeypatch.setattr(server, "reset_connection", lambda: reset_calls.append(1))
+        monkeypatch.setattr(
+            server, "get_connection", lambda **_: pytest.fail("must not dial Fusion")
+        )
+        reporting.reset_session()
+
+        result = _send("mock", "report_issue", {})
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INTERNAL_ERROR"
+        assert result["error_message"] == "draft assembly failed"
+        assert "RuntimeError: draft assembly failed" in result["traceback"], (
+            "the hint tells the human to report the traceback, so it carries one"
+        )
+        assert result["hints"] == list(hints._KIND_HINTS["INTERNAL_ERROR"])
+        assert reset_calls == []
+        assert reporting.journal() == []
+
+    def test_a_bare_exception_still_names_its_type(self, monkeypatch):
+        """``str(exc)`` is empty for a bare raise, which would read as no reason."""
+
+        def _raise(*_args, **_kwargs):
+            raise RuntimeError
+
+        monkeypatch.setattr(reporting, "handle", _raise)
+
+        result = _send("mock", "report_issue", {})
+
+        assert result["error_message"] == "RuntimeError"
+        assert "RuntimeError" in result["traceback"]
 
 
 class TestMockResources:
@@ -330,6 +480,25 @@ class TestStructuredErrors:
         result = {"status": "ok", "body_name": "Box"}
         is_error = result.get("status") == "error" or "error" in result
         assert not is_error
+
+    def test_a_structured_error_renders_the_traceback(self):
+        from fusion360_mcp.connection import FusionError
+        from fusion360_mcp.server import _fusion_error_result
+
+        result = _fusion_error_result(
+            "fillet",
+            FusionError(
+                "boom",
+                "REGEN_FAILED",
+                ["try again"],
+                "Traceback (most recent call last):\n  boom",
+            ),
+        )
+
+        assert result.isError is True
+        text = result.content[0].text
+        assert "traceback:" in text
+        assert "  boom" in text
 
 
 class TestPortOption:

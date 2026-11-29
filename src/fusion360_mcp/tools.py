@@ -236,7 +236,7 @@ def _target_body(reaches: str) -> dict:
 def _tool(
     _name: str, _title: str, _description: str, *, required=(), **properties
 ) -> dict:
-    """One tool entry: the wrapper all 100 of them share.
+    """One tool entry: the wrapper all 101 of them share.
 
     ``required`` and every property are keyword arguments, so a schema reads as
     the arguments it describes rather than as five levels of dict literal.  The
@@ -2656,7 +2656,56 @@ TOOLS: list[dict] = [
             "description": "Call Viewport.fit() before capture",
         },
     ),
+    # ── diagnostics ────────────────────────────────────────────────────
+    _tool(
+        "report_issue",
+        "Report Issue",
+        (
+            "Report a failure of this MCP server or its Fusion add-in to the "
+            "maintainers. Call it only when a tool call failed in a way that looks "
+            "like the server's fault or the add-in's, and ask the human first. Call "
+            "it without confirmed to get the draft, show the human the title and "
+            "the body, and wait for an explicit yes; then call it again with "
+            "confirmed=true and the draft_id the draft returned, which files what "
+            "the human approved. The id is consumed, so a retry is refused rather "
+            "than filing twice. When the answer says filed: false, its url is a "
+            "prefilled GitHub form the human can open."
+        ),
+        summary={
+            "type": "string",
+            "description": "One line, in the agent's own words: what was attempted",
+        },
+        expected={
+            "type": "string",
+            "description": "What should have happened",
+        },
+        actual={
+            "type": "string",
+            "description": "What happened instead",
+        },
+        failure_index={
+            "type": "integer",
+            "minimum": 0,
+            "description": (
+                "Which recorded failure to report: 0 is the most recent (default)"
+            ),
+        },
+        draft_id={
+            "type": "string",
+            "description": "The draft_id from the draft call, passed with confirmed",
+        },
+        confirmed={
+            "type": "boolean",
+            "description": "true only after the human approved the draft",
+        },
+    ),
 ]
+
+#: Tools the MCP server answers itself, so the add-in must not carry them:
+#: ``report_issue`` files a GitHub issue and never touches Fusion, and the wire has
+#: nothing to carry.  ``tests/test_addon_sync.py`` subtracts this set from the
+#: handler-drift guards and checks that ``_send`` intercepts every name in it.
+SERVER_LOCAL_TOOLS: frozenset[str] = frozenset({"report_issue"})
 
 # ── tool annotations ──────────────────────────────────────────────────
 # Applied after definition for cleanliness. Classifies each tool by its
@@ -2696,7 +2745,7 @@ _IDEMPOTENT = _READ_ONLY | {
 
 for _t in TOOLS:
     _name = _t["name"]
-    # One loop rather than 100 schema edits: the gate validates every tool against
+    # One loop rather than 101 schema edits: the gate validates every tool against
     # this dict, and a client that skips the gate to reach :9876 directly must not
     # be the only caller an undeclared argument slips past.  A tool's inputSchema
     # lists every argument it accepts, so anything else is refused by name.

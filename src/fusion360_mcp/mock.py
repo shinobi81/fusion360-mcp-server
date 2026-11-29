@@ -17,6 +17,7 @@ import math
 import os
 from typing import Any
 
+from . import reporting
 from ._mutation_commands import MUTATION_COMMANDS, no_op_warning
 from ._rules import (
     CAM_GEOMETRY_PARAMETERS,
@@ -1928,6 +1929,19 @@ def _render_view(p: dict) -> dict:
     }
 
 
+def _report_issue(p: dict) -> dict:
+    """Delegate to the real two-phase gate, in mock mode.
+
+    ``_send`` intercepts ``report_issue`` before the mode split, so this entry
+    serves a caller that goes straight to ``mock_command``.  It calls
+    ``reporting.handle`` rather than answering a canned draft: the draft and the
+    draft-id refusal are the feature, and a second copy of them in this module could
+    disagree with the one an MCP client gets.  Mock mode files nothing real — the
+    confirmed phase answers ``via: "mock"``.
+    """
+    return reporting.handle(p, mode="mock")
+
+
 # ── default fallback ─────────────────────────────────────────────────
 
 
@@ -2064,4 +2078,6 @@ _DISPATCH: dict[str, Any] = {
     "set_design_type": _set_design_type,
     # perception
     "render_view": _render_view,
+    # diagnostics
+    "report_issue": _report_issue,
 }
