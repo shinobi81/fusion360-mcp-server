@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from fusion360_mcp import _canonical, hints
+from fusion360_mcp import _canonical, _mutation_commands, _rules, hints
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -95,3 +95,20 @@ def test_one_hints_module_whichever_entry_point_is_imported_first():
     )
 
     assert done.returncode == 0, done.stderr
+
+
+def test_rules_and_the_mutation_set_are_the_canonicals_objects():
+    assert _rules.EDGE_SELECTIONS is _canonical.load("rules").EDGE_SELECTIONS
+    assert _rules.sketch_plane_z_note is _canonical.load("rules").sketch_plane_z_note
+
+    mutations = _canonical.load("mutation_commands")
+    assert _mutation_commands.MUTATION_COMMANDS is mutations.MUTATION_COMMANDS
+    assert _mutation_commands.no_op_warning is mutations.no_op_warning
+
+
+def test_a_refusal_rules_builds_is_the_class_hints_classifies():
+    """Two `Refusal` classes would send every refusal through the regex table."""
+    refusal = _rules._hints.Refusal("INVALID_INPUT", "why")
+
+    assert type(refusal) is hints.Refusal
+    assert hints.classify(refusal)[0] == "INVALID_INPUT"

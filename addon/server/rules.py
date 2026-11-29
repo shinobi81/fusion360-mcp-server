@@ -8,12 +8,12 @@ apply the same checks to answer with what the add-in would.  The messages live h
 once, with the ``error_kind`` each one already carried.
 
 Pure by design: no ``adsk``, no I/O, no import of the handler or of mock mode, so the
-server package can import its copy.
+server package can import this file directly.
 
 This file is canonical — the addon is installed into Fusion's AddIns folder at deploy
 time and cannot import from the MCP server package, so ``src/fusion360_mcp/_rules.py``
-is generated from it.  Edit here, then run ``uv run python scripts/sync_mirrors.py``; a
-hand edit in the ``src`` copy is overwritten.
+imports this file by path (see ``src/fusion360_mcp/_canonical.py``) instead of copying
+it.
 """
 
 from __future__ import annotations
