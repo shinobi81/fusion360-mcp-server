@@ -75,20 +75,19 @@ backlog only shrinks: a row nobody can demonstrate is not a tool to merge.
    and the connection read; `tests/test_addon_sync.py` fails while any mirror is stale
 5. Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`
 6. A row in `docs/TOOLS.md` and the name in the index in this file — the index is
-   guarded, the description is not — written by hand in five cells: `Tested` (`✅` or `❌`),
-   the `Build` the passing case answered on, one `Use cases` line per case (`✅` or `❌`,
-   with `— <why>` on every `❌`, joined with `<br>`), the short description, and a
-   `<details>` record paragraph per passing case carrying
-   ``YYYY-MM-DD, `version`, #pr: what was measured`` — the PR is this one, and its body
-   carries the envelope from step 8
+   guarded, the description is not — written by hand in four cells: one `Use cases` line
+   per case (`✅` or `❌`, with `— <why>` on every `❌`, joined with `<br>`), the version
+   the passing case answered on, the short description, and a `<details>` record
+   paragraph per passing case carrying ``YYYY-MM-DD, `version`, #pr: what was measured``
+   — the PR is this one, and its body carries the envelope from step 8
 7. A behavioural mock test (`tests/test_mock.py`); the tool count and each tool's argument
    count are pinned in `tests/test_tools.py`
 8. A live call before the PR opens: reload the add-in from the branch
    (`scripts/reload_addin.py`), call the tool, and paste the envelope and `app.version`
-   into the PR body. Then write the row from that envelope yourself: `Build` is the
-   version it came from, the `Use cases` line is what was tried, and the record paragraph
-   is what it answered — nothing derives either cell, so the row and the record stay in
-   step only because you wrote both
+   into the PR body. Then write the row from that envelope yourself: the version cell is
+   the build it came from, the `Use cases` line is what was tried, and the record
+   paragraph is what it answered — nothing derives a cell, so the row and the record stay
+   in step only because you wrote both
 
 The MCP server forwards tool calls 1:1 — there is no mapping layer to touch — with one
 documented exception: a tool with its own client-side bound (`health`) needs a method on
