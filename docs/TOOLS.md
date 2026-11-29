@@ -23,16 +23,17 @@ checked against **Fusion 2706.1.17**'s API.
 
 ## Reading the tables
 
-Each row is one tool, across five columns:
+Each row is one tool, across four columns:
 
 - **Tool** — the name an MCP client calls, and the string the add-in dispatches on.
-- **Tested** — `✅` when the tool has at least one passing case, `❌` otherwise.
-- **Build** — the `app.version` the passing case answered on, or `—` when there is no
-  passing case to name. A call the MCP server answers itself — `report_issue` today —
-  has no Fusion `app.version` to record, so such a case names the package version it
-  ran on.
 - **Use cases** — one line per case, `✅` or `❌`, joined with `<br>`, with `— <why>` on
-  every `❌`.
+  every `❌`. This is the column that says whether a tool is tested: a row with no `✅`
+  has no passing case, and a row with both tells you exactly which behaviour was tried.
+- **Fusion360 version** — the `app.version` the passing case answered on, or `—` when
+  there is no passing case to name. The Diagnostics table heads it
+  `fusion360-mcp-server version` instead, because the data is read where there is no
+  Fusion build to cite: a draft built by the MCP server records Fusion's version when the
+  call reached it and the package version otherwise.
 - **Description** — what the tool does, in the short form a caller scans.
 
 `✅` means a passing envelope exists for that case, and the record below the table says
@@ -54,21 +55,20 @@ line that says why there is no build to name.
 Every row here is written by hand, from the live call it records — nothing generates this
 file, and no script checks it. Adding a tool means adding its row and its record
 paragraph; changing a case means editing the `Use cases` cell and the record together.
-The tables are column-aligned because the markdown gate says so, so a new cell wider than
-the column means re-padding that table.
+The tables are not column-padded, so a row can be edited without touching its neighbours.
 
 ## Scene & Query
 
-| Tool               | Tested | Build     | Use cases                                                                                                                                                                                                                       | Description                                                                                                                                            |
-| ------------------ | ------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ping`             | ✅     | 2706.1.17 | ✅ answered `{status: pong}`                                                                                                                                                                                                    | Health check (instant, no Fusion API)                                                                                                                  |
-| `health`           | ✅     | 2706.1.17 | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
-| `get_scene_info`   | ✅     | 2706.1.17 | ✅ reported a one-body parametric design's bodies                                                                                                                                                                               | Design name, bodies, sketches, features, camera                                                                                                        |
-| `get_object_info`  | ✅     | 2706.1.17 | ✅ answered a body's face/edge/vertex counts, volume and bbox                                                                                                                                                                   | Detailed info about a named body or sketch                                                                                                             |
-| `list_edges`       | ✅     | 2706.1.17 | ✅ answered a box's twelve edges with index and midpoint                                                                                                                                                                        | A body's edges: index, endpoints, midpoint, length, curve type                                                                                         |
-| `list_faces`       | ✅     | 2706.1.17 | ✅ answered a box's six faces with index                                                                                                                                                                                        | A body's faces: index, surface type, planarity, area, centroid, and normal when planar                                                                 |
-| `get_bounding_box` | ✅     | 2706.1.17 | ✅ answered a box's min/max/size/center                                                                                                                                                                                         | Axis-aligned bbox (min/max/size/center) for body or component; unions all bodies when called on a component                                            |
-| `list_components`  | ✅     | 2706.1.17 | ✅ answered `Component1` with `count`                                                                                                                                                                                           | List all components in the design                                                                                                                      |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `ping` | ✅ answered `{status: pong}` | 2706.1.17 | Health check (instant, no Fusion API) |
+| `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
+| `get_scene_info` | ✅ reported a one-body parametric design's bodies | 2706.1.17 | Design name, bodies, sketches, features, camera |
+| `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox | 2706.1.17 | Detailed info about a named body or sketch |
+| `list_edges` | ✅ answered a box's twelve edges with index and midpoint | 2706.1.17 | A body's edges: index, endpoints, midpoint, length, curve type |
+| `list_faces` | ✅ answered a box's six faces with index | 2706.1.17 | A body's faces: index, surface type, planarity, area, centroid, and normal when planar |
+| `get_bounding_box` | ✅ answered a box's min/max/size/center | 2706.1.17 | Axis-aligned bbox (min/max/size/center) for body or component; unions all bodies when called on a component |
+| `list_components` | ✅ answered `Component1` with `count` | 2706.1.17 | List all components in the design |
 
 <details><summary>Record</summary>
 
@@ -103,12 +103,12 @@ min/max/size/center
 
 ## Document
 
-| Tool              | Tested | Build     | Use cases                                                      | Description                                                                                                                                                                                                                                                                                    |
-| ----------------- | ------ | --------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new_document`    | ✅     | 2706.1.17 | ✅ created an active parametric design document                | Create a design document and make it active — the way in from a cold start                                                                                                                                                                                                                     |
-| `save_document`   | ✅     | 2706.1.17 | ✅ refused an untitled document with no name (nothing written) | Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored` |
-| `get_design_type` | ✅     | 2706.1.17 | ✅ answered `parametric` with `design_type_id`                 | Check if the design is parametric or direct                                                                                                                                                                                                                                                    |
-| `set_design_type` | ✅     | 2706.1.17 | ✅ switched parametric -> direct -> parametric                 | Switch design type (parametric/direct recovery)                                                                                                                                                                                                                                                |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `new_document` | ✅ created an active parametric design document | 2706.1.17 | Create a design document and make it active — the way in from a cold start |
+| `save_document` | ✅ refused an untitled document with no name (nothing written) | 2706.1.17 | Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored` |
+| `get_design_type` | ✅ answered `parametric` with `design_type_id` | 2706.1.17 | Check if the design is parametric or direct |
+| `set_design_type` | ✅ switched parametric -> direct -> parametric | 2706.1.17 | Switch design type (parametric/direct recovery) |
 
 <details><summary>Record</summary>
 
@@ -133,23 +133,23 @@ parametric: `changed: true` both ways
 
 ## Sketching
 
-| Tool               | Tested | Build     | Use cases                                                                                                                                                                        | Description                                                                                                              |
-| ------------------ | ------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `create_sketch`    | ✅     | 2706.1.17 | ✅ created `Sketch1` on xy with a z offset                                                                                                                                       | New sketch on xy/yz/xz plane, optional offset                                                                            |
-| `draw_rectangle`   | ✅     | 2706.1.17 | ✅ reported `model_origin` for a 10x10 rectangle                                                                                                                                 | Rectangle in most recent sketch, or in `sketch_name`                                                                     |
-| `draw_circle`      | ✅     | 2706.1.17 | ✅ drew a R1.5 cm circle at (5,3) and reported `model_center`                                                                                                                    | Circle in most recent sketch, or in `sketch_name`                                                                        |
-| `draw_line`        | ✅     | 2706.1.17 | ✅ drew (-5,8)->(5,8.4) and reported `model_start`/`model_end`                                                                                                                   | Line in most recent sketch, or in `sketch_name`                                                                          |
-| `draw_arc`         | ✅     | 2706.1.17 | ✅ drew a 90 deg arc of radius 2 centred (15,3)                                                                                                                                  | Arc (center + start + sweep angle)                                                                                       |
-| `draw_spline`      | ✅     | 2706.1.17 | ✅ a four-point `fit_points` spline through (20,0)..(26,2)                                                                                                                       | Fit-point or control-point spline                                                                                        |
-| `create_polygon`   | ✅     | 2706.1.17 | ✅ added a 6-sided R2 cm polygon at (-8,3)                                                                                                                                       | Regular polygon (3–64 sides)                                                                                             |
-| `draw_circles`     | ✅     | 2706.1.17 | ✅ three R0.5 circles at 2 cm spacing in one deferred solve                                                                                                                      | Several equally spaced circles in one solve — far faster than one call per circle                                        |
-| `add_constraint`   | ✅     | 2706.1.17 | ✅ applied `horizontal` to a sloped `SketchLine` by index                                                                                                                        | Geometric constraint (coincident, parallel, tangent, etc.)                                                               |
-| `auto_constrain`   | ❌     | —         | ❌ every case — only a refusal is exercised: `NOT_ENTITLED`, `3 : AutoConstrain is not available since user is restricted` (2026-11-28, `2706.1.17`) — the account, not the call | **(2026+)** Auto-constrain a sketch via the AutoConstrain API — 3 result options (thorough / fast / tolerance-adjusting) |
-| `add_dimension`    | ✅     | 2706.1.17 | ✅ applied a `distance` of 10 between two rectangle edges                                                                                                                        | Driving dimension (distance, angle, radial, diameter)                                                                    |
-| `offset_curve`     | ✅     | 2706.1.17 | ✅ offset a spline by 1 cm                                                                                                                                                       | Offset connected sketch curves                                                                                           |
-| `trim_curve`       | ✅     | 2706.1.17 | ✅ trimmed a 20 cm line at its crossing, keeping (0,0)-(10,0)                                                                                                                    | Trim at intersections                                                                                                    |
-| `extend_curve`     | ✅     | 2706.1.17 | ✅ extended a line past its end                                                                                                                                                  | Extend to nearest intersection                                                                                           |
-| `project_geometry` | ✅     | 2706.1.17 | ✅ projected a body's 30 edges into a new sketch                                                                                                                                 | Project edges/bodies onto sketch plane                                                                                   |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `create_sketch` | ✅ created `Sketch1` on xy with a z offset | 2706.1.17 | New sketch on xy/yz/xz plane, optional offset |
+| `draw_rectangle` | ✅ reported `model_origin` for a 10x10 rectangle | 2706.1.17 | Rectangle in most recent sketch, or in `sketch_name` |
+| `draw_circle` | ✅ drew a R1.5 cm circle at (5,3) and reported `model_center` | 2706.1.17 | Circle in most recent sketch, or in `sketch_name` |
+| `draw_line` | ✅ drew (-5,8)->(5,8.4) and reported `model_start`/`model_end` | 2706.1.17 | Line in most recent sketch, or in `sketch_name` |
+| `draw_arc` | ✅ drew a 90 deg arc of radius 2 centred (15,3) | 2706.1.17 | Arc (center + start + sweep angle) |
+| `draw_spline` | ✅ a four-point `fit_points` spline through (20,0)..(26,2) | 2706.1.17 | Fit-point or control-point spline |
+| `create_polygon` | ✅ added a 6-sided R2 cm polygon at (-8,3) | 2706.1.17 | Regular polygon (3–64 sides) |
+| `draw_circles` | ✅ three R0.5 circles at 2 cm spacing in one deferred solve | 2706.1.17 | Several equally spaced circles in one solve — far faster than one call per circle |
+| `add_constraint` | ✅ applied `horizontal` to a sloped `SketchLine` by index | 2706.1.17 | Geometric constraint (coincident, parallel, tangent, etc.) |
+| `auto_constrain` | ❌ every case — only a refusal is exercised: `NOT_ENTITLED`, `3 : AutoConstrain is not available since user is restricted` (2026-11-28, `2706.1.17`) — the account, not the call | — | **(2026+)** Auto-constrain a sketch via the AutoConstrain API — 3 result options (thorough / fast / tolerance-adjusting) |
+| `add_dimension` | ✅ applied a `distance` of 10 between two rectangle edges | 2706.1.17 | Driving dimension (distance, angle, radial, diameter) |
+| `offset_curve` | ✅ offset a spline by 1 cm | 2706.1.17 | Offset connected sketch curves |
+| `trim_curve` | ✅ trimmed a 20 cm line at its crossing, keeping (0,0)-(10,0) | 2706.1.17 | Trim at intersections |
+| `extend_curve` | ✅ extended a line past its end | 2706.1.17 | Extend to nearest intersection |
+| `project_geometry` | ✅ projected a body's 30 edges into a new sketch | 2706.1.17 | Project edges/bodies onto sketch plane |
 
 <details><summary>Record</summary>
 
@@ -225,27 +225,27 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 
 ## Features
 
-| Tool                  | Tested | Build     | Use cases                                                                                                                                                                                                                                                     | Description                                                                                                                                                                                                                                                                                                                      |
-| --------------------- | ------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extrude`             | ✅     | 2706.1.17 | ✅ cut a 15.7 g void from a box                                                                                                                                                                                                                               | Extrude a sketch profile; `target_body` limits a cut/join/intersect                                                                                                                                                                                                                                                              |
-| `revolve`             | ✅     | 2706.1.17 | ✅ revolved a 2x4 cm rectangle 360 deg<br>❌ axis out of the sketch plane — refused as `AXIS_OUT_OF_PLANE`: the axis left the profile's sketch plane, so Fusion never saw the call (2706.1.17)                                                                | Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect                                                                                                                                                                                                                  |
-| `sweep`               | ✅     | 2706.1.17 | ✅ swept a circle on xz along a line on xy                                                                                                                                                                                                                    | Sweep a profile along a path; `target_body` limits a cut/join/intersect                                                                                                                                                                                                                                                          |
-| `loft`                | ✅     | 2706.1.17 | ✅ lofted a square at z=0 to a circle at z=10                                                                                                                                                                                                                 | Loft between two or more profiles; `target_body` limits a cut/join/intersect                                                                                                                                                                                                                                                     |
-| `fillet`              | ✅     | 2706.1.17 | ✅ filleted the four top edges at r=0.3<br>❌ radius above half an edge — `3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE -   The fillet/chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191) | Round edges: all/top/bottom/vertical, or `edge_indices` / `edge_points`                                                                                                                                                                                                                                                          |
-| `chamfer`             | ✅     | 2706.1.17 | ✅ chamfered edge 0 at 0.4                                                                                                                                                                                                                                    | Chamfer edges: same three selectors as `fillet`                                                                                                                                                                                                                                                                                  |
-| `shell`               | ✅     | 2706.1.17 | ✅ removed the top face at a 0.25 cm wall                                                                                                                                                                                                                     | Hollow out a body; `face_selection` (top/bottom) is the face left **open**                                                                                                                                                                                                                                                       |
-| `mirror`              | ✅     | 2706.1.17 | ✅ mirrored a body across yz                                                                                                                                                                                                                                  | Mirror a body across a plane                                                                                                                                                                                                                                                                                                     |
-| `create_hole`         | ✅     | 2706.1.17 | ✅ cut a 1 cm hole 3 cm deep into a box's top face                                                                                                                                                                                                            | Hole feature on a body face                                                                                                                                                                                                                                                                                                      |
-| `rectangular_pattern` | ✅     | 2706.1.17 | ✅ copied a body 2x1 at 8 cm X spacing                                                                                                                                                                                                                        | Pattern in rows and columns                                                                                                                                                                                                                                                                                                      |
-| `circular_pattern`    | ✅     | 2706.1.17 | ✅ three copies about z                                                                                                                                                                                                                                       | Pattern around an axis                                                                                                                                                                                                                                                                                                           |
-| `create_thread`       | ✅     | 2706.1.17 | ✅ cut an M10x1.5 6g thread on a Ø10 mm cylinder's lateral face                                                                                                                                                                                               | Add threads (cosmetic or modeled). **Refuses** a designation that does not match the face - Fusion would resize the body to it (an `M6x1` thread on a 20 mm shaft leaves a 5.88 mm one) - and names the thread that fits; `allow_resize=true` accepts the resize. `thread_class` defaults to 6H internal / 6g external (ISO 965) |
-| `draft_faces`         | ✅     | 2706.1.17 | ✅ drafted a body's vertical faces by 2 deg                                                                                                                                                                                                                   | Draft/taper faces for mold release                                                                                                                                                                                                                                                                                               |
-| `split_body`          | ✅     | 2706.1.17 | ✅ split a body across xz                                                                                                                                                                                                                                     | Split a body using a plane                                                                                                                                                                                                                                                                                                       |
-| `split_face`          | ✅     | 2706.1.17 | ✅ split face 0 with the yz plane                                                                                                                                                                                                                             | Split faces of a body                                                                                                                                                                                                                                                                                                            |
-| `offset_faces`        | ✅     | 2706.1.17 | ✅ ran with distance 0 and its `deltas` counted a surface body                                                                                                                                                                                                | Push/pull faces by a distance                                                                                                                                                                                                                                                                                                    |
-| `scale_body`          | ✅     | 2706.1.17 | ✅ `Scale1` about (1,2,3) at 1.5x                                                                                                                                                                                                                             | Scale uniformly or non-uniformly about `anchor_*`. The anchor is a *reference*: it becomes a sketch point in a hidden reference sketch (named in the reply), because Fusion refuses a bare coordinate with `3 : invalid ref point`                                                                                               |
-| `suppress_feature`    | ✅     | 2706.1.17 | ✅ suppressed `Hole1`                                                                                                                                                                                                                                         | Suppress a timeline feature                                                                                                                                                                                                                                                                                                      |
-| `unsuppress_feature`  | ✅     | 2706.1.17 | ✅ restored `Hole1`                                                                                                                                                                                                                                           | Re-enable a suppressed feature                                                                                                                                                                                                                                                                                                   |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `extrude` | ✅ cut a 15.7 g void from a box | 2706.1.17 | Extrude a sketch profile; `target_body` limits a cut/join/intersect |
+| `revolve` | ✅ revolved a 2x4 cm rectangle 360 deg<br>❌ axis out of the sketch plane — refused as `AXIS_OUT_OF_PLANE`: the axis left the profile's sketch plane, so Fusion never saw the call (2706.1.17) | 2706.1.17 | Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect |
+| `sweep` | ✅ swept a circle on xz along a line on xy | 2706.1.17 | Sweep a profile along a path; `target_body` limits a cut/join/intersect |
+| `loft` | ✅ lofted a square at z=0 to a circle at z=10 | 2706.1.17 | Loft between two or more profiles; `target_body` limits a cut/join/intersect |
+| `fillet` | ✅ filleted the four top edges at r=0.3<br>❌ radius above half an edge — `3 : Fillet1 / Compute Failed // ASM_BL_SETBACK_TOO_LARGE -   The fillet/chamfer could not be created where edges meet at a corner.` — `radius=50` on a 10 cm box, 2706.1.17 (#191) | 2706.1.17 | Round edges: all/top/bottom/vertical, or `edge_indices` / `edge_points` |
+| `chamfer` | ✅ chamfered edge 0 at 0.4 | 2706.1.17 | Chamfer edges: same three selectors as `fillet` |
+| `shell` | ✅ removed the top face at a 0.25 cm wall | 2706.1.17 | Hollow out a body; `face_selection` (top/bottom) is the face left **open** |
+| `mirror` | ✅ mirrored a body across yz | 2706.1.17 | Mirror a body across a plane |
+| `create_hole` | ✅ cut a 1 cm hole 3 cm deep into a box's top face | 2706.1.17 | Hole feature on a body face |
+| `rectangular_pattern` | ✅ copied a body 2x1 at 8 cm X spacing | 2706.1.17 | Pattern in rows and columns |
+| `circular_pattern` | ✅ three copies about z | 2706.1.17 | Pattern around an axis |
+| `create_thread` | ✅ cut an M10x1.5 6g thread on a Ø10 mm cylinder's lateral face | 2706.1.17 | Add threads (cosmetic or modeled). **Refuses** a designation that does not match the face - Fusion would resize the body to it (an `M6x1` thread on a 20 mm shaft leaves a 5.88 mm one) - and names the thread that fits; `allow_resize=true` accepts the resize. `thread_class` defaults to 6H internal / 6g external (ISO 965) |
+| `draft_faces` | ✅ drafted a body's vertical faces by 2 deg | 2706.1.17 | Draft/taper faces for mold release |
+| `split_body` | ✅ split a body across xz | 2706.1.17 | Split a body using a plane |
+| `split_face` | ✅ split face 0 with the yz plane | 2706.1.17 | Split faces of a body |
+| `offset_faces` | ✅ ran with distance 0 and its `deltas` counted a surface body | 2706.1.17 | Push/pull faces by a distance |
+| `scale_body` | ✅ `Scale1` about (1,2,3) at 1.5x | 2706.1.17 | Scale uniformly or non-uniformly about `anchor_*`. The anchor is a *reference*: it becomes a sketch point in a hidden reference sketch (named in the reply), because Fusion refuses a bare coordinate with `3 : invalid ref point` |
+| `suppress_feature` | ✅ suppressed `Hole1` | 2706.1.17 | Suppress a timeline feature |
+| `unsuppress_feature` | ✅ restored `Hole1` | 2706.1.17 | Re-enable a suppressed feature |
 
 <details><summary>Record</summary>
 
@@ -337,13 +337,13 @@ what a selection returns.
 
 ## Body Operations
 
-| Tool                | Tested | Build     | Use cases                                                      | Description                                               |
-| ------------------- | ------ | --------- | -------------------------------------------------------------- | --------------------------------------------------------- |
-| `move_body`         | ✅     | 2706.1.17 | ✅ moved a body and the root bbox followed, measured (#157)    | Translate a body by (x, y, z)                             |
-| `rename_body`       | ✅     | 2706.1.17 | ✅ renamed a body, reporting `old_name` and `new_name` (#157)  | Rename a body (searches root and all components)          |
-| `boolean_operation` | ✅     | 2706.1.17 | ✅ joined `ParaBox` into `Body1`                               | Join/cut/intersect two bodies; `keep_tool` keeps the tool |
-| `delete_all`        | ✅     | 2706.1.17 | ✅ swept a sketch-only design and reported what it removed     | Clear the design                                          |
-| `undo`              | ✅     | 2706.1.17 | ✅ stepped a parametric timeline back, `verified: true` (#157) | Step back one timeline feature (verified; see note)       |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `move_body` | ✅ moved a body and the root bbox followed, measured (#157) | 2706.1.17 | Translate a body by (x, y, z) |
+| `rename_body` | ✅ renamed a body, reporting `old_name` and `new_name` (#157) | 2706.1.17 | Rename a body (searches root and all components) |
+| `boolean_operation` | ✅ joined `ParaBox` into `Body1` | 2706.1.17 | Join/cut/intersect two bodies; `keep_tool` keeps the tool |
+| `delete_all` | ✅ swept a sketch-only design and reported what it removed | 2706.1.17 | Clear the design |
+| `undo` | ✅ stepped a parametric timeline back, `verified: true` (#157) | 2706.1.17 | Step back one timeline feature (verified; see note) |
 
 <details><summary>Record</summary>
 
@@ -366,13 +366,13 @@ reported what it removed (#157)
 
 ## Direct Primitives
 
-| Tool                    | Tested | Build     | Use cases                                                | Description                                                                                                                                                                                       |
-| ----------------------- | ------ | --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_box`            | ✅     | 2706.1.17 | ✅ reported `deltas` body_count 0 -> 1 and 502.4 g       | Box (via TemporaryBRepManager, history-less), centred on `center_x`/`center_y`/`center_z`: it spans half its size either side of that point on every axis                                         |
-| `create_box_parametric` | ✅     | 2706.1.17 | ✅ reported `deltas` body_count 0 -> 1 and 62.8 g (#157) | History-based box: sketch rectangle + dimensions + extrude. `length`/`width`/`height` accept numbers (cm) or string expressions referencing User Parameters (e.g. `"boxL"`, `"outer - 2*wall_t"`) |
-| `create_cylinder`       | ✅     | 2706.1.17 | ✅ `body_count` 1 -> 2 for R0.5 x 3 cm at (10,0,0)       | Cylinder                                                                                                                                                                                          |
-| `create_sphere`         | ✅     | 2706.1.17 | ✅ `body_count` 1 -> 2 for R3 at (30,0,0)                | Sphere                                                                                                                                                                                            |
-| `create_torus`          | ✅     | 2706.1.17 | ✅ `body_count` 2 -> 3 for major 4 / minor 1 at (50,0,0) | Torus                                                                                                                                                                                             |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `create_box` | ✅ reported `deltas` body_count 0 -> 1 and 502.4 g | 2706.1.17 | Box (via TemporaryBRepManager, history-less), centred on `center_x`/`center_y`/`center_z`: it spans half its size either side of that point on every axis |
+| `create_box_parametric` | ✅ reported `deltas` body_count 0 -> 1 and 62.8 g (#157) | 2706.1.17 | History-based box: sketch rectangle + dimensions + extrude. `length`/`width`/`height` accept numbers (cm) or string expressions referencing User Parameters (e.g. `"boxL"`, `"outer - 2*wall_t"`) |
+| `create_cylinder` | ✅ `body_count` 1 -> 2 for R0.5 x 3 cm at (10,0,0) | 2706.1.17 | Cylinder |
+| `create_sphere` | ✅ `body_count` 1 -> 2 for R3 at (30,0,0) | 2706.1.17 | Sphere |
+| `create_torus` | ✅ `body_count` 2 -> 3 for major 4 / minor 1 at (50,0,0) | 2706.1.17 | Torus |
 
 <details><summary>Record</summary>
 
@@ -395,13 +395,13 @@ minor 1 at (50,0,0)
 
 ## Surface Operations
 
-| Tool              | Tested | Build     | Use cases                                                    | Description                                                                                                                                                                                                                                                                                 |
-| ----------------- | ------ | --------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `patch_surface`   | ✅     | 2706.1.17 | ✅ created a surface body, body_count +1 (#157)              | Create a patch surface from a sketch profile. `continuity` applies to B-Rep edge boundaries and is ignored for sketch curves, which is this tool's only accepted boundary                                                                                                                   |
-| `stitch_surfaces` | ✅     | 2706.1.17 | ✅ stitched a patch with the surface ruled off its edge      | Stitch surface bodies into one                                                                                                                                                                                                                                                              |
-| `thicken_surface` | ✅     | 2706.1.17 | ✅ thickened the stitched surface by 0.2 cm                  | Thicken a surface into a solid                                                                                                                                                                                                                                                              |
-| `ruled_surface`   | ✅     | 2706.1.17 | ✅ ruled 1 cm off a patch's edge                             | Ruled surface from a **free** edge — a sheet body's boundary. A solid's edge is shared by two faces and Fusion refuses it (`invalid free edge`); patch or stitch to a surface body first                                                                                                    |
-| `trim_surface`    | ✅     | 2706.1.17 | ✅ trimmed a surface with a plane and shrank the bbox (#157) | Trim a surface with a body or a base plane. `keep_cells` lists the cells that survive; every other cell is removed. Fusion offers no side to name - a trimmed patch's cells all report a zero centroid - so the indices are the caller's choice, and the refusal reports how many there are |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `patch_surface` | ✅ created a surface body, body_count +1 (#157) | 2706.1.17 | Create a patch surface from a sketch profile. `continuity` applies to B-Rep edge boundaries and is ignored for sketch curves, which is this tool's only accepted boundary |
+| `stitch_surfaces` | ✅ stitched a patch with the surface ruled off its edge | 2706.1.17 | Stitch surface bodies into one |
+| `thicken_surface` | ✅ thickened the stitched surface by 0.2 cm | 2706.1.17 | Thicken a surface into a solid |
+| `ruled_surface` | ✅ ruled 1 cm off a patch's edge | 2706.1.17 | Ruled surface from a **free** edge — a sheet body's boundary. A solid's edge is shared by two faces and Fusion refuses it (`invalid free edge`); patch or stitch to a surface body first |
+| `trim_surface` | ✅ trimmed a surface with a plane and shrank the bbox (#157) | 2706.1.17 | Trim a surface with a body or a base plane. `keep_cells` lists the cells that survive; every other cell is removed. Fusion offers no side to name - a trimmed patch's cells all report a zero centroid - so the indices are the caller's choice, and the refusal reports how many there are |
 
 <details><summary>Record</summary>
 
@@ -424,12 +424,12 @@ shrank the bbox (#157)
 
 ## Sheet Metal
 
-| Tool            | Tested | Build     | Use cases                                               | Description                                                                                                                                                                         |
-| --------------- | ------ | --------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_flange` | ✅     | 2706.1.17 | ✅ a 2 cm, 90 deg edge flange on a sheet-metal body     | Create an edge flange. `distance` is the flange length; `bend_radius_override` applies to this flange only                                                                          |
-| `create_bend`   | ✅     | 2706.1.17 | ✅ a 90 deg fold along a sketch line on the bottom face | Fold along a sketch line. `stationary_face_index` is the face that stays fixed - a wrong one bends the part the wrong way; `line_position` is where the line sits in the flat state |
-| `flat_pattern`  | ✅     | 2706.1.17 | ✅ `FlatPattern1` from the largest planar face          | Create flat pattern, pinned on the body's largest planar face (its top or bottom)                                                                                                   |
-| `unfold`        | ✅     | 2706.1.17 | ✅ `Unfold1` over every bend                            | Unfold specific bends, or every one; pinned on the same largest planar face                                                                                                         |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `create_flange` | ✅ a 2 cm, 90 deg edge flange on a sheet-metal body | 2706.1.17 | Create an edge flange. `distance` is the flange length; `bend_radius_override` applies to this flange only |
+| `create_bend` | ✅ a 90 deg fold along a sketch line on the bottom face | 2706.1.17 | Fold along a sketch line. `stationary_face_index` is the face that stays fixed - a wrong one bends the part the wrong way; `line_position` is where the line sits in the flat state |
+| `flat_pattern` | ✅ `FlatPattern1` from the largest planar face | 2706.1.17 | Create flat pattern, pinned on the body's largest planar face (its top or bottom) |
+| `unfold` | ✅ `Unfold1` over every bend | 2706.1.17 | Unfold specific bends, or every one; pinned on the same largest planar face |
 
 <details><summary>Record</summary>
 
@@ -452,11 +452,11 @@ which Fusion refuses with `a side face may have been selected`
 
 ## Construction Geometry
 
-| Tool                        | Tested | Build     | Use cases                                                      | Description                                                                                               |
-| --------------------------- | ------ | --------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `create_construction_plane` | ✅     | 2706.1.17 | ✅ built a plane (`Plane1`, then `Plane2` for `edge_name="Y"`) | Offset, angle, midplane, 3-point, tangent (`body_name` + `face_index`; `angle` + `plane`, or `point_one`) |
-| `create_construction_axis`  | ✅     | 2706.1.17 | ✅ `perpendicular_at_point` on face 0 of a box                 | Two-point, intersection, edge, perpendicular (`face_index` + `point_one`)                                 |
-| `create_ucs`                | ✅     | 2706.1.17 | ✅ built `UCS1` at (3,2,1) with 30 deg about z                 | **(2026+, preview API)** User Coordinate System at a point with optional rotation                         |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `create_construction_plane` | ✅ built a plane (`Plane1`, then `Plane2` for `edge_name="Y"`) | 2706.1.17 | Offset, angle, midplane, 3-point, tangent (`body_name` + `face_index`; `angle` + `plane`, or `point_one`) |
+| `create_construction_axis` | ✅ `perpendicular_at_point` on face 0 of a box | 2706.1.17 | Two-point, intersection, edge, perpendicular (`face_index` + `point_one`) |
+| `create_ucs` | ✅ built `UCS1` at (3,2,1) with 30 deg about z | 2706.1.17 | **(2026+, preview API)** User Coordinate System at a point with optional rotation |
 
 <details><summary>Record</summary>
 
@@ -501,13 +501,13 @@ Passing both is refused from the parameters alone, so real and mock mode answer 
 
 ## Assembly
 
-| Tool                    | Tested | Build     | Use cases                                             | Description                                                         |
-| ----------------------- | ------ | --------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
-| `create_component`      | ✅     | 2706.1.17 | ✅ created `C1`                                       | Create a sub-assembly component                                     |
-| `add_joint`             | ✅     | 2706.1.17 | ✅ a revolute joint from two Ø10 mm cylindrical faces | Joint between two components                                        |
-| `set_joint_value`       | ✅     | 2706.1.17 | ✅ drove `Revolute 1` to 45 deg                       | Drive a joint and read the value back (angles in deg, slides in cm) |
-| `create_as_built_joint` | ✅     | 2706.1.17 | ✅ a rigid as-built joint between two components      | Joint from current positions                                        |
-| `create_rigid_group`    | ✅     | 2706.1.17 | ✅ grouped two components                             | Lock components together                                            |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `create_component` | ✅ created `C1` | 2706.1.17 | Create a sub-assembly component |
+| `add_joint` | ✅ a revolute joint from two Ø10 mm cylindrical faces | 2706.1.17 | Joint between two components |
+| `set_joint_value` | ✅ drove `Revolute 1` to 45 deg | 2706.1.17 | Drive a joint and read the value back (angles in deg, slides in cm) |
+| `create_as_built_joint` | ✅ a rigid as-built joint between two components | 2706.1.17 | Joint from current positions |
+| `create_rigid_group` | ✅ grouped two components | 2706.1.17 | Lock components together |
 
 <details><summary>Record</summary>
 
@@ -579,14 +579,14 @@ Every `add_joint` result carries the measurements behind that:
 
 ## Inspection & Analysis
 
-| Tool                      | Tested | Build     | Use cases                                                      | Description                                                                                                             |
-| ------------------------- | ------ | --------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `measure_distance`        | ✅     | 2706.1.17 | ✅ measured 1.0 cm between two points given as `x,y,z` strings | Minimum distance between entities                                                                                       |
-| `measure_angle`           | ✅     | 2706.1.17 | ✅ answered 90.0 deg between face 0 of two boxes               | Angle between entities                                                                                                  |
-| `get_physical_properties` | ✅     | 2706.1.17 | ✅ answered mass, volume, area, density and center of mass     | Mass, volume, area, center of mass                                                                                      |
-| `create_section_analysis` | ✅     | 2706.1.17 | ✅ `Section1` on xz at offset 2                                | Section plane through model                                                                                             |
-| `check_interference`      | ✅     | 2706.1.17 | ✅ reported one interference of 32.0 cm3                       | Detect collisions between components                                                                                    |
-| `compare_meshes`          | ✅     | 2706.1.17 | ✅ compared `block` with `block (1)`                           | **(2026+)** Deviation statistics between two mesh bodies (min/max/mean/RMS, cm) — e.g. validate against a reference STL |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `measure_distance` | ✅ measured 1.0 cm between two points given as `x,y,z` strings | 2706.1.17 | Minimum distance between entities |
+| `measure_angle` | ✅ answered 90.0 deg between face 0 of two boxes | 2706.1.17 | Angle between entities |
+| `get_physical_properties` | ✅ answered mass, volume, area, density and center of mass | 2706.1.17 | Mass, volume, area, center of mass |
+| `create_section_analysis` | ✅ `Section1` on xz at offset 2 | 2706.1.17 | Section plane through model |
+| `check_interference` | ✅ reported one interference of 32.0 cm3 | 2706.1.17 | Detect collisions between components |
+| `compare_meshes` | ✅ compared `block` with `block (1)` | 2706.1.17 | **(2026+)** Deviation statistics between two mesh bodies (min/max/mean/RMS, cm) — e.g. validate against a reference STL |
 
 <details><summary>Record</summary>
 
@@ -613,10 +613,10 @@ the same STL imported twice: 20 nodes, every deviation 0.0
 
 ## Appearance
 
-| Tool             | Tested | Build     | Use cases                                                   | Description                                               |
-| ---------------- | ------ | --------- | ----------------------------------------------------------- | --------------------------------------------------------- |
-| `set_appearance` | ✅     | 2706.1.17 | ✅ applied `Steel - Satin` to a body                        | Assign material appearance from library                   |
-| `set_color`      | ✅     | 2706.1.17 | ✅ answered `ok` with identical deltas and no no-op warning | **(2026+)** Assign a flat RGB color (+ opacity) to a body |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `set_appearance` | ✅ applied `Steel - Satin` to a body | 2706.1.17 | Assign material appearance from library |
+| `set_color` | ✅ answered `ok` with identical deltas and no no-op warning | 2706.1.17 | **(2026+)** Assign a flat RGB color (+ opacity) to a body |
 
 <details><summary>Record</summary>
 
@@ -630,12 +630,12 @@ no no-op warning (#157)
 
 ## Parameters
 
-| Tool               | Tested | Build     | Use cases                                          | Description              |
-| ------------------ | ------ | --------- | -------------------------------------------------- | ------------------------ |
-| `get_parameters`   | ✅     | 2706.1.17 | ✅ answered `count: 0` and an empty parameter list | List all user parameters |
-| `create_parameter` | ✅     | 2706.1.17 | ✅ created `plate_width` at 42 mm                  | Create a new parameter   |
-| `set_parameter`    | ✅     | 2706.1.17 | ✅ drove `plate_width` 42 -> 55                    | Update a parameter value |
-| `delete_parameter` | ✅     | 2706.1.17 | ✅ deleted `plate_width`                           | Remove a parameter       |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `get_parameters` | ✅ answered `count: 0` and an empty parameter list | 2706.1.17 | List all user parameters |
+| `create_parameter` | ✅ created `plate_width` at 42 mm | 2706.1.17 | Create a new parameter |
+| `set_parameter` | ✅ drove `plate_width` 42 -> 55 | 2706.1.17 | Update a parameter value |
+| `delete_parameter` | ✅ deleted `plate_width` | 2706.1.17 | Remove a parameter |
 
 <details><summary>Record</summary>
 
@@ -655,14 +655,14 @@ parameter list
 
 ## Import / Export
 
-| Tool                | Tested | Build     | Use cases                                                     | Description                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | ------ | --------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import_mesh`       | ✅     | 2706.1.17 | ✅ imported `block.stl` twice as mesh bodies                  | Import STL/OBJ/3MF as mesh body via `MeshBodies.add()`. Unit-aware (`mm`/`cm`/`m`/`in`/`ft`). Returns the mesh name and bounding box                                                                                                                                                                                                |
-| `export_stl`        | ✅     | 2706.1.17 | ✅ wrote a 10x10x10 cm body to `block.stl`                    | Export body as STL (supports bodies inside components)                                                                                                                                                                                                                                                                              |
-| `export_step`       | ✅     | 2706.1.17 | ✅ wrote `one.step` (8,941 bytes) for a single-body component | Export as STEP. Fusion's factory takes a **Component**, not a body (`3 : invlid argument geometry`), so this writes the component that owns the named body and the reply says `scope: component`, names it and counts `bodies_in_component`; a component holding more than one body carries a `note`. Use `export_stl` for one body |
-| `export_f3d`        | ✅     | 2706.1.17 | ✅ wrote the design to `design.f3d`                           | Export design as Fusion archive                                                                                                                                                                                                                                                                                                     |
-| `export_view_sheet` | ✅     | 2706.1.17 | ✅ wrote an HTML sheet and the `iso`+`front` PNGs             | Export multi-view PNG sheet (iso/front/top/right) for visual inspection, plus a shareable HTML sheet                                                                                                                                                                                                                                |
-| `export`            | ✅     | 2706.1.17 | ✅ `format: stl` exported a body                              | Unified dispatcher — routes to `export_stl`/`export_step`/`export_f3d` based on explicit `format` or file-extension inference                                                                                                                                                                                                       |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `import_mesh` | ✅ imported `block.stl` twice as mesh bodies | 2706.1.17 | Import STL/OBJ/3MF as mesh body via `MeshBodies.add()`. Unit-aware (`mm`/`cm`/`m`/`in`/`ft`). Returns the mesh name and bounding box |
+| `export_stl` | ✅ wrote a 10x10x10 cm body to `block.stl` | 2706.1.17 | Export body as STL (supports bodies inside components) |
+| `export_step` | ✅ wrote `one.step` (8,941 bytes) for a single-body component | 2706.1.17 | Export as STEP. Fusion's factory takes a **Component**, not a body (`3 : invlid argument geometry`), so this writes the component that owns the named body and the reply says `scope: component`, names it and counts `bodies_in_component`; a component holding more than one body carries a `note`. Use `export_stl` for one body |
+| `export_f3d` | ✅ wrote the design to `design.f3d` | 2706.1.17 | Export design as Fusion archive |
+| `export_view_sheet` | ✅ wrote an HTML sheet and the `iso`+`front` PNGs | 2706.1.17 | Export multi-view PNG sheet (iso/front/top/right) for visual inspection, plus a shareable HTML sheet |
+| `export` | ✅ `format: stl` exported a body | 2706.1.17 | Unified dispatcher — routes to `export_stl`/`export_step`/`export_f3d` based on explicit `format` or file-extension inference |
 
 <details><summary>Record</summary>
 
@@ -693,15 +693,15 @@ does
 
 ## CAM / Manufacturing
 
-| Tool                     | Tested | Build     | Use cases                                                                                                                                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------ | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cam_create_setup`       | ✅     | 2706.1.17 | ✅ created `Setup1` over a body with relative-box stock offsets                                                                                                         | Create a manufacturing setup (milling/turning/cutting); applies stock mode/offsets                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `cam_create_operation`   | ✅     | 2706.1.17 | ✅ aimed a `face` operation through its `stockContours`<br>❌ no tool selected — `hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17) | Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the six strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
-| `cam_generate_toolpath`  | ✅     | 2706.1.17 | ✅ answered `generated: true` for a `face` operation                                                                                                                    | Generate toolpaths for operations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `cam_post_process`       | ✅     | 2706.1.17 | ✅ posted the `face` operation `Face1`                                                                                                                                  | Post-process to G-code — pass a full `.cps` path (cloud-post builds don't ship local posts). `program_number` (default 1001) is what the post reads as its program name: a post that sets `programNameIsInteger` parses it, and the setup's name parsed to `NaN`, failing every post of the setup                                                                                                                                                                                                                      |
-| `cam_list_setups`        | ✅     | 2706.1.17 | ✅ answered `count: 0` on a design with no CAM setups                                                                                                                   | List all manufacturing setups                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `cam_list_operations`    | ✅     | 2706.1.17 | ✅ answered the one `Face1` operation                                                                                                                                   | List operations in a setup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `cam_get_operation_info` | ✅     | 2706.1.17 | ✅ answered `is_valid: true` and `has_toolpath: true`                                                                                                                   | Get operation details (strategy, tool, parameters)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `cam_create_setup` | ✅ created `Setup1` over a body with relative-box stock offsets | 2706.1.17 | Create a manufacturing setup (milling/turning/cutting); applies stock mode/offsets |
+| `cam_create_operation` | ✅ aimed a `face` operation through its `stockContours`<br>❌ no tool selected — `hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17) | 2706.1.17 | Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the six strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
+| `cam_generate_toolpath` | ✅ answered `generated: true` for a `face` operation | 2706.1.17 | Generate toolpaths for operations |
+| `cam_post_process` | ✅ posted the `face` operation `Face1` | 2706.1.17 | Post-process to G-code — pass a full `.cps` path (cloud-post builds don't ship local posts). `program_number` (default 1001) is what the post reads as its program name: a post that sets `programNameIsInteger` parses it, and the setup's name parsed to `NaN`, failing every post of the setup |
+| `cam_list_setups` | ✅ answered `count: 0` on a design with no CAM setups | 2706.1.17 | List all manufacturing setups |
+| `cam_list_operations` | ✅ answered the one `Face1` operation | 2706.1.17 | List operations in a setup |
+| `cam_get_operation_info` | ✅ answered `is_valid: true` and `has_toolpath: true` | 2706.1.17 | Get operation details (strategy, tool, parameters) |
 
 <details><summary>Record</summary>
 
@@ -774,9 +774,9 @@ and `Operation.tool` takes the result without the library count changing.
 
 ## Code Execution
 
-| Tool           | Tested | Build     | Use cases       | Description                                                                                                                                                         |
-| -------------- | ------ | --------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `execute_code` | ✅     | 2706.1.17 | ✅ ran a script | Run arbitrary Python in Fusion (REPL-style); `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `execute_code` | ✅ ran a script | 2706.1.17 | Run arbitrary Python in Fusion (REPL-style); `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
 
 <details><summary>Record</summary>
 
@@ -787,9 +787,9 @@ the snapshot warning (#157)
 
 ## Perception
 
-| Tool          | Tested | Build     | Use cases         | Description                                                                                                                    |
-| ------------- | ------ | --------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `render_view` | ✅     | 2706.1.17 | ✅ returned a PNG | Capture the active viewport as PNG (optional camera preset: iso/front/top/...). Returns an image block for visual verification |
+| Tool | Use cases | Fusion360 version | Description |
+| ---- | ---- | ---- | ---- |
+| `render_view` | ✅ returned a PNG | 2706.1.17 | Capture the active viewport as PNG (optional camera preset: iso/front/top/...). Returns an image block for visual verification |
 
 <details><summary>Record</summary>
 
@@ -800,9 +800,9 @@ the snapshot warning (#157)
 
 ## Diagnostics
 
-| Tool           | Tested | Build  | Use cases                                                                                                                       | Description                                                                                                                                                                                                                                                                                                                             |
-| -------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `report_issue` | ✅     | 0.11.1 | ✅ filed via `gh` and `GITHUB_TOKEN`, and degraded to the form<br>✅ via `gh`<br>✅ via `GITHUB_TOKEN`<br>✅ neither credential | File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field |
+| Tool | Use cases | fusion360-mcp-server version | Description |
+| ---- | ---- | ---- | ---- |
+| `report_issue` | ✅ filed via `gh` and `GITHUB_TOKEN`, and degraded to the form<br>✅ via `gh`<br>✅ via `GITHUB_TOKEN`<br>✅ neither credential | 0.11.1 | File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field |
 
 <details><summary>Record</summary>
 
