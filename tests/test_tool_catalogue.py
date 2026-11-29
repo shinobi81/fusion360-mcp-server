@@ -81,6 +81,37 @@ class TestValidate:
 
         assert any("duplicate" in error for error in errors), errors
 
+    def test_a_group_that_is_not_a_name_is_an_error_not_a_crash(self):
+        errors = validate(_catalog(group=["Features"]), {"fillet"})
+
+        assert any("group ['Features'] is not declared" in error for error in errors), (
+            errors
+        )
+
+    def test_an_order_that_is_not_a_whole_number_is_an_error(self):
+        errors = validate(_catalog(order="5"), {"fillet"})
+
+        assert any(
+            "order is '5'" in error and "whole number" in error for error in errors
+        ), errors
+
+    def test_two_entries_sharing_an_order_in_a_group_are_an_error(self):
+        catalog = _catalog()
+        catalog["tools"].append(
+            {
+                "tool": "chamfer",
+                "group": "Features",
+                "order": 5,
+                "cases": [{"case": "one edge", "tested": False, "note": "not run"}],
+            }
+        )
+
+        errors = validate(catalog, {"fillet", "chamfer"})
+
+        assert any(
+            "order 5 in 'Features' is already fillet's" in error for error in errors
+        ), errors
+
     def test_an_undeclared_group_is_an_error(self):
         errors = validate(_catalog(group="Nonsense"), {"fillet"})
 
@@ -101,6 +132,34 @@ class TestValidate:
         errors = validate(catalog, {"fillet"})
 
         assert any("control" in error for error in errors), errors
+
+    def test_a_tested_flag_that_is_not_a_bool_is_an_error(self):
+        catalog = _catalog()
+        catalog["tools"][0]["cases"][0]["tested"] = "true"
+
+        errors = validate(catalog, {"fillet"})
+
+        assert any(
+            "tested is 'true'" in error and "true or false" in error for error in errors
+        ), errors
+
+    def test_a_date_that_is_not_iso_shaped_is_an_error(self):
+        catalog = _catalog()
+        catalog["tools"][0]["cases"][0]["date"] = "2026-11-2"
+
+        errors = validate(catalog, {"fillet"})
+
+        assert any("needs a date as YYYY-MM-DD" in error for error in errors), errors
+
+    def test_a_build_with_no_point_release_is_an_error(self):
+        catalog = _catalog()
+        catalog["tools"][0]["cases"][0]["build"] = "2706"
+
+        errors = validate(catalog, {"fillet"})
+
+        assert any(
+            "needs the Fusion build as 2706.1.17" in error for error in errors
+        ), errors
 
     def test_a_group_the_document_does_not_have_is_named(self):
         catalog = _catalog()

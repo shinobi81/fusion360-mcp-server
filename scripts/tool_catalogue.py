@@ -146,7 +146,9 @@ def validate(catalog: dict, tool_names: set[str]) -> list[str]:
     rows: dict[tuple[object, object], str] = {}
     for name, entry in zip(names, entries, strict=True):
         group = entry.get("group")
-        if group not in declared:
+        # ``declared`` is keyed by name, so a hand-typed list or object would raise
+        # ``TypeError: unhashable type`` there instead of being reported.
+        if not isinstance(group, str) or group not in declared:
             problems.append(
                 f"{name}: group {group!r} is not declared in the catalogue's groups"
             )
