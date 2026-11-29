@@ -37,7 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -641,7 +641,6 @@ def file_issue(
     url: str,
     run: Callable[[list[str]], RunResult] | None = None,
     post: Callable[[str, dict[str, Any], str], PostResult] | None = None,
-    env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """File one issue: ``gh`` if it is installed and authenticated, then a token.
 
@@ -652,11 +651,11 @@ def file_issue(
     Each credential gets one attempt and only one: a ``gh create`` that failed must not
     be retried through the token, since a network error is not a reason to file the same
     issue twice. ``run`` and ``post`` are the seams — no test shells out or opens a
-    socket — and ``env`` defaults to this process's environment.
+    socket. The token comes from this process's environment, the same place ``_repo``
+    reads the repository from, so one call cannot mix two environments.
     """
     run = _run if run is None else run
     post = _post if post is None else post
-    environment = os.environ if env is None else env
 
     gh_path = shutil.which("gh")
     if gh_path and _authenticated(run, gh_path):
@@ -690,7 +689,7 @@ def file_issue(
         said = _reason(completed.stderr or completed.stdout) or "gh said nothing"
         return _not_filed(f"gh could not file the issue: {said}", "gh", url)
 
-    token = environment.get("GH_TOKEN") or environment.get("GITHUB_TOKEN")
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         return _not_filed(_NO_CREDENTIALS, "none", url)
 

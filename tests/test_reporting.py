@@ -595,6 +595,7 @@ class TestFiling:
     LINK = "https://github.com/shinji/repo/issues/new?template=bug_report.yml"
 
     def test_gh_is_used_when_it_is_installed_and_authenticated(self, monkeypatch):
+        monkeypatch.setattr(reporting.shutil, "which", lambda _name: "/usr/bin/gh")
         calls = []
 
         def run(args):
@@ -738,31 +739,6 @@ class TestFiling:
 
         assert f"{home}/.config" not in result["reason"]
         assert "~/.config/gh/hosts.yml" in result["reason"]
-
-    def test_a_passed_environment_supplies_the_token(self, monkeypatch):
-        monkeypatch.setattr(reporting.shutil, "which", lambda _name: None)
-        monkeypatch.delenv("GH_TOKEN", raising=False)
-        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-        posted = []
-
-        def post(url, payload, token):
-            posted.append(token)
-            return 201, {
-                "html_url": "https://github.com/shinji/repo/issues/9",
-                "number": 9,
-            }
-
-        result = reporting.file_issue(
-            "shinji/repo",
-            title=self.TITLE,
-            body=self.BODY,
-            url=self.LINK,
-            post=post,
-            env={"GH_TOKEN": "from-env"},
-        )
-
-        assert result["filed"] is True
-        assert posted == ["from-env"]
 
     def test_a_gh_that_cannot_create_is_not_an_exception(self, monkeypatch):
         """A binary that answered auth status can still refuse to start."""
