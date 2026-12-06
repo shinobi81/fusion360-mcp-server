@@ -31,9 +31,10 @@ Three facts about the reply that every row here assumes, each measured on **2707
 All lengths are centimetres, all of it Fusion **2707.1.23**. Eight families are from one
 document, `verify-guide`; six were re-probed later in a second one, `verify-checks`, so
 each of those examples could print the check it names — their blocks open with the
-document's name. The families are in reading order, not probe order, so the masses step
-between sections instead of chaining. A block quotes the reply's figures, with `…` where
-a field is dropped, and a comment where a probe ran in between.
+document's name. The families are in reading order, not probe order, so a section that
+opens on the previous section's mass is continuing that probe chain rather than
+repeating it. A block quotes the reply's figures, with `…` where a field is dropped, and
+a comment where a probe ran in between.
 
 ## Family: new body
 
@@ -66,8 +67,7 @@ extrude OK  height: 2  operation: new_body
   deltas: body_count 0 → 1 (Δ+1)
           mass_g 0.000 → 188.400 (Δ+188.400)
           bbox_after max: [4.001, 3.001, 2.001]
-get_physical_properties Body1
-  mass: 0.1884  volume: 24.0  area: 52.0  density: 0.00785
+get_physical_properties Body1 → mass 0.1884  volume 24.0  area 52.0  density 0.00785  …
 ```
 
 4 × 3 × 2 = 24 cm³, and 24 × 7.85 = 188.4 g — the delta and the body agree once the
@@ -123,6 +123,10 @@ overlap when the two bodies overlapped, which is the case the example below meas
 | `sweep` (operation=join) | yes | `get_physical_properties` | mass up by the swept volume | `mass_g_delta` > 0 |
 | `loft` (operation=join) | yes | `get_physical_properties` | mass up between the sections | `mass_g_delta` > 0 |
 | `boolean_operation` (operation=join) | yes | `get_scene_info`, `get_physical_properties` | one body where there were two; mass unchanged, or down by the overlap | `body_count_delta` −1, `mass_g_delta` ≤ 0.000 |
+
+The four profile joins above grow the design by the profile's own volume, less whatever
+of it already lay inside the target — the same overlap caveat the boolean row carries,
+measured only for `boolean_operation`.
 
 ### Worked example — a 2×2×2 box joined into a shelled body, overlapping it
 
@@ -186,10 +190,12 @@ create_box OK              deltas: body_count 0 → 1, mass_g 0.000 → 188.400
 fillet OK  radius: 0.3  edges_count: 12
   deltas: mass_g 188.400 → 183.226 (Δ-5.174), body_count 1 → 1
 get_physical_properties Body1 → mass 0.183226  volume 23.34  area 47.26  …
-…  (later in the same document, on the 22.0 cm³ body the cut below leaves)
+…  (the intersect above ran in between and left this body alone: it is the 22.0 cm³
+one the cut leaves)
 chamfer OK  distance: 0.3  edges_count: 24
   deltas: mass_g 374.489 → 361.772 (Δ-12.717), body_count 4 → 4
 get_physical_properties Body4 → mass 0.159983  volume 20.38  …
+list_edges Body4   count: 24 → 96  (each chamfered edge became four)
 ```
 
 ## Family: shell
@@ -233,7 +239,9 @@ Fusion 2707.1.23  (document verify-checks)
 rectangular_pattern OK  x_count: 2  y_count: 1
   deltas: body_count 1 → 2 (Δ+1)
           mass_g 53.368 → 106.736 (Δ+53.368)
-          bbox_after max x: 2.001 → 7.002
+          bbox_after max x: 2.001 → 7.002   (the copy's box reads 0.001 past the 5 cm
+                                            spacing, as every box here reads 0.001
+                                            past its geometry)
 get_scene_info → bodies_count 2, each volume 6.798  area 70.47  …
 ```
 
@@ -312,7 +320,7 @@ split_face OK  feature_name: SplitFace1
   deltas: body_count 6 → 6, mass_g 197.171 → 197.171    (exempt: no warning either way)
 offset_faces OK  distance: 0.2
   deltas: body_count 6 → 7 (Δ+1), mass_g 197.171 → 197.171   ← a new sheet body
-list_faces Body5   count: 10 (a half-box reads 10 after its face split)
+list_faces Body5 → count 10 (a half-box reads 10 after its face split)  …
 draft_faces OK  angle: 2  face_count: 4
   deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7
 ```
@@ -332,7 +340,7 @@ inside the union box, and `move_body` is exempt for exactly that reason.
 ```text
 Fusion 2707.1.23
 move_body OK  translation: [0, 3, 0]
-  get_bounding_box   center: [20.0, 0.0, 0.5] → [20.0, 3.0, 0.5]
+  get_bounding_box   center: [20.0, 0.0, 0.5] → [20.0, 3.0, 0.5]  …
                      size:   [2.0, 2.0, 1.0]  (unchanged)
 scale_body OK  scale: 2  anchor: [0, 0, 0]
   deltas: mass_g 196.087 → 408.301 (Δ+212.214)
@@ -355,7 +363,7 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears, `volume` = sheet `area` × the thickness Fusion applied | `volume` and `area` on the new body |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's area × the thickness applied — 4× the argument in symmetric mode | `volume` on the new body; its `area` is the solid's, not the sheet's |
 | `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
@@ -371,7 +379,7 @@ would report the same pair. The sheet's `area` is the measurement.
 Fusion 2707.1.23
 patch_surface OK      deltas: body_count 7 → 8 (Δ+1), mass_g Δ+0.000
 thicken_surface OK    deltas: body_count 8 → 9 (Δ+1), mass_g 408.301 → 464.821 (Δ+56.520)
-get_scene_info        the new body: volume 7.200  area 27.6
+get_scene_info        the new body: volume 7.200  area 27.6  …
 trim_surface OK       kept_cells: [0]  cells: 1
   warning: nothing changed in the snapshot: …
 ruled_surface OK      deltas: body_count 9 → 10 (Δ+1), mass_g Δ+0.000
@@ -380,14 +388,14 @@ stitch_surfaces OK    deltas: body_count 10 → 9 (Δ-1), mass_g Δ+0.000
 
 A 3×3 patch, `thickness: 0.2`, `direction: symmetric` — and the solid that appeared is
 **0.80 cm** thick: `volume 7.200` over `area 27.6` is a 3×3×0.8 slab, which is 4× the
-argument. Read the volume, not the thickness you asked for. (Re-probed on a fresh
+argument. Read the volume, not the thickness you asked for. (Re-probed on a third, fresh
 document, where the box went from `z 4.999–5.001` to `z 4.599–5.401` and the volume and
 area came back identical.)
 
-A box read from the sketch is inflated by 0.001 cm per side — a 4×3×2 one reads
+A body's box reads 0.001 cm per side past its geometry — the extruded 4×3×2 one reads
 `[4.001, 3.001, 2.001]` — so `4.599–5.401` measures 0.802 while the volume says 0.800.
-A `create_box` body is built from its centre instead, so a 4-wide one reads `max x
-2.001`; the two shapes are not comparable edge for edge.
+A `create_box` body is centred rather than corner-anchored, so a 4-wide one reads
+`max x 2.001`; the two are not comparable edge for edge.
 
 ## Family: sheet metal
 
@@ -449,7 +457,7 @@ timeline, not the numbers.
 Fusion 2707.1.23
 suppress_feature   {"suppressed": True, "feature": "Fillet1"}
   deltas: mass_g 483.661 → 483.622 (Δ-0.039)   ← dependents, not the fillet
-get_timeline       Fillet1: is_suppressed: true, health: "suppressed"
+get_timeline       Fillet1: is_suppressed: true, health: "suppressed"  …
 unsuppress_feature deltas: mass_g 483.622 → 483.661 (Δ+0.039)
 delete_feature     Base Feature4: also_deleted: []
   timeline_count_before: 26 → timeline_count_after: 25
