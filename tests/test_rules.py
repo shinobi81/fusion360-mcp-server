@@ -1555,3 +1555,27 @@ def test_the_timeline_range_refusal_is_one_message_for_both_sides():
     assert refused["error_message"] == str(refusal)
     assert rules.timeline_position_refusal(3, 3) is None
     assert mock._timeline_position_error({"position": 3}, 3) is None
+
+
+@pytest.mark.parametrize("name", ["/Body1", "Sopra/", "/", "  ", "", None])
+def test_the_body_name_refusal_is_one_message_for_both_sides(name):
+    """A malformed qualifier is judged from the parameter alone.
+
+    ``_body_by_name`` is the one resolver every body command goes through, and mock
+    mode has no bodies to look up — so the half a caller can get wrong without the
+    design (an empty one either side of the separator) is refused before Fusion is
+    asked, and both modes say the same sentence.
+    """
+    refusal = rules.body_name_refusal({"body_name": name})
+    refused = mock._body_name_error({"body_name": name})
+
+    assert refusal is not None
+    assert refused is not None
+    assert refused["error_kind"] == refusal.error_kind
+    assert refused["error_message"] == str(refusal)
+
+
+@pytest.mark.parametrize("name", ["Body1", "Sopra/Body1", "Sopra/Body 1", "A/B/C"])
+def test_a_usable_body_name_is_not_refused(name):
+    assert rules.body_name_refusal({"body_name": name}) is None
+    assert mock._body_name_error({"body_name": name}) is None

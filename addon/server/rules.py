@@ -933,6 +933,36 @@ def body_name_required_refusal(params: Mapping[str, Any]) -> _hints.Refusal | No
     )
 
 
+def body_name_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a body name that cannot name anything earns, or None.
+
+    ``handler_base._resolve_body`` accepts ``"Component/Body"`` as well as a bare name,
+    and a qualifier with an empty half (``"/Body1"``, ``"Sopra/"``, ``"/"``) names no
+    component or no body whatever the design holds.  That is judged from the parameter
+    alone, so it is refused here and mock mode - which has no bodies to look up -
+    answers the same sentence instead of echoing a success.
+
+    A whitespace-only name is the empty name: it is what a caller sends when a template
+    left the field unset; it reads as a missing argument, not a malformed one.
+    """
+    if refusal := body_name_required_refusal(params):
+        return refusal
+    name = str(params.get("body_name") or "")
+    if not name.strip():
+        return body_name_required_refusal({"body_name": ""})
+    halves = name.split("/")
+    if len(halves) > 1 and not all(half.strip() for half in halves):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Body name '{name}' does not name a body: one side of '/' is empty",
+            hints=(
+                "Qualify it as 'Component/Body', with both halves filled in.",
+                "A bare body name works when no other component shares it.",
+            ),
+        )
+    return None
+
+
 def point3d_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """The refusal a point that is not three numbers earns, or None when all are.
 
