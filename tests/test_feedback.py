@@ -247,6 +247,9 @@ class TestMockForcedError:
 #: ``_body_by_name`` does; a refused call is not a mutation, so it carries no deltas
 #: and TestMockDeltas would fail on it for the right reason.
 _MUTATION_MOCK_NAMES = {
+    # ``execute_code``'s deltas depend on the script: a provably read-only one carries
+    # none (issue #209), so this sweep hands it one that may write.
+    "execute_code": {"code": "design.rootComponent.bRepBodies.item(0).name = 'x'"},
     "boolean_operation": {"target_body": "Body1", "tool_body": "Body2"},
     "set_appearance": {"target_name": "Body1"},
     "project_geometry": {"source_name": "Body1"},
@@ -449,7 +452,10 @@ class TestFormatResult:
         dropped the fields it does not know would leave an MCP caller with ``ok: true``
         and nothing else.  The envelope is mock's, so it also pins that mock's deltas
         meet the same judgement the add-in's do."""
-        out = _format_result("execute_code", mock_command("execute_code", {}))
+        # A script that may write: a read-only one carries no warning to render (#209).
+        out = _format_result(
+            "execute_code", mock_command("execute_code", {"code": "body.name = 'x'"})
+        )
 
         assert "warning: nothing changed in the snapshot: " in _text_of(out)
 

@@ -51,6 +51,8 @@ from ._rules import (
     point3d_refusal,
     rigid_group_size_refusal,
     rule_type_refusal,
+    script_may_write,
+    script_syntax_refusal,
     sketch_plane_z_note,
     surface_tool_refusal,
     symmetry_line_refusal,
@@ -178,6 +180,10 @@ def mock_command(command_type: str, params: dict[str, Any] | None = None) -> dic
         result["ok"]
         and command_type in _MUTATION_MOCKS
         and "deltas" not in result
+        # A script the add-in proves cannot write answers ``read_only`` and neither of
+        # the two keys below.  Answering them here would rehearse the noise issue #209
+        # removed, in the mode a caller rehearses in.
+        and not result.get("read_only")
         and command_type not in _NO_SYNTHETIC_DELTAS
     ):
         deltas = dict(
@@ -637,12 +643,21 @@ def _undo(_p: dict) -> dict:
 
 
 def _execute_code(p: dict) -> dict:
+    code = p.get("code", "")
     result = {
         "executed": True,
-        "code": p.get("code", ""),
+        "code": code,
         "result": "None",
         "output": "",
     }
+    # A script that will not parse is refused, as the add-in refuses it - not called
+    # read-only, and never answered ``ok: true``, the success an unattended run would
+    # act on.  ``read_only`` itself is a property of the script, not of the run, so mock
+    # answers it from the same rule and a rehearsal sees the key a real call sends.
+    if refusal := script_syntax_refusal(code):
+        return _refusal_error(refusal)
+    if not script_may_write(code):
+        result["read_only"] = True
     if p.get("checkpoint"):
         # Mock has no document to save; the shape is the handler's, and the reason is
         # mock's own rather than a fabricated "saved".

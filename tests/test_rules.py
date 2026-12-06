@@ -1610,3 +1610,99 @@ def test_a_doubled_separator_is_left_to_the_resolver():
 def test_a_usable_body_name_is_not_refused(name):
     assert rules.body_name_refusal({"body_name": name}) is None
     assert mock._body_name_error({"body_name": name}) is None
+
+
+#: Scripts that cannot modify a design, and the shapes that make one read-only.
+READ_ONLY_SCRIPTS = [
+    "design.rootComponent.bRepBodies.count",
+    "[(o.name, o.fullPathName) for o in design.rootComponent.allOccurrences]",
+    "[b.name for b in design.rootComponent.bRepBodies]",
+    "print(len(design.rootComponent.bRepBodies))",
+    "x = design.rootComponent.bRepBodies\nx.count",
+    "design.rootComponent.bRepBodies.item(0).name",
+    "getattr(design, 'designType')",
+    "[(k, v) for k, v in {'a': 1}.items()]",
+    "x = 1\ndel x",
+    "for b in design.rootComponent.bRepBodies:\n    print(b.name)",
+]
+
+#: Scripts that could write.  ``open`` writes a file, not a design, and the gate answers
+#: "may write" for anything it cannot classify - that is the conservative direction.
+MAY_WRITE_SCRIPTS = [
+    "body.name = 'x'",
+    "design.rootComponent.bRepBodies.item(0).name = 'x'",
+    "d = {}\nd['k'] = 1",
+    "del design.rootComponent.bRepBodies",
+    "feats.add(inp)",
+    "body.deleteMe()",
+    "app.documents.add(design.designType)",
+    "[b.deleteMe() for b in design.rootComponent.bRepBodies]",
+    "open('a.txt', 'w')",
+    # A store through an attribute needs no assignment statement: a ``for`` target is
+    # one too, and every call below is a read-only name.
+    "for design.rootComponent.bRepBodies.item(0).name in ['X']:\n    pass",
+    "setattr(design.rootComponent.bRepBodies.item(0), 'name', 'X')",
+    "exec(\"design.rootComponent.bRepBodies.item(0).name = 'X'\")",
+    # No trailing call: the Store inside the ``def`` is what this row isolates.
+    "def rename(b):\n    b.name = 'X'",
+]
+
+
+@pytest.mark.parametrize("code", READ_ONLY_SCRIPTS)
+def test_a_script_that_cannot_write_is_recognised_as_read_only(code):
+    assert rules.script_may_write(code) is False
+
+
+@pytest.mark.parametrize("code", MAY_WRITE_SCRIPTS)
+def test_a_script_that_could_write_is_not_called_read_only(code):
+    assert rules.script_may_write(code) is True
+
+
+def test_an_empty_script_is_read_only():
+    """Nothing to run cannot have written; ``ast.parse`` of "" is an empty module."""
+    assert rules.script_may_write("") is False
+
+
+def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence(
+    bound_handler,
+):
+    """Mock runs nothing, and answering ok for a script the add-in refuses is the
+    divergence ``MOCK_DIVERGENCES`` exists to prevent - so the refusal is shared."""
+    code = "def broken(:"
+
+    reply = mock.mock_command("execute_code", {"code": code})
+
+    # The add-in's sentence, not the rule's object: mock calls that rule too, so
+    # comparing against it would only say "mock agrees with itself".
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(FakeDesign()).execute_code(code)
+
+    assert raised.value.error_kind == "SCRIPT_ERROR"
+    assert reply["ok"] is False
+    assert reply["error_kind"] == "SCRIPT_ERROR"
+    assert reply["error_message"] == str(raised.value)
+
+
+def test_a_script_with_a_lone_nul_is_refused_rather_than_escaping():
+    """``ast.parse`` raises ValueError for it, not SyntaxError: uncaught, that was
+    ``UNKNOWN`` in real mode and an escaped exception in mock."""
+    refusal = rules.script_syntax_refusal("\x00")
+
+    assert refusal is not None
+    assert refusal.error_kind == "SCRIPT_ERROR"
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        # Absent, not False: the key means "this script cannot write", and a script the
+        # gate cannot prove read-only says nothing.
+        ("design.rootComponent.bRepBodies.item(0).name = 'x'", None),
+        ("design.rootComponent.bRepBodies.count", True),
+    ],
+)
+def test_the_add_in_and_mock_agree_on_read_only(code, expected):
+    """One rule, both modes: ``read_only`` describes the script, not the run."""
+    reply = mock.mock_command("execute_code", {"code": code})
+
+    assert reply.get("read_only") is expected

@@ -76,6 +76,9 @@ is visible without a render, and a mutation that left all three identical carrie
 `warning` saying so — the deltas are the evidence, the warning is the verdict. Twelve
 commands are exempt (`NO_OP_EXEMPT` in `addon/server/mutation_commands.py`), each for a
 reason: a cosmetic thread or a split face changes nothing those three numbers can see.
+`execute_code` is the one that can carry neither: a script `rules.script_may_write`
+proves cannot write answers `read_only: true`, and the dispatcher then takes no snapshot
+at all — a read wearing a mutation's warning is what teaches an agent to skip it.
 
 ## Sketch, timeline and undo semantics
 

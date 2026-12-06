@@ -589,7 +589,10 @@ TOOLS: list[dict] = [
         (
             "Run arbitrary Python in Fusion 360. "
             "The last expression's value is returned (REPL-style). "
-            "Pre-defined names: app, ui, design, component, adsk, math."
+            "Pre-defined names: app, ui, design, component, adsk, math. "
+            "A script the gate proves cannot write answers `read_only: true` and "
+            "carries no `deltas`/warning; the judgement is syntactic, so an unusual "
+            "read may still carry them."
         ),
         required=["code"],
         code={"type": "string"},
