@@ -161,26 +161,33 @@ def test_two_instances_of_one_component_are_refused_and_occurrence_names_reach_t
     assert handler._body_by_name("Housing:2/Body1").name == "Body1"
 
 
-def test_a_nested_occurrence_path_is_the_qualifier(bound_handler):
-    """Fusion names a nested occurrence by path, so the qualifier contains '/'.
+def test_a_nested_occurrence_is_addressed_by_its_path(bound_handler):
+    """Fusion's ``name`` is the leaf; ``fullPathName`` is what is unique.
 
-    The fake models the *name*, not the depth (``allOccurrences`` is one level), which
-    is what the resolver matches on: the longest left-hand side that names a component
-    wins, so ``Parent:1/Child:1/Body1`` reaches the body rather than reading
-    ``Parent:1`` as the component and ``Child:1/Body1`` as the body.
+    Measured on 2707.1.23 with ``Child`` nested under ``Sopra``: ``name`` is
+    ``Child:1`` and ``fullPathName`` is ``Sopra:1+Child:1``, so two parents can each
+    place a ``Child`` and the leaf no longer addresses either.  The resolver stores the
+    path and accepts both forms, so a reply prints a label that works.
     """
     design = FakeDesign(features=2, bodies=[])
     component = FakeComponent("Child", bodies=[FakeBody("Body1")])
     occurrence = FakeOccurrence(component)
-    occurrence.name = "Parent:1/Child:1"
+    occurrence.name = "Child:1"
+    occurrence.fullPathName = "Sopra:1+Child:1"
     design.rootComponent.occurrences.add(occurrence)
+    handler = bound_handler(design)
 
-    body, component_name, occurrence_name = bound_handler(design)._resolve_body(
-        "Parent:1/Child:1/Body1"
+    body, component_name, occurrence_name = handler._resolve_body(
+        "Sopra:1+Child:1/Body1"
     )
 
-    assert body.name == "Body1"
-    assert (component_name, occurrence_name) == ("Child", "Parent:1/Child:1")
+    assert (body.name, component_name, occurrence_name) == (
+        "Body1",
+        "Child",
+        "Sopra:1+Child:1",
+    )
+    # The short form a design shows still works while it is unique.
+    assert handler._body_by_name("Child:1/Body1").name == "Body1"
 
 
 def test_body_index_counts_across_components_in_walk_order(bound_handler):

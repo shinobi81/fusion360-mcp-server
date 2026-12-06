@@ -37,7 +37,28 @@ _GENERATION_HINTS = (
     "cam_create_operation(tool_diameter=...) or tool_json.",
 )
 
+def _same_occurrence(stored: str, label: str) -> bool:
+    """Whether *label* names the occurrence *stored* was taken from.
+
+    Both the path and the leaf are accepted: the path is unique and is what a reply
+    prints, and a caller who typed the short form the design showed them should not
+    have to guess it grew a parent.
+    """
+    return stored == label or stored.endswith("+" + label)
+
+
 class HandlerBase:
+    @staticmethod
+    def _occurrence_label(occ) -> str:
+        """Fusion's unique name for an occurrence.
+
+        Measured on 2707.1.23 with ``Child`` nested under ``Sopra``: ``name`` is
+        ``Child:1`` and ``fullPathName`` is ``Sopra:1+Child:1``.  The leaf is not
+        unique - two parents can each place a ``Child`` - so the path is what a reply
+        reports and what a qualifier takes.
+        """
+        return occ.fullPathName or occ.name
+
     def __init__(self):
         self.app = adsk.core.Application.get()
         self.ui = self.app.userInterface
@@ -357,7 +378,11 @@ class HandlerBase:
         ]
         for occ in root.allOccurrences:
             entries.extend(
-                (occ.bRepBodies.item(i), occ.component.name, occ.name)
+                (
+                    occ.bRepBodies.item(i),
+                    occ.component.name,
+                    self._occurrence_label(occ),
+                )
                 for i in range(occ.bRepBodies.count)
             )
         return entries
@@ -376,7 +401,10 @@ class HandlerBase:
         area = self._body_area() if area is None else area
         # The occurrence first: it is the unique name, and a component may be *called*
         # what the root is called, which the root branch below would swallow.
-        by_occurrence = [entry for entry in area if entry[2] == label]
+        by_occurrence = []
+        for entry in area:
+            if entry[2] is not None and _same_occurrence(entry[2], label):
+                by_occurrence.append(entry)
         if by_occurrence:
             return by_occurrence
         if label == root.name:
@@ -394,7 +422,10 @@ class HandlerBase:
         Both labels are ``None`` for the root's own body.  The occurrence is the one
         name that always addresses the body it came from: a component placed twice
         answers to its component name twice, so a reply carrying only the component
-        would hand back a string that is refused when it is passed in again.
+        would hand back a string that is refused when it is passed in again.  For a
+        nested occurrence it is Fusion's ``fullPathName`` (``Sopra:1+Child:1``),
+        measured on 2707.1.23: ``name`` is only the leaf (``Child:1``), which two
+        parents can share.
 
         A name is not an identity.  Fusion lets every component's first body be
         ``Body1``; measured on 2706.1.17, a design with three components holding one
@@ -444,10 +475,11 @@ class HandlerBase:
     def _qualified_body(self, name: str, area=None):
         """The body named after the qualifier in *name*, trying each separator.
 
-        A name has no single sensible split: Fusion names a nested occurrence by path
-        (``Parent:1/Child:1``), so a qualifier may itself contain ``/``.  The longest
-        qualifier that names a component wins, and the shortest is what an
-        unknown-component refusal quotes - the caller's typo is in the leftmost half.
+        A name has no single sensible split: a body may be called ``A//B``, and a
+        component or occurrence name may contain ``/`` of its own, so the qualifier is
+        the longest left-hand side that names something.  The rightmost split is tried
+        first, and an unknown-component refusal quotes the longest candidate - the one
+        the caller most likely meant.
         """
         missing = None
         for index in range(len(name) - 1, -1, -1):

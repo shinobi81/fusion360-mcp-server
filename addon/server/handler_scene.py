@@ -96,7 +96,11 @@ class SceneCommands(_Contract):
         for occ in root.allOccurrences:
             for i in range(occ.bRepBodies.count):
                 bodies.append(
-                    _row(occ.bRepBodies.item(i), occ.component.name, occ.name)
+                    _row(
+                        occ.bRepBodies.item(i),
+                        occ.component.name,
+                        self._occurrence_label(occ),
+                    )
                 )
 
         sketches = []
@@ -310,8 +314,9 @@ class SceneCommands(_Contract):
                 {
                     "name": occ.component.name,
                     # The occurrence is what a qualifier takes when one component is
-                    # placed twice, and nothing else in the reply names it.
-                    "occurrence": occ.name,
+                    # placed twice, and nothing else in the reply names it.  It is
+                    # Fusion's fullPathName, because ``name`` is only the leaf.
+                    "occurrence": self._occurrence_label(occ),
                     "is_root": False,
                     "is_visible": occ.isVisible,
                 }
