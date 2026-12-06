@@ -8,7 +8,6 @@ from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.
 import ast
 import io
 import math
-import traceback
 from contextlib import redirect_stdout, suppress
 from typing import TYPE_CHECKING
 
@@ -980,26 +979,13 @@ class SceneCommands(_Contract):
 
         buf = io.StringIO()
 
-        try:
-            tree = ast.parse(code)
-        except SyntaxError as exc:
-            # ``from None`` so the parse is not rendered twice, and the parser's own
-            # rendering folded into the message instead: the caret-annotated source line
-            # appears nowhere else once the chained block is suppressed, and the message
-            # is what reaches the agent.
-            detail = "".join(traceback.format_exception_only(exc)).rstrip()
-            # Drop the rendering's own final "SyntaxError: ..." line: the prefix above
-            # already names it, and the agent should not read the same sentence twice.
-            annotated = "\n".join(
-                line
-                for line in detail.splitlines()
-                if not line.startswith("SyntaxError:")
-            )
-            raise _hints.Refusal(
-                "SCRIPT_ERROR",
-                f"SyntaxError: {exc}\n{annotated}",
-                hints=("Fix the script's syntax; the namespace is rebuilt per call.",),
-            ) from None
+        # One refusal, both modes: ``rules`` builds the sentence, this raises it and
+        # mock returns it.  The caret-annotated source line only exists in the parser's
+        # rendering, which is why the rule builds the message from
+        # ``format_exception_only``.
+        if refusal := _rules.script_syntax_refusal(code):
+            raise refusal
+        tree = ast.parse(code)
 
         last_expr_value = None
         last_expr = (

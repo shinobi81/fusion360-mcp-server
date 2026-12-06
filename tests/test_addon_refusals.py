@@ -520,8 +520,13 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            866,
+            865,
             "message is not a literal",
+        ),
+        (
+            "handler_scene.py",
+            987,
+            "raise refusal: kind comes from _rules.script_syntax_refusal",
         ),
         (
             "handler_sketch.py",

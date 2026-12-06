@@ -398,7 +398,7 @@ class HandlerBase:
         body in an assembly design - where ``rootComponent.bRepBodies`` is empty.
         """
         root = self._root()
-        entries: list[tuple[Any, str | None, str | None]] = [
+        entries: list["_BodyEntry"] = [
             (root.bRepBodies.item(i), None, None) for i in range(root.bRepBodies.count)
         ]
         for occ in root.allOccurrences:

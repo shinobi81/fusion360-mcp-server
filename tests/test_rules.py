@@ -1622,6 +1622,7 @@ READ_ONLY_SCRIPTS = [
     "design.rootComponent.bRepBodies.item(0).name",
     "getattr(design, 'designType')",
     "[(k, v) for k, v in {'a': 1}.items()]",
+    "x = 1\ndel x",
     "for b in design.rootComponent.bRepBodies:\n    print(b.name)",
 ]
 
@@ -1642,7 +1643,8 @@ MAY_WRITE_SCRIPTS = [
     "for design.rootComponent.bRepBodies.item(0).name in ['X']:\n    pass",
     "setattr(design.rootComponent.bRepBodies.item(0), 'name', 'X')",
     "exec(\"design.rootComponent.bRepBodies.item(0).name = 'X'\")",
-    "def rename(b):\n    b.name = 'X'\nrename(design.rootComponent.bRepBodies.item(0))",
+    # No trailing call: the Store inside the ``def`` is what this row isolates.
+    "def rename(b):\n    b.name = 'X'",
 ]
 
 
@@ -1661,12 +1663,36 @@ def test_an_empty_script_is_read_only():
     assert rules.script_may_write("") is False
 
 
+def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence():
+    """Mock runs nothing, and answering ok for a script the add-in refuses is the
+    divergence ``MOCK_DIVERGENCES`` exists to prevent - so the refusal is shared."""
+    code = "def broken(:"
+
+    refusal = rules.script_syntax_refusal(code)
+    reply = mock.mock_command("execute_code", {"code": code})
+
+    assert refusal is not None
+    assert refusal.error_kind == "SCRIPT_ERROR"
+    assert reply["ok"] is False
+    assert reply["error_kind"] == "SCRIPT_ERROR"
+    assert reply["error_message"] == str(refusal)
+
+
+def test_a_script_with_a_lone_nul_is_refused_rather_than_escaping():
+    """``ast.parse`` raises ValueError for it, not SyntaxError: uncaught, that was
+    ``UNKNOWN`` in real mode and an escaped exception in mock."""
+    refusal = rules.script_syntax_refusal("\x00")
+
+    assert refusal is not None
+    assert refusal.error_kind == "SCRIPT_ERROR"
+
+
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
         # Absent, not False: the key means "this script cannot write", and a script the
         # gate cannot prove read-only says nothing.
-        ("body.name = 'x'", None),
+        ("design.rootComponent.bRepBodies.item(0).name = 'x'", None),
         ("design.rootComponent.bRepBodies.count", True),
     ],
 )

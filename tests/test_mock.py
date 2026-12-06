@@ -297,9 +297,11 @@ class TestMockExecuteCode:
         """Mock executes no code, so it changed nothing - and the fabricated "a body
         appeared" deltas would claim a build mock never made. The add-in judges an
         unchanged snapshot with the same function, so both modes say the same thing
-        about the same call.  The script must *may* write: a provably read-only one
-        carries neither key now (issue #209), and ``count = 1`` is one of those."""
-        result = mock_command("execute_code", {"code": "body.name = 'x'"})
+        about the same call.  The script must be one that may write: a provably
+        read-only one carries neither key now (issue #209), and ``count = 1`` is one
+        of those."""
+        write_script = "design.rootComponent.bRepBodies.item(0).name = 'x'"
+        result = mock_command("execute_code", {"code": write_script})
 
         assert result["deltas"]["body_count_delta"] == 0
         assert result["deltas"]["mass_g_delta"] == 0.0

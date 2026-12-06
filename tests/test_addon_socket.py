@@ -663,7 +663,9 @@ def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
         "SCRIPT_ERROR",
         ["Fix the script's syntax; the namespace is rebuilt per call."],
     )
-    assert raised.value.__suppress_context__ is True
-    # ``from None`` and ``from exc`` both suppress the context; only the cause
-    # tells them apart, and ``from exc`` would re-print the parser's message.
+    # The refusal is built by ``rules.script_syntax_refusal`` and raised outside the
+    # ``except`` that caught the SyntaxError, so there is no context to chain in the
+    # first place - and no cause either, which is what keeps the parser's message from
+    # being printed twice.
+    assert raised.value.__context__ is None
     assert raised.value.__cause__ is None

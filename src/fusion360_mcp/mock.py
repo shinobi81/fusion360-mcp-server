@@ -15,7 +15,6 @@ must not read as work done.
 
 import math
 import os
-from contextlib import suppress
 from typing import Any
 
 from . import reporting
@@ -53,6 +52,7 @@ from ._rules import (
     rigid_group_size_refusal,
     rule_type_refusal,
     script_may_write,
+    script_syntax_refusal,
     sketch_plane_z_note,
     surface_tool_refusal,
     symmetry_line_refusal,
@@ -652,10 +652,13 @@ def _execute_code(p: dict) -> dict:
     }
     # ``read_only`` is a property of the script, not of the run, so mock answers it from
     # the same rule the add-in uses - a rehearsal sees the key a real call sends.  A
-    # script that will not parse is not called read-only: the add-in refuses it.
-    with suppress(SyntaxError, ValueError):
-        if not script_may_write(code):
-            result["read_only"] = True
+    # A script that will not parse is not read-only: it is refused, as the add-in
+    # refuses it.  Mock that answered ``ok: true`` would rehearse a success an
+    # unattended run would act on.
+    if refusal := script_syntax_refusal(code):
+        return _refusal_error(refusal)
+    if not script_may_write(code):
+        result["read_only"] = True
     if p.get("checkpoint"):
         # Mock has no document to save; the shape is the handler's, and the reason is
         # mock's own rather than a fabricated "saved".

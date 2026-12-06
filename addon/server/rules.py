@@ -22,6 +22,7 @@ import ast
 import json
 import math
 import os
+import traceback
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -989,6 +990,33 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
 )
 
 
+def script_syntax_refusal(code: str) -> _hints.Refusal | None:
+    """The refusal a script that does not parse earns, or None.
+
+    One message, both modes.  ``execute_code`` refuses the script before it runs, and
+    mock - which runs nothing - answers the same sentence instead of a success an
+    unattended rehearsal would act on.  ``ValueError`` is the same class of failure:
+    ``ast.parse`` raises it for a string holding a lone NUL, and uncaught it reached a
+    caller as ``UNKNOWN`` with no advice at all.
+    """
+    try:
+        ast.parse(code)
+    except (SyntaxError, ValueError) as exc:
+        detail = "".join(traceback.format_exception_only(exc)).rstrip()
+        prefix = f"{type(exc).__name__}:"
+        # Drop the rendering's own leading "<Class>: ..." line: the message already
+        # names it, and the agent should not read the same sentence twice.
+        annotated = "\n".join(
+            line for line in detail.splitlines() if not line.startswith(prefix)
+        )
+        return _hints.Refusal(
+            "SCRIPT_ERROR",
+            f"{prefix} {exc}\n{annotated}",
+            hints=("Fix the script's syntax; the namespace is rebuilt per call.",),
+        )
+    return None
+
+
 def _read_only_call(func: ast.AST) -> bool:
     """Whether a call's callee is one of the read-only names."""
     if isinstance(func, ast.Attribute):
@@ -1013,8 +1041,9 @@ def script_may_write(code: str) -> bool:
     setter**, and the API exposes no transaction counter to a script.
 
     So it is judged statically and conservatively.  Anything this cannot classify - an
-    attribute or subscript assignment, any ``del``, a call whose name is not in
-    ``READ_ONLY_CALLS`` - answers "may write", and keeps the warning.
+    attribute or subscript in a store or delete position, a call whose name is not in
+    ``READ_ONLY_CALLS`` - answers "may write", and keeps the warning.  A ``del`` of a
+    *local name* is read-only: it cannot reach the design.
 
     ``code`` must parse.  ``execute_code`` refuses a broken script before it asks, so
     the SyntaxError this would raise never reaches a caller.
