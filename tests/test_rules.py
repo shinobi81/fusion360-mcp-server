@@ -506,6 +506,15 @@ PARAMETER_REFUSALS = [
         "keep_cells takes a list of cell indices",
         ("Pass whole-number cell indices, counted from 0, as an array.",),
     ),
+    # ``"²".isdigit()`` is True and ``int("²")`` raises: the converter reads with
+    # ``isdecimal`` so this is a refusal rather than an internal error.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": ["²"], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not '²'",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
     # One body named as both target and tool: judged from the two names, the way a
     # joint between one component and itself is, so mock mode answers it too.
     (
@@ -570,6 +579,7 @@ PARAMETER_REFUSALS = [
         "trim_keep_cells_bool",
         "trim_keep_cells_negative",
         "trim_keep_cells_null",
+        "trim_keep_cells_superscript",
         "trim_self",
     ],
 )
@@ -1081,6 +1091,7 @@ _DIVERGENCES = {
     "no_design_model",
     "parameters_failed",
     "save_document_state",
+    "trim_keep_cells_default",
 }
 
 

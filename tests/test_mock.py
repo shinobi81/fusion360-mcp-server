@@ -1243,7 +1243,11 @@ class TestMockSurfaceOps:
         assert result["trimmed"] is True
 
     def test_trim_surface_replies_indices_as_the_add_in_does(self):
-        """A numeric string is admitted by the rule; the reply carries the int."""
+        """A numeric string is admitted by the rule; the reply carries the int.
+
+        The set and the sort are the add-in's too: it answers ``sorted(kept)`` over a
+        set, so a repeated or reversed list answers once and in order on both sides.
+        """
         result = mock_command(
             "trim_surface",
             {
@@ -1254,6 +1258,20 @@ class TestMockSurfaceOps:
         )
 
         assert result["kept_cells"] == [0, 1]
+
+    def test_trim_surface_replies_kept_cells_sorted_and_once(self):
+        """The add-in answers ``sorted(kept)`` over a set; mock must not differ."""
+        result = mock_command(
+            "trim_surface",
+            {
+                "body_name": "Surf1",
+                "keep_cells": [1, 0, 1],
+                "tool_name": "Cutter",
+            },
+        )
+
+        assert result["kept_cells"] == [0, 1]
+        assert result["cells"] == 3
 
 
 class TestMockSheetMetal:

@@ -238,6 +238,11 @@ MOCK_DIVERGENCES: dict[str, str] = {
         "answers 'body' or 'sketch' - mock has no body to measure, so it reports the "
         "shape of a mock body rather than invent numbers for keys it cannot fill"
     ),
+    "trim_keep_cells_default": (
+        "mock defaults a missing keep_cells to [0] and answers ok, where the add-in's "
+        "signature has no default and its bind guard refuses the call as a missing "
+        "required argument - the default is what lets a rehearsal name only the tool"
+    ),
     "no_design_model": (
         "mock has no design, body, face or setup, so a name it is handed is echoed "
         "rather than resolved - a name that exists nowhere still answers ok, and a "

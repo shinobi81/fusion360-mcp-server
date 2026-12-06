@@ -41,7 +41,7 @@ import pytest
 from addon.server import hints as addon_hints
 from tests.fakes.bodies import FakeBody, FakeFace, body_with_edges
 from tests.fakes.collection import FakeCollection
-from tests.fakes.design import FakeDesign
+from tests.fakes.design import FakeComponent, FakeDesign, FakeOccurrence
 from tests.fakes.features import FakeBRepCell
 from tests.fakes.runtime import PARAMETRIC
 from tests.fakes.sketch import FakeSketch
@@ -708,7 +708,12 @@ def test_a_failing_cancel_does_not_replace_the_refusal(bound_handler):
 
 
 def test_two_trims_on_one_fixture_do_not_list_the_tool_twice(bound_handler):
-    """``createInput`` prepends its tool once per input, not once per cell history."""
+    """The fixture's dedupe, not Fusion's: the same cell objects serve every input.
+
+    ``FakeTrimFeatures.createInput`` reuses the fixture's ``FakeBRepCell`` objects, so
+    without the fake's guard the tool would be prepended once per call.  Nothing here
+    claims what Fusion lists on a second trim - that was not measured.
+    """
     design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
@@ -717,6 +722,45 @@ def test_two_trims_on_one_fixture_do_not_list_the_tool_twice(bound_handler):
 
     for cell in _cells_of(design):
         assert [source.name for source in cell.sourceTools] == ["Cutter", "Surf1"]
+
+
+def test_the_reply_sorts_and_deduplicates_kept_cells(bound_handler):
+    """The reply is ``sorted(kept)`` over a set, as mock's is."""
+    design, _tool, _surf = _trim_design(
+        [FakeBody("Cell0"), FakeBody("Cell1"), FakeBody("Cell2")]
+    )
+    handler = bound_handler(design)
+
+    out = handler.trim_surface("Surf1", keep_cells=[2, 0, 2], tool_name="Cutter")
+
+    assert out["kept_cells"] == [0, 2]
+    assert out["cells"] == 3
+
+
+def test_two_spellings_of_one_body_are_the_same_trim_target(bound_handler):
+    """``Comp1/Surf1`` and ``Surf1`` resolve to one body; the backstop sees it.
+
+    The rule compares the two names and cannot, so this is the path the ``entityToken``
+    comparison exists for.  Live on 2707.1.23, ``Component1/Body1`` against ``Body1``
+    answered the same sentence.
+    """
+    surf = FakeBody("Surf1")
+    design = FakeDesign(bodies=[FakeBody("DecoyBody"), FakeBody("Cutter")])
+    design.rootComponent.occurrences.add(
+        FakeOccurrence(FakeComponent("Comp1", bodies=[surf]))
+    )
+    design.rootComponent.features.trimFeatures.cell_bodies = [
+        FakeBRepCell(FakeBody("Cell0"), owner=surf)
+    ]
+    handler = bound_handler(design)
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Comp1/Surf1", keep_cells=[0], tool_name="Surf1")
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+    assert str(raised.value) == "trim_surface cannot trim a body with itself"
+    assert raised.value.hints == ("Pass a plane or a different body.",)
+    assert design.rootComponent.features.trimFeatures.inputs == []
 
 
 def test_a_trim_refuses_an_empty_keep_list(bound_handler):

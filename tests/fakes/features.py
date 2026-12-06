@@ -1362,6 +1362,10 @@ class FakeBRepCell:
 class FakeBRepCells:
     """``BRepCells``: ``count`` and ``item(i)`` over the cells Fusion computed.
 
+    The same ``FakeBRepCell`` objects serve every input ``createInput`` makes - the
+    fixture's list is shared - so a selection a test reads is the latest call's, and the
+    tool prepend is guarded against a second pass.
+
     ``count`` reports the **stale** 1 after ``add`` has invalidated the collection,
     which is what an input's ``bRepCells`` answered on 2707.1.23 for both a 2-cell
     and a 4-cell trim.  A reply that reads the count after the add therefore prints

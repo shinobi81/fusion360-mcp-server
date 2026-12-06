@@ -507,7 +507,8 @@ this trim's cells: 2 : InternalValidationError : …"), a sheet the plane misses
 ("keeps every cell"), and — from the direct wire, where the schema is not the gate —
 `keep_cells: []` ("must name at least one cell"), `keep_cells: "0"` and
 `keep_cells: null` ("takes a list of cell indices"), `keep_cells: [-1]` ("counts from
-0"), and `tool_name` naming `body_name` ("cannot trim a body with itself")
+0"), and `tool_name` naming `body_name` ("cannot trim a body with itself") — the same
+answer for one body named two ways, `Component1/Body1` with `tool_name: "Body1"`
 
 </details>
 
