@@ -506,6 +506,15 @@ PARAMETER_REFUSALS = [
         "keep_cells takes a list of cell indices",
         ("Pass whole-number cell indices, counted from 0, as an array.",),
     ),
+    # One body named as both target and tool: judged from the two names, the way a
+    # joint between one component and itself is, so mock mode answers it too.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [0], "tool_name": "Surf1"},
+        "INVALID_INPUT",
+        "trim_surface cannot trim a body with itself",
+        ("Pass a plane or a different body.",),
+    ),
     # The hint half is the migration advice: `from_body` was advertised for two
     # releases and never worked, so losing the sentence that says so would ship green
     # without this row (the parity test compares one `_rules` function to itself).
@@ -561,6 +570,7 @@ PARAMETER_REFUSALS = [
         "trim_keep_cells_bool",
         "trim_keep_cells_negative",
         "trim_keep_cells_null",
+        "trim_self",
     ],
 )
 def test_the_validator_and_mock_agree(

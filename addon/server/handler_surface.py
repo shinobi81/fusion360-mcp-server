@@ -233,6 +233,10 @@ class SurfaceCommands(_Contract):
             {"tool_name": tool_name, "tool_plane": tool_plane}
         ):
             raise tool_refusal
+        if self_refusal := _rules.trim_self_refusal(
+            {"body_name": body_name, "tool_name": tool_name}
+        ):
+            raise self_refusal
         if cells_refusal := _rules.keep_cells_refusal({"keep_cells": keep_cells}):
             raise cells_refusal
         # ``keep_cells_refusal`` refused every value ``cell_index`` cannot read, so
@@ -255,13 +259,14 @@ class SurfaceCommands(_Contract):
                 f"trim_surface takes a surface tool - '{tool_name}' is a solid body",
                 hints=("Pass tool_name naming a surface body, or tool_plane.",),
             )
-        # A body that is both target and tool leaves no cell attributable to the
-        # target: say what is wrong instead of reporting a cell Fusion never named.
+        # The rule catches two identical names; this catches one body under two
+        # spellings (``Component/Body1`` and a bare ``Body1``), which then leaves no
+        # cell attributable to the target.
         if tool.entityToken == target.entityToken:
             raise _hints.Refusal(
                 "INVALID_INPUT",
                 "trim_surface cannot trim a body with itself",
-                hints=("Pass a tool that is not body_name: a plane, or another body.",),
+                hints=("Pass a plane or a different body.",),
             )
 
         inp = trims.createInput(tool)
@@ -319,7 +324,10 @@ class SurfaceCommands(_Contract):
                 # skipped cell could be one the caller asked to remove.
                 raise _hints.Refusal(
                     "GEOMETRY_UNSUPPORTED",
-                    f"Fusion did not name the body cell {index} of {total} came from",
+                    (
+                        f"Fusion did not say which body cell {index} of {total} "
+                        "came from"
+                    ),
                     hints=("Pass a tool that crosses the sheet away from its edge.",),
                 )
             if owner.entityToken == target.entityToken:

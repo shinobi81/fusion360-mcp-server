@@ -462,7 +462,7 @@ minor 1 at (50,0,0)
 | `stitch_surfaces` | ✅ stitched a patch with the surface ruled off its edge | 2706.1.17 | Stitch surface bodies into one |
 | `thicken_surface` | ✅ thickened the stitched surface into a solid body (#164)<br>✅ symmetric thicken of a 3×3 patch by 0.2 cm built a 0.2 cm slab — `volume 1.800` over the sheet's `area 9.0`, box centred on the sheet; `positive` and `negative` built the same volume on one side (#219 — on 2707.1.23) | 2707.1.23 | Thicken a surface into a solid. `thickness` is the solid's: `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side |
 | `ruled_surface` | ✅ ruled 1 cm off a patch's edge | 2706.1.17 | Ruled surface from a **free** edge — a sheet body's boundary. A solid's edge is shared by two faces and Fusion refuses it (`invalid free edge`); patch or stitch to a surface body first |
-| `trim_surface` | ✅ trimmed one of two sheets the tool crossed and left the other whole (#225)<br>✅ a body tool<br>✅ a component's sheet by `Component/Body` | 2707.1.23 | Trim a surface with a body or a base plane. `body_name` names the target — only its cells may be removed, and a sheet the tool also crosses is left alone; `keep_cells` lists the target's cells that survive, and the reply's `cells` is how many cells the named body was split into. Fusion offers no side to name — a trimmed patch's cells all report a zero centroid — so the indices are the caller's choice. A tool that crosses nothing, misses the named body, or splits the target into one cell is refused, and so is a solid body as target or tool |
+| `trim_surface` | ✅ trimmed one of two sheets the tool crossed and left the other whole (#225)<br>✅ a body tool<br>✅ a component's sheet by `Component/Body` | 2707.1.23 | Trim a surface with a body or a base plane. `body_name` names the target — only its cells may be removed, and a sheet the tool also crosses is left alone; `keep_cells` lists the target's cells that survive, and the reply's `cells` is how many cells the named body was split into. Fusion offers no side to name — a trimmed patch's cells all report a zero centroid — so the indices are the caller's choice. A tool that crosses nothing, misses the named body, or splits the target into one cell is refused, as is a solid body (target or tool), a `tool_name` naming `body_name`, and keeping every cell |
 
 <details><summary>Record</summary>
 
@@ -505,8 +505,9 @@ this trim's cells: 2 : InternalValidationError : …"), a sheet the plane misses
 `GEOMETRY_UNSUPPORTED` ("one cell"), a solid target and a solid tool `INVALID_INPUT`
 ("takes a surface target/tool"), `keep_cells: [0, 1]` on a two-cell trim `INVALID_INPUT`
 ("keeps every cell"), and — from the direct wire, where the schema is not the gate —
-`keep_cells: []` ("must name at least one cell") and `keep_cells: "0"` ("takes a list of
-cell indices")
+`keep_cells: []` ("must name at least one cell"), `keep_cells: "0"` and
+`keep_cells: null` ("takes a list of cell indices"), `keep_cells: [-1]` ("counts from
+0"), and `tool_name` naming `body_name` ("cannot trim a body with itself")
 
 </details>
 

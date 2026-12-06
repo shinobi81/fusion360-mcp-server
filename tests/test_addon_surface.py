@@ -401,7 +401,7 @@ def test_a_trim_refuses_a_cell_whose_body_fusion_did_not_name(bound_handler):
         handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
 
     assert raised.value.error_kind == "GEOMETRY_UNSUPPORTED"
-    assert str(raised.value) == "Fusion did not name the body cell 0 of 2 came from"
+    assert str(raised.value) == "Fusion did not say which body cell 0 of 2 came from"
     assert raised.value.hints == (
         "Pass a tool that crosses the sheet away from its edge.",
     )
@@ -671,6 +671,52 @@ def test_a_trim_refuses_a_solid_tool(bound_handler):
     assert raised.value.error_kind == "INVALID_INPUT"
     assert "solid" in str(raised.value)
     assert design.rootComponent.features.trimFeatures.inputs == []
+
+
+def test_a_trim_refuses_the_same_body_as_target_and_tool(bound_handler):
+    """``body_name == tool_name`` is judged from the two names, before Fusion.
+
+    The rule answers it, so mock mode refuses it too; the handler keeps an
+    ``entityToken`` comparison for one body under two spellings, which the names
+    cannot catch.
+    """
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    handler = bound_handler(design)
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Surf1", keep_cells=[0], tool_name="Surf1")
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+    assert str(raised.value) == "trim_surface cannot trim a body with itself"
+    assert raised.value.hints == ("Pass a plane or a different body.",)
+    assert design.rootComponent.features.trimFeatures.inputs == []
+
+
+def test_a_failing_cancel_does_not_replace_the_refusal(bound_handler):
+    """The refusal is the answer; a cancel that raises must not become the reply."""
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    features = design.rootComponent.features.trimFeatures
+    features.count_error = "2 : InternalValidationError : this->executeStep(...)"
+    features.cancel_error = "3 : the cancel failed too"
+    handler = bound_handler(design)
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
+
+    assert raised.value.error_kind == "GEOMETRY_UNSUPPORTED"
+    assert "could not compute this trim's cells" in str(raised.value)
+
+
+def test_two_trims_on_one_fixture_do_not_list_the_tool_twice(bound_handler):
+    """``createInput`` prepends its tool once per input, not once per cell history."""
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    handler = bound_handler(design)
+
+    handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
+    handler.trim_surface("Surf1", keep_cells=[1], tool_name="Cutter")
+
+    for cell in _cells_of(design):
+        assert [source.name for source in cell.sourceTools] == ["Cutter", "Surf1"]
 
 
 def test_a_trim_refuses_an_empty_keep_list(bound_handler):

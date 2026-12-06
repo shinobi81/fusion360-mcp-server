@@ -1412,9 +1412,14 @@ class FakeTrimFeatureInput:
         self.trimTool = trim_tool
         self.bRepCells = FakeBRepCells(cells, tool=trim_tool)
         self.cancelled = False
+        #: A cancel that raises, for the test that proves a failed cancel cannot
+        #: replace the refusal it was tidying up after.  ``None`` by default.
+        self.cancel_error: str | None = None
 
     def cancel(self) -> None:
         self.cancelled = True
+        if self.cancel_error is not None:
+            raise RuntimeError(self.cancel_error)
 
 
 class FakeTrimFeatures:
@@ -1426,9 +1431,11 @@ class FakeTrimFeatures:
     surface splits is geometry this fake does not carry.
     """
 
-    def __init__(self, cell_bodies=(), count_error=None):
+    def __init__(self, cell_bodies=(), count_error=None, cancel_error=None):
         self._cell_bodies = list(cell_bodies)
         self.count_error = count_error
+        #: Copied onto each input ``createInput`` makes; see ``FakeTrimFeatureInput``.
+        self.cancel_error = cancel_error
         self.inputs: list[FakeTrimFeatureInput] = []
         self.created: list[FakeFeature] = []
 
@@ -1453,6 +1460,7 @@ class FakeTrimFeatures:
     def createInput(self, trim_tool) -> FakeTrimFeatureInput:
         made = FakeTrimFeatureInput(trim_tool, self._cell_bodies)
         made.bRepCells.count_error = self.count_error
+        made.cancel_error = self.cancel_error
         self.inputs.append(made)
         return made
 

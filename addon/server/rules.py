@@ -1283,12 +1283,32 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     )
 
 
+def trim_self_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a trim that names one body as both target and tool earns.
+
+    Judged from the two names, the way ``components_differ_refusal`` judges a joint
+    between one component and itself: mock mode has no design to resolve them in, so
+    the sentence has to come from the strings.  The handler also compares the resolved
+    bodies' ``entityToken``s, which catches two spellings of one body
+    (``Component/Body1`` and a bare ``Body1``) that the names cannot.
+    """
+    body_name = params.get("body_name")
+    tool_name = params.get("tool_name")
+    if body_name and tool_name and str(body_name) == str(tool_name):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "trim_surface cannot trim a body with itself",
+            hints=("Pass a plane or a different body.",),
+        )
+    return None
+
+
 def cell_index(value: Any) -> int | None:
     """The cell index *value* names, or None when it names none.
 
-    A whole number, or a string of digits, is an index; a signed string is not, and
-    neither is a negative number - ``keep_cells_refusal`` refuses those as below zero,
-    so a sign here would only move the mistake downstream.  A bool is not an index
+    A whole number, or a string of digits, is an index.  A signed string is not, and a
+    negative number is left to ``keep_cells_refusal``, which refuses it as below zero -
+    a sign check here would only move the mistake downstream.  A bool is not an index
     either, though it is an ``int`` in Python: ``True`` would reach Fusion as cell 1.
     A fractional float is out for the reason ``handler_base._body_or_index`` refuses
     one - truncating 1.9 would pick a cell nobody asked for.
@@ -1301,7 +1321,9 @@ def cell_index(value: Any) -> int | None:
         return int(value) if value.is_integer() else None
     if isinstance(value, str):
         text = value.strip()
-        return int(text) if text.isdigit() else None
+        # ``isdecimal``, not ``isdigit``: some digit-valued characters ("²") pass
+        # ``isdigit`` and raise in ``int()``, which would escape as an internal error.
+        return int(text) if text.isdecimal() else None
     return None
 
 
