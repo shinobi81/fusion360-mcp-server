@@ -239,9 +239,9 @@ Fusion 2707.1.23  (document verify-checks)
 rectangular_pattern OK  x_count: 2  y_count: 1
   deltas: body_count 1 → 2 (Δ+1)
           mass_g 53.368 → 106.736 (Δ+53.368)
-          bbox_after max x: 2.001 → 7.002   (the copy's box reads 0.001 past the 5 cm
-                                            spacing, as every box here reads 0.001
-                                            past its geometry)
+          bbox_after max x: 2.001 → 7.002   (0.002 past a 7.000 geometry: the design's
+                                            box does not pad by a constant - see the
+                                            surface family's note)
 get_scene_info → bodies_count 2, each volume 6.798  area 70.47  …
 ```
 
@@ -363,39 +363,57 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's area × the thickness applied — 4× the argument in symmetric mode | `volume` on the new body; its `area` is the solid's, not the sheet's |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's `area` × the thickness asked for, exact for a planar sheet — `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side | `volume` on the new body; its `area` is the solid's, not the sheet's |
 | `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
-single cell leaves count, mass and box identical — the probe below did exactly that and
+single cell leaves count, mass and box identical — #218's probe did exactly that and
 carried the `nothing changed` warning — while a trim that removes a cell usually shrinks
 the box. `cells` and `kept_cells` are counted from the *input* before the feature is
 added, so they say what was trimmed, not that anything was: a tool that missed the sheet
 would report the same pair. The sheet's `area` is the measurement.
 
-### Worked example — patch, thicken, trim, rule, stitch
+`trim_surface` is not re-probed here: on 2707.1.23 it refused every configuration
+tried — all three planes, a crossing sheet tool, a direct design — while #218's run on
+the same build answered. Filed as #225; the row above is that earlier run's.
+
+### Worked example — patch, thicken in both directions, rule, stitch
+
+A fresh document; `create_sketch` on xy at `z_offset` 5, then `draw_rectangle` 3×3.
 
 ```text
 Fusion 2707.1.23
-patch_surface OK      deltas: body_count 7 → 8 (Δ+1), mass_g Δ+0.000
-thicken_surface OK    deltas: body_count 8 → 9 (Δ+1), mass_g 408.301 → 464.821 (Δ+56.520)
-get_scene_info        the new body: volume 7.200  area 27.6  …
-trim_surface OK       kept_cells: [0]  cells: 1
-  warning: nothing changed in the snapshot: …
-ruled_surface OK      deltas: body_count 9 → 10 (Δ+1), mass_g Δ+0.000
-stitch_surfaces OK    deltas: body_count 10 → 9 (Δ-1), mass_g Δ+0.000
+patch_surface OK      deltas: body_count 0 → 1 (Δ+1), mass_g Δ+0.000
+  get_scene_info      the sheet: volume 0.0  area 9.0
+thicken_surface OK    thickness: 0.2  direction: symmetric
+  deltas: body_count 1 → 2 (Δ+1), mass_g 0.000 → 14.130 (Δ+14.130)
+  bbox:   z 4.999–5.001 → 4.899–5.101
+  get_scene_info      the new body: volume 1.800  area 20.4
+ruled_surface OK      deltas: body_count 2 → 3 (Δ+1), mass_g Δ+0.000
+stitch_surfaces OK    deltas: body_count 3 → 2 (Δ-1), mass_g Δ+0.000
 ```
 
-A 3×3 patch, `thickness: 0.2`, `direction: symmetric` — and the solid that appeared is
-**0.80 cm** thick: `volume 7.200` over `area 27.6` is a 3×3×0.8 slab, which is 4× the
-argument. Read the volume, not the thickness you asked for. (Re-probed on a third, fresh
-document, where the box went from `z 4.999–5.001` to `z 4.599–5.401` and the volume and
-area came back identical.)
+`volume 1.800` over the sheet's `area 9.0` is a 3×3×0.2 slab, and the box grew 0.1 on
+each side of the sheet, so the wall is centred there. Read the volume, not the thickness
+you asked for. The same patch with `direction: positive`, on its own fresh document, gave
+the identical `volume 1.800` and `mass_g Δ+14.130` in a box from `z 4.999` to `5.201`:
+one side, and the same wall (`negative` answered the same, in the same box).
 
-A body's box reads 0.001 cm per side past its geometry — the extruded 4×3×2 one reads
-`[4.001, 3.001, 2.001]` — so `4.599–5.401` measures 0.802 while the volume says 0.800.
-A `create_box` body is centred rather than corner-anchored, so a 4-wide one reads
-`max x 2.001`; the two are not comparable edge for edge.
+That equality is the fix and not Fusion's arithmetic. `isSymmetric` builds **four** times
+the thickness it is handed — measured on 2707.1.23 at 0.2 → 0.80, 0.33 → 1.32 and
+0.05 → 0.20 on the planar patch, linear in the argument, and on a ruled cylinder sheet at
+0.2 → 0.80 by its volume over its own area. One-sided on the planar patch built exactly
+the argument. So `thicken_surface` hands Fusion a quarter of it in symmetric mode (#219).
+Before that, the same call answered `volume 7.200` on a solid whose own `area` was
+`27.6`: four times the wall asked for.
+
+A deltas box is the **design's**, read from the root, and it reads past the geometry: in
+a one-body design, 0.001 cm on each side. This 0.200 cm wall reads `4.899–5.101` there,
+the extruded 4×3×2 one `max [4.001, 3.001, 2.001]`, and a 4×3×2 `create_box`
+`max [2.001, 1.501, 1.001]`. `get_bounding_box` answers the geometry itself: `4.900–5.100`,
+`max [4.0, 3.0, 2.0]` and `max [2.0, 1.5, 1.0]` for those three, measured on 2707.1.23.
+It is not a fixed figure once the design holds several bodies either — the pattern above
+took the box's `max x` from `2.001` to `7.002` — so read the volume, not the box.
 
 ## Family: sheet metal
 

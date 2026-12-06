@@ -43,6 +43,12 @@ EDGE_SELECTIONS = ("all", "top", "bottom", "vertical")
 #: tuple, so the gate and the validator refuse one set, not two.
 EXPORT_FORMATS = ("stl", "step", "stp", "f3d")
 
+#: The directions ``thicken_surface`` accepts, in the order ``tools.py`` advertises
+#: them.  ``test_schema_gate`` pins the schema enum to this tuple and
+#: ``thicken_direction_refusal`` tests membership against it, so the gate and the
+#: refusal hold one set, not two - the enum is a JSON literal that cannot import this.
+THICKEN_DIRECTIONS = ("positive", "negative", "symmetric")
+
 #: The joint types both joint tools accept: ``add_joint`` defaults an omitted one to
 #: ``rigid``, ``create_as_built_joint`` requires it.  ``tools.py`` advertises this tuple
 #: as the schema enum, and ``tests/test_addon_joints.py`` pins this tuple, that enum and
@@ -1139,6 +1145,26 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
     return _hints.Refusal(
         "INVALID_INPUT",
         f"Unknown rule_type {rule_type!r} - use 'normal' or 'tangent'",
+    )
+
+
+def thicken_direction_refusal(direction: str) -> _hints.Refusal | None:
+    """The refusal a ``thicken_surface`` ``direction`` earns, or None when usable.
+
+    Judged from the parameter alone, so mock mode refuses the same value instead of
+    rehearsing a call the add-in refuses.  The schema's enum is advisory and a socket
+    caller is not the schema, which matters more here than for a name: the handler reads
+    ``symmetric`` by equality, so an unknown value - a capitalised one especially -
+    would build the solid on one side and answer ``ok: true``, which is the same silent
+    wrong geometry this tool's quarter exists to remove, off by a side instead of by a
+    factor.
+    """
+    if direction in THICKEN_DIRECTIONS:
+        return None
+    return _hints.Refusal(
+        "INVALID_INPUT",
+        f"Unknown direction {direction!r} - use 'positive', 'negative' or "
+        "'symmetric'",
     )
 
 

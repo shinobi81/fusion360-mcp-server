@@ -1170,7 +1170,24 @@ class TestMockSurfaceOps:
         )
         assert result["body_name"] == "Surf1"
         assert result["thickness"] == 0.2
+        assert result["direction"] == "symmetric"
         assert "result_body" in result
+
+    def test_an_unknown_thicken_direction_is_refused(self):
+        """Mock mode must not answer one-sided for a direction it cannot read.
+
+        The handler reads ``symmetric`` by equality, so an unread value builds on one
+        side; a mock that echoed it with ``ok: true`` would let an agent rehearse the
+        call the add-in refuses.
+        """
+        result = mock_command(
+            "thicken_surface",
+            {"body_name": "Surf1", "thickness": 0.2, "direction": "both"},
+        )
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+        assert "symmetric" in result["error_message"]
 
     def test_ruled_surface(self):
         result = mock_command(
@@ -1194,7 +1211,7 @@ class TestMockSurfaceOps:
         assert result["is_internal"] is True
         assert result["thread_class"] == "6H"
 
-    def test_an_unknown_rule_type_is_refused_like_the_handler(self):
+    def test_an_unknown_rule_type_is_refused(self):
         """Mock mode must not echo a call Fusion rejects with ok: true.
 
         The body is named because ``ruled_surface`` looks it up before it judges the

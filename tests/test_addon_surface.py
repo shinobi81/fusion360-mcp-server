@@ -1,4 +1,5 @@
-"""``ruled_surface`` and ``project_geometry``: both tools called an API they could not.
+"""The surface family, and ``project_geometry``: the calls that did not reach Fusion as
+written, and the one that built the wrong solid.
 
 Two separate defects, one shape.  ``ruled_surface`` passed a raw edge and two
 arguments to ``RuledSurfaceFeatures.createInput``, whose shipped signature is::
@@ -14,13 +15,16 @@ The fakes below declare Fusion's arity and input types, and refuse anything else
 the way Fusion does, which is what makes these tests fail on the old code instead
 of passing for the wrong reason.
 
-``thicken_surface`` is here for a different shape of defect: the argument names
-were right but the values were crossed, so ``direction`` never reached
-``isSymmetric``.  ``ThickenFeatures.createInput`` ships
+``thicken_surface`` is here for two other shapes of defect.  The argument names were
+right but the values were crossed, so ``direction`` never reached ``isSymmetric``.
+``ThickenFeatures.createInput`` ships
 ``(inputFaces, thickness, isSymmetric, operation, isChainSelection=True)``, and
-``ThickenFeatureInput`` has no direction member - so the tool's ``positive`` and
-``negative`` are the same one-sided thicken, which the tests pin rather than
-paper over.
+``ThickenFeatureInput`` has no direction member - ``thickenType`` chooses a ``Sharp``
+or ``Rounded`` wall - so the tool's ``positive`` and ``negative`` are the same
+one-sided thicken, which the tests pin rather than paper over.  Then the values were
+right and the geometry was not: ``isSymmetric`` builds four times the thickness it
+is handed, which the handler compensates for, and which the test that pins the
+quarter measures and names.
 """
 
 from __future__ import annotations
@@ -161,14 +165,21 @@ def _thicken_design() -> tuple[FakeDesign, FakeBody]:
     return FakeDesign(bodies=[FakeBody("DecoyBody"), surface]), surface
 
 
-def test_a_symmetric_thicken_sets_the_symmetric_flag_on_the_named_body(
-    bound_handler,
-):
-    """``direction="symmetric"`` reaches ``isSymmetric``, for the named body's faces.
+def test_a_symmetric_thicken_hands_fusion_a_quarter_of_the_thickness(bound_handler):
+    """``direction="symmetric"`` reaches ``isSymmetric`` with a quarter of the argument.
 
-    The decoy body is first in the root, so a lookup that took the first body
-    would thicken the wrong one.  The fifth argument, ``isChainSelection``, is
-    omitted and so stays at Fusion's shipped default of ``True``.
+    Fusion builds a symmetric thicken four times the thickness it is handed - two on
+    each side of the sheet, measured on 2707.1.23 on a planar patch (0.2 -> 0.80,
+    0.33 -> 1.32, 0.05 -> 0.20, linear in the argument) and on a ruled cylinder sheet
+    (0.2 -> 0.80 by the volume over its area) - so handing the caller's value straight
+    through built four times the wall asked for.  The quarter is what makes
+    ``thickness`` mean the solid's thickness, centred on the sheet; the one-sided test
+    below pins that no compensation is applied there.
+
+    The decoy body is first in the root, so a lookup that took the first body would
+    thicken the wrong one.  Only four arguments are passed, so the fifth stays at the
+    fake's shipped default of ``True`` - which pins the call site's arity rather than
+    Fusion's default, since a fake cannot observe the latter.
     """
     design, surface = _thicken_design()
     handler = bound_handler(design)
@@ -179,9 +190,13 @@ def test_a_symmetric_thicken_sets_the_symmetric_flag_on_the_named_body(
     assert list(created.inputFaces) == list(surface.faces)
     assert created.isSymmetric is True
     assert created.isChainSelection is True
-    assert (created.thickness.kind, created.thickness.value) == ("real", 0.2)
+    assert (created.thickness.kind, created.thickness.value) == ("real", 0.05)
     assert created.operation == "new_body"
-    assert out == {"feature_name": "Thicken1", "thickness": 0.2}
+    assert out == {
+        "feature_name": "Thicken1",
+        "thickness": 0.2,
+        "direction": "symmetric",
+    }
 
 
 def test_both_one_sided_directions_are_indistinguishable_at_the_api(bound_handler):
@@ -191,18 +206,61 @@ def test_both_one_sided_directions_are_indistinguishable_at_the_api(bound_handle
     tool's three direction names describe two behaviours: symmetric or not.
     Nothing here models a direction, so a handler that wrote a property of its
     own would not be caught by this fake; what the test proves is that the two
-    directions reach the five modelled members identically.
+    directions reach the five modelled members identically - and that the reply
+    still says which one was asked for, since Fusion's input cannot.
     """
     design, _surface = _thicken_design()
     handler = bound_handler(design)
 
-    handler.thicken_surface("Surface", thickness=0.2, direction="positive")
-    handler.thicken_surface("Surface", thickness=0.2, direction="negative")
+    out = [
+        handler.thicken_surface("Surface", thickness=0.2, direction=direction)
+        for direction in ("positive", "negative")
+    ]
 
     first, second = design.rootComponent.features.thickenFeatures.inputs
     assert (first.isSymmetric, second.isSymmetric) == (False, False)
     assert (first.isChainSelection, second.isChainSelection) == (True, True)
     assert first.thickness.value == second.thickness.value == 0.2
+    assert [reply["direction"] for reply in out] == ["positive", "negative"]
+
+
+def test_an_unknown_direction_is_refused_before_fusion_is_called(bound_handler):
+    """A direction the handler cannot read is refused, not built on one side.
+
+    ``symmetric = direction == "symmetric"`` makes every unknown value mean one-sided,
+    so a socket caller - which is not the schema, and so never met the enum - got a
+    quiet solid half the size of the one it asked for, and an ``ok: true`` reply.  The
+    rule classifies it, which is what the caller branches on.
+    """
+    design, _surface = _thicken_design()
+    handler = bound_handler(design)
+
+    for direction in ("both", "Symmetric", ""):
+        with pytest.raises(addon_hints.Refusal) as caught:
+            handler.thicken_surface("Surface", thickness=0.2, direction=direction)
+        assert caught.value.error_kind == "INVALID_INPUT"
+        assert "symmetric" in str(caught.value)
+
+    assert design.rootComponent.features.thickenFeatures.inputs == []
+
+
+def test_the_direction_refusal_carries_the_hints_the_rule_adds(bound_handler):
+    """The rule in ``hints.py`` must be reached, not merely present.
+
+    The two walks in ``test_addon_refusals`` judge kinds and never hints - an assertion
+    there could not fail, as that module's own note says - and the parity test compares
+    kind and message, so a deleted rule leaves all of them green while the caller loses
+    the advice the table exists to give.  This is the place that reads it.
+    """
+    design, _surface = _thicken_design()
+    handler = bound_handler(design)
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.thicken_surface("Surface", thickness=0.2, direction="both")
+
+    kind, hints = addon_hints.classify(str(raised.value))
+    assert kind == "INVALID_INPUT"
+    assert any("positive, negative or symmetric" in hint for hint in hints), hints
 
 
 def test_an_unknown_rule_type_is_refused_as_invalid_input(bound_handler):

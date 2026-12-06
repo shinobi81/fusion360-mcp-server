@@ -47,6 +47,15 @@ CASES = [
     # ``auto_constrain`` judged its own ``result_option`` until this task; the enum is
     # what refuses a value outside the three Fusion defines now.
     ("auto_constrain", {"result_option": 4}, "Unknown result_option"),
+    # ``thicken_surface`` judged nothing about ``direction`` until #219 taught it the
+    # quarter: an unknown value built on one side and answered ``ok: true``, so the
+    # gate's sentence is the only refusal an MCP caller sees for a value the enum
+    # already forbids.
+    (
+        "thicken_surface",
+        {"body_name": "Surf1", "thickness": 0.2, "direction": "both"},
+        "Unknown direction",
+    ),
     # ``create_bend`` judged its own ``line_position`` until this task; the enum is
     # what refuses a position outside start/center/end now.
     (
@@ -239,12 +248,15 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
     subset - ``value_kind`` per joint type - moves to its domain task as a site
     ``Refusal`` instead.
     """
-    from addon.server.rules import EDGE_SELECTIONS, EXPORT_FORMATS
+    from addon.server.rules import EDGE_SELECTIONS, EXPORT_FORMATS, THICKEN_DIRECTIONS
 
     answered = [
         ("fillet", "edge_selection", EDGE_SELECTIONS),
         ("chamfer", "edge_selection", EDGE_SELECTIONS),
         ("export", "format", EXPORT_FORMATS),
+        # ``thicken_surface``'s enum and its refusal are one tuple, imported here, so a
+        # value added to one is added to the other or this row fails - not a caller.
+        ("thicken_surface", "direction", THICKEN_DIRECTIONS),
         # The guards restored for a direct-wire caller: the add-in refuses these
         # too, so deleting the enum would reopen the hole rather than move it.
         ("draw_circles", "axis", ("x", "y")),

@@ -337,6 +337,16 @@ _RULES: list[tuple[str, str, list[str]]] = [
         ],
     ),
     (
+        # ``thicken_surface``'s direction takes the shape ``ruled_surface``'s rule_type
+        # does: the message names all three accepted values, so the hints repeat them.
+        r"unknown direction",
+        "INVALID_INPUT",
+        [
+            "direction is positive, negative or symmetric; nothing was written.",
+            "The error message names the full set.",
+        ],
+    ),
+    (
         # The message already lists the four it accepts; this keeps a one-word
         # typo from becoming UNKNOWN.
         r"unknown edge_selection",

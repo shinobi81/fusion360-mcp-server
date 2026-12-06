@@ -3,9 +3,11 @@
 Mock mode has no Fusion to refuse anything, so it applies the add-in's own parameter
 checks.  These tests compare the two *answers* — the envelope mock mode returns and the
 exception the handler raises — instead of trusting both to call the same function: the
-same ``error_kind`` and the same ``error_message``.  Every parameter set below is one
-the add-in refuses before it looks at a body, which is why the body these calls pass is
-a sentinel that any read of would fail on.
+same ``error_kind`` and the same ``error_message``.  Most parameter sets below are
+refused before any body is read, which is why the body many of these calls pass is a
+sentinel that any read of would fail on; the cases whose command resolves a body or a
+face first - ``ruled_surface``'s ``rule_type``, ``thicken_surface``'s ``direction`` and
+others - pass a real one.  Either way the two sides are compared on kind and message.
 """
 
 from __future__ import annotations
@@ -121,6 +123,32 @@ def test_the_handler_and_the_mock_refuse_an_unknown_rule_type_alike(bound_handle
 @pytest.mark.parametrize("rule_type", ["normal", "tangent"])
 def test_a_usable_rule_type_is_refused_by_neither_side(rule_type):
     assert rules.rule_type_refusal(rule_type) is None
+
+
+def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handler):
+    """One message, one kind, both sides - the value every mode must refuse.
+
+    ``thicken_surface`` looks its body up before it judges the direction, so the body is
+    a fake one, which Fusion never holds: the refusal is still decided by the parameter
+    alone, because mock mode judges only the name's shape.
+    """
+    surface = FakeBody("Surface")
+    handler = bound_handler(FakeDesign(bodies=[surface]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.thicken_surface("Surface", thickness=0.2, direction="both")
+
+    refused = mock._thicken_surface(
+        {"body_name": "Surface", "thickness": 0.2, "direction": "both"}
+    )
+
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+@pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
+def test_a_usable_thicken_direction_is_refused_by_neither_side(direction):
+    assert rules.thicken_direction_refusal(direction) is None
 
 
 def test_the_sketch_plane_z_note_is_one_sentence_on_both_sides(bare_handler):
