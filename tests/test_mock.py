@@ -419,9 +419,15 @@ class TestMockAssembly:
         assert "joint_name" in result
 
     def test_list_components(self):
+        """The add-in's row shape, including the qualifier its refusals point at."""
         result = mock_command("list_components")
-        assert "components" in result
-        assert len(result["components"]) > 0
+
+        assert result["count"] == len(result["components"])
+        assert [row["occurrence"] for row in result["components"]] == [
+            None,
+            "SubComponent1:1",
+        ]
+        assert [row["is_root"] for row in result["components"]] == [True, False]
 
 
 class TestMockExport:
@@ -908,10 +914,11 @@ class TestMockInspection:
                 "body_name": "Bracket",
             },
         )
-        # No ``body_name`` echo: the add-in's reply does not carry one, and a key mock
-        # invents is a shape a caller rehearses and then does not find in real mode.
-        assert "body_name" not in result
+        # Both sides name the body they answered about: a component name resolves to
+        # its single body, so the numbers are otherwise about a body nobody named.
+        assert result["body_name"] == "Bracket"
         assert result["component"] is None
+        assert result["occurrence"] is None
         assert "mass" in result
         assert "volume" in result
         assert "area" in result

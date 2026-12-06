@@ -353,7 +353,12 @@ def test_list_components_names_the_root_and_each_occurrence(bound_handler):
     assert out == {
         "count": 3,
         "components": [
-            {"name": "Component1", "is_root": True},
+            {
+                "name": "Component1",
+                "occurrence": None,
+                "is_root": True,
+                "is_visible": True,
+            },
             {
                 "name": "Left",
                 "occurrence": "Left",

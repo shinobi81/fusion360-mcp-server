@@ -236,7 +236,12 @@ def _get_object_info(p: dict) -> dict:
         return refused
     name = p.get("name", "Unknown")
     return {
+        "found": True,
         "name": name,
+        # No design model: which component holds the body is what mock cannot know, and
+        # the count keys below are the mock's own shape (``MOCK_DIVERGENCES``).
+        "component": None,
+        "occurrence": None,
         "type": "BRepBody",
         "faces": 6,
         "edges": 12,
@@ -846,12 +851,27 @@ def _set_joint_value(p: dict) -> dict:
 
 
 def _list_components(_p: dict) -> dict:
-    return {
-        "components": [
-            {"name": "RootComponent", "bodies": ["Body1"]},
-            {"name": "SubComponent1", "bodies": []},
-        ],
-    }
+    """The add-in's rows, without its design: names come from the mock scene.
+
+    ``occurrence`` is the qualifier a component placed twice needs, so it is modelled
+    here even though mock resolves no bodies - the refusal that sends a caller to this
+    call has to name something this call reports.
+    """
+    components = [
+        {
+            "name": "RootComponent",
+            "occurrence": None,
+            "is_root": True,
+            "is_visible": True,
+        },
+        {
+            "name": "SubComponent1",
+            "occurrence": "SubComponent1:1",
+            "is_root": False,
+            "is_visible": True,
+        },
+    ]
+    return {"components": components, "count": len(components)}
 
 
 # ── export tools ──────────────────────────────────────────────────────
@@ -1466,6 +1486,7 @@ def _get_physical_properties(p: dict) -> dict:
     if refused := _body_name_error(p):
         return refused
     return {
+        "body_name": p.get("body_name", "Body1"),
         "component": None,
         "occurrence": None,
         "mass": 0.785,

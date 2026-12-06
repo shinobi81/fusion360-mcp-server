@@ -1924,7 +1924,7 @@ TOOLS: list[dict] = [
         required=["entity_one", "entity_two"],
         entity_one={
             "type": "string",
-            "description": ("First entity name (body, sketch, or point 'x,y,z')"),
+            "description": ("Body name ('Component/Body' accepted) or point 'x,y,z'"),
         },
         entity_two={
             "type": "string",
@@ -1938,7 +1938,8 @@ TOOLS: list[dict] = [
         required=["entity_one", "entity_two"],
         entity_one={
             "type": "string",
-            "description": "First entity name (face, edge)",
+            "description": "Body name ('Component/Body' accepted); its first face is "
+            "measured",
         },
         entity_two={
             "type": "string",

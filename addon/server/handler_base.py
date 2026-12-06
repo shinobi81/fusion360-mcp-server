@@ -503,8 +503,8 @@ class HandlerBase:
         candidates = [f"{label(entry)}/{entry[0].name}" for entry in matches]
         raise _hints.Refusal(
             "BODY_AMBIGUOUS",
-            f"Body '{name}' is held by {len(matches)} bodies across "
-            f"{len(holders)} components: {', '.join(candidates)}",
+            f"Body '{name}' is held by {len(matches)} bodies: "
+            f"{', '.join(candidates)}",
             hints=(
                 f"Qualify it: {candidates[0]}",
                 "list_components names every component and occurrence.",

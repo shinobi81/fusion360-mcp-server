@@ -520,7 +520,7 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            816,
+            841,
             "message is not a literal",
         ),
         (

@@ -407,6 +407,7 @@ def test_get_physical_properties_reports_fusion_units_not_si(bound_handler):
     out = handler.get_physical_properties("Plate")
 
     assert out == {
+        "body_name": "Plate",
         "mass": 21.6,
         "volume": 8.0,
         "area": 24.0,

@@ -73,8 +73,10 @@ def test_a_bare_name_held_by_two_components_is_refused_with_every_candidate(
         handler.list_faces(body_name="Body1")
 
     assert raised.value.error_kind == "BODY_AMBIGUOUS"
-    assert "Base/Body1" in str(raised.value)
-    assert "Sopra/Body1" in str(raised.value)
+    # The sentence, not just the candidates: ``docs/TOOLS.md`` quotes it as evidence,
+    # and a record that no longer matches the tool is the one thing that record exists
+    # to prevent.
+    assert "held by 2 bodies: Base/Body1, Sopra/Body1" in str(raised.value)
 
 
 def test_a_component_name_holding_exactly_one_body_resolves_to_it(bound_handler):

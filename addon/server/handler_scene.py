@@ -72,16 +72,18 @@ class SceneCommands(_Contract):
 
         bodies = []
 
-        def _row(b, component=None):
+        def _row(b, component=None, occurrence=None):
             return {
                 "name": b.name,
                 "volume": b.volume,
                 "area": b.area,
                 "material": b.material.name if b.material else None,
                 "is_visible": b.isVisible,
-                # Which component holds it: a caller that then asks for the body by
-                # name needs to know it is not the root's own.
+                # Which component holds it, and the occurrence: the refusal that sends
+                # a caller here asks for a label it can pass back in, and a component
+                # placed twice answers to its component name twice.
                 "component": component,
+                "occurrence": occurrence,
             }
 
         for i in range(root.bRepBodies.count):
@@ -93,7 +95,9 @@ class SceneCommands(_Contract):
         # bug this replies to.
         for occ in root.allOccurrences:
             for i in range(occ.bRepBodies.count):
-                bodies.append(_row(occ.bRepBodies.item(i), occ.component.name))
+                bodies.append(
+                    _row(occ.bRepBodies.item(i), occ.component.name, occ.name)
+                )
 
         sketches = []
         for i in range(root.sketches.count):
@@ -119,6 +123,13 @@ class SceneCommands(_Contract):
         }
 
     def get_object_info(self, name: str):
+        """A body's or a sketch's detail, or ``found: false`` when it is neither.
+
+        A browse command does not raise for a name nothing has, so ``BODY_NOT_FOUND``
+        falls through to the sketch lookup.  That includes the resolver's "a component
+        holding several bodies" answer, which a caller then reads as ``found: false``;
+        ``get_bounding_box`` is the call that names the component in that case.
+        """
         root = self._root()
 
         def _body_row(b, component=None, occurrence=None):
@@ -286,7 +297,14 @@ class SceneCommands(_Contract):
 
     def list_components(self):
         root = self._root()
-        components = [{"name": root.name, "is_root": True}]
+        components = [
+            {
+                "name": root.name,
+                "occurrence": None,
+                "is_root": True,
+                "is_visible": True,
+            }
+        ]
         for occ in root.allOccurrences:
             components.append(
                 {
@@ -371,7 +389,11 @@ class SceneCommands(_Contract):
             # name was NAME_NOT_FOUND - and it refuses a name two components share
             # rather than answering for one of them.
             try:
-                return self._body_by_name(name)
+                # ``shorthand=False``: the component-name convenience would answer a
+                # component holding several bodies with BODY_NOT_FOUND, which the
+                # fall-through below would restyle as "Entity not found" - a statement
+                # about the design that would be untrue.
+                return self._resolve_body(name, shorthand=False)[0]
             except _hints.Refusal as refused:
                 if refused.error_kind not in ("BODY_NOT_FOUND", "NAME_NOT_FOUND"):
                     raise
@@ -410,7 +432,7 @@ class SceneCommands(_Contract):
             # inside an occurrence, which this walk used to miss entirely.  An
             # ambiguous name is refused rather than measured against a guess.
             try:
-                return self._body_by_name(name).faces.item(0)
+                return self._resolve_body(name, shorthand=False)[0].faces.item(0)
             except _hints.Refusal as refused:
                 if refused.error_kind != "BODY_NOT_FOUND":
                     raise
@@ -440,6 +462,9 @@ class SceneCommands(_Contract):
 
         props = body.getPhysicalProperties(acc)
         return {
+            # Which body: a component name resolves to its single body, so the caller
+            # would otherwise not learn which body the numbers are about.
+            "body_name": body.name,
             "component": component,
             "occurrence": occurrence,
             "mass": props.mass,
