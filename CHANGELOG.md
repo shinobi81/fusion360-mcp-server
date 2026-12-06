@@ -18,10 +18,11 @@ handle their absence.
 ### Added
 
 - **`Component/Body` reaches a body inside a component** — and `Occurrence/Body`, for a
-  component placed twice — in the one shared resolver, so every tool taking a
-  `body_name` gains it with no new argument. A component name holding exactly one body
-  resolves to that body; a bare name several components share is refused rather than
-  answered for whichever came first.
+  component placed twice — in the one shared resolver, so every tool that *resolves* a
+  `body_name` gains it with no new argument. (`create_box_parametric`'s `body_name` is
+  the name to give the new body, not a selector, and is unchanged.) A component name
+  holding exactly one body resolves to that body; a bare name several components share
+  is refused rather than answered for whichever came first.
 - **`BODY_AMBIGUOUS`**, a new `error_kind` for exactly that case, listing every
   qualified candidate (`Base/Body1, Sopra/Body1`).
 - **`read_only: true`** on `execute_code`, for a script that provably cannot write: no
@@ -37,7 +38,8 @@ handle their absence.
 
 - `body_index` counts the resolver's walk — the root's bodies, then every occurrence's —
   so it reaches a body in an assembly design, where `rootComponent.bRepBodies` is empty.
-  A non-whole index is refused instead of truncated.
+  A non-whole index is refused instead of handed to Fusion, whose own ``TypeError``
+  was what came back before.
 - `get_object_info`, `measure_distance` and `measure_angle` resolve through that same
   walk, so a nested body is reachable by name at all; `get_bounding_box` propagates
   every refusal except `BODY_NOT_FOUND` instead of answering `found: false`.
@@ -1346,8 +1348,8 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
-[0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
 [0.13.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.1...v0.13.0
+[0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.10.0...v0.11.0
