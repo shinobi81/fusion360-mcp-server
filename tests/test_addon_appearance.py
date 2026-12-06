@@ -412,6 +412,8 @@ def test_get_physical_properties_reports_fusion_units_not_si(bound_handler):
         "area": 24.0,
         "density": 2.7,
         "center_of_mass": [1.0, 1.0, 1.0],
+        # Which component holds it: a body name is not an identity.
+        "component": None,
     }
 
 

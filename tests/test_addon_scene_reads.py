@@ -587,6 +587,56 @@ def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler)
     assert nested["component"] == "Housing"
 
 
+def _two_parts():
+    """``Base`` and ``Sopra``, each holding a body of its own called ``Body1``."""
+    design = FakeDesign(features=2, bodies=[])
+    for name, volume in (("Base", 61.92), ("Sopra", 12.4)):
+        occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+        occurrence.component.name = name
+        occurrence.name = name
+        body = FakeBody("Body1")
+        body.volume = volume
+        occurrence.component.bRepBodies.add(body)
+    return design
+
+
+def test_list_faces_names_the_component_it_resolved(bound_handler):
+    """A name is not an identity, so the reply says which component answered.
+
+    ``list_faces(body_name="Body1")`` in a design whose components each hold one
+    answered for whichever came first and told the caller nothing about it.
+    """
+    out = bound_handler(_nested_body_design()).list_faces(body_name="Housing/Nested")
+
+    assert (out["body_name"], out["component"]) == ("Nested", "Housing")
+
+
+def test_list_edges_names_the_component_it_resolved(bound_handler):
+    out = bound_handler(_nested_body_design()).list_edges(body_name="Housing/Nested")
+
+    assert (out["body_name"], out["component"]) == ("Nested", "Housing")
+
+
+def test_get_object_info_refuses_a_bare_name_two_components_share(bound_handler):
+    """The defect the qualifier replaces: a silent answer for the wrong part."""
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_two_parts()).get_object_info("Body1")
+
+    assert raised.value.error_kind == "BODY_AMBIGUOUS"
+
+
+def test_get_bounding_box_propagates_an_ambiguous_name(bound_handler):
+    """Its component fallback catches ``RuntimeError``, and a Refusal is one.
+
+    Swallowed, the refusal would leave the caller with ``found: false`` for a design
+    that holds the body twice - a wrong answer in place of the one they can act on.
+    """
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_two_parts()).get_bounding_box("Body1")
+
+    assert raised.value.error_kind == "BODY_AMBIGUOUS"
+
+
 def test_get_object_info_resolves_a_body_inside_a_component(bound_handler):
     """The by-name read reaches what the scene listed — and says where it found it.
 

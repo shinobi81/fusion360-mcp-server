@@ -125,7 +125,7 @@ class SceneCommands(_Contract):
             return {
                 "found": True,
                 "type": "body",
-                "name": name,
+                "name": b.name,
                 "volume": b.volume,
                 "area": b.area,
                 "material": b.material.name if b.material else None,
@@ -139,20 +139,20 @@ class SceneCommands(_Contract):
                 "component": component,
             }
 
-        # bodies: the root's own, then every occurrence's, in the order
-        # ``_body_by_name`` walks them (so list_edges and list_faces agree).  A name is
-        # not an identity — measured on 2706.1.17: this design's five bodies are *all*
-        # called "Body1" and are told apart only by ``component`` — so this answers the
-        # first match, and the reply says which component it came from.
-        for i in range(root.bRepBodies.count):
-            b = root.bRepBodies.item(i)
-            if b.name == name:
-                return _body_row(b)
-        for occ in root.allOccurrences:
-            for i in range(occ.bRepBodies.count):
-                b = occ.bRepBodies.item(i)
-                if b.name == name:
-                    return _body_row(b, occ.component.name)
+        # Bodies go through the one resolver every body command uses, so a qualified
+        # name works here too and a bare name two components share is refused instead of
+        # answered for whichever came first.  Measured on 2706.1.17, a design whose
+        # components each held a ``Body1`` answered this call for the first of them and
+        # said nothing about the others.  A browse command does not raise for a name
+        # that is not a body - it may be a sketch - so BODY_NOT_FOUND falls through and
+        # every other refusal is the caller's to see.
+        try:
+            body, component = self._resolve_body(name)
+        except _hints.Refusal as refused:
+            if refused.error_kind != "BODY_NOT_FOUND":
+                raise
+        else:
+            return _body_row(body, component)
 
         # sketches
         for i in range(root.sketches.count):
@@ -182,7 +182,7 @@ class SceneCommands(_Contract):
         flood a caller's context, but a caller that reads ``count`` as "how many
         I got back" would plan against a shorter list than the body has.
         """
-        body = self._body_or_index(body_name, body_index)
+        body, component = self._body_and_component(body_name, body_index)
         count = body.edges.count
         # None is the caller saying nothing (a socket caller can send it), 0 is a
         # floor violation: both mean "at least one", never a different default.
@@ -213,6 +213,9 @@ class SceneCommands(_Contract):
             )
         return {
             "body_name": body.name,
+            # Which component answered: a bare name can reach one part of an assembly
+            # and the caller has no other way to check it was the one they meant.
+            "component": component,
             "count": count,
             "truncated": len(edges) < count,
             "edges": edges,
@@ -242,7 +245,7 @@ class SceneCommands(_Contract):
         that points down - and two faces of one box then claim the same direction.
         Negating the surface normal where the flag is set is what makes it outward.
         """
-        body = self._body_or_index(body_name, body_index)
+        body, component = self._body_and_component(body_name, body_index)
         count = body.faces.count
         # None is the caller saying nothing (a socket caller can send it), 0 is a
         # floor violation: both mean "at least one", never a different default.
@@ -271,6 +274,7 @@ class SceneCommands(_Contract):
             faces.append(entry)
         return {
             "body_name": body.name,
+            "component": component,
             "count": count,
             "truncated": len(faces) < count,
             "faces": faces,
@@ -303,17 +307,22 @@ class SceneCommands(_Contract):
                 "center": [(mn[i] + mx[i]) / 2 for i in range(3)],
             }
 
-        # Try body first (covers root bodies + bodies inside components)
+        # The body first: that covers the root's own and every occurrence's, and a
+        # component name too when it holds exactly one body.
         try:
-            body = self._body_by_name(name)
+            body, _component = self._resolve_body(name)
+        except _hints.Refusal as refused:
+            # An ambiguous name is the caller's to settle, and the component fallback
+            # below would answer ``found: false`` for a body the design holds twice.
+            if refused.error_kind == "BODY_AMBIGUOUS":
+                raise
+        else:
             bb = body.boundingBox
             return _payload(
                 "body",
                 [bb.minPoint.x, bb.minPoint.y, bb.minPoint.z],
                 [bb.maxPoint.x, bb.maxPoint.y, bb.maxPoint.z],
             )
-        except RuntimeError:
-            pass
 
         # Fall back to component: union bbox of all contained bodies
         try:
@@ -404,7 +413,7 @@ class SceneCommands(_Contract):
         return {"angle_degrees": math.degrees(result.value)}
 
     def get_physical_properties(self, body_name: str, accuracy: str = "medium"):
-        body = self._body_by_name(body_name)
+        body, component = self._resolve_body(body_name)
 
         accuracy_map = {
             "low": adsk.fusion.CalculationAccuracy.LowCalculationAccuracy,
@@ -416,6 +425,7 @@ class SceneCommands(_Contract):
 
         props = body.getPhysicalProperties(acc)
         return {
+            "component": component,
             "mass": props.mass,
             "volume": props.volume,
             "area": props.area,
