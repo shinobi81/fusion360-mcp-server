@@ -650,11 +650,10 @@ def _execute_code(p: dict) -> dict:
         "result": "None",
         "output": "",
     }
-    # ``read_only`` is a property of the script, not of the run, so mock answers it from
-    # the same rule the add-in uses - a rehearsal sees the key a real call sends.  A
-    # A script that will not parse is not read-only: it is refused, as the add-in
-    # refuses it.  Mock that answered ``ok: true`` would rehearse a success an
-    # unattended run would act on.
+    # A script that will not parse is refused, as the add-in refuses it - not called
+    # read-only, and never answered ``ok: true``, the success an unattended run would
+    # act on.  ``read_only`` itself is a property of the script, not of the run, so mock
+    # answers it from the same rule and a rehearsal sees the key a real call sends.
     if refusal := script_syntax_refusal(code):
         return _refusal_error(refusal)
     if not script_may_write(code):

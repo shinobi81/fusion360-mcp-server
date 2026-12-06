@@ -642,10 +642,10 @@ def test_execute_code_does_not_claim_a_closed_document_when_it_is_alive(bound_ha
 def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
     """The message carries the syntax error; the cause must not repeat it.
 
-    ``execute_code`` turns a ``SyntaxError`` into a ``RuntimeError`` whose text is
-    the diagnostic the agent reads.  Raised bare inside the ``except``, Python also
-    attaches the original as ``__context__``, so the rendered traceback shows the
-    syntax error twice.  The kind is ``SCRIPT_ERROR``: the script is what has to be
+    ``execute_code`` answers a ``RuntimeError`` whose text is the diagnostic the agent
+    reads, built by ``rules.script_syntax_refusal`` and raised outside the ``except``
+    that caught the ``SyntaxError`` — so the parser's message is printed once, and only
+    as ``error_message``.  The kind is ``SCRIPT_ERROR``: the script is what has to be
     fixed, not a parameter.
     """
     handler = bound_handler(FakeDesign())

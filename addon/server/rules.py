@@ -1000,7 +1000,9 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
     caller as ``UNKNOWN`` with no advice at all.
     """
     try:
-        ast.parse(code)
+        # The same filename the handler compiles under, so the diagnostic's own
+        # "File ..." line names the script rather than "<unknown>".
+        ast.parse(code, "<mcp>")
     except (SyntaxError, ValueError) as exc:
         detail = "".join(traceback.format_exception_only(exc)).rstrip()
         prefix = f"{type(exc).__name__}:"
@@ -1011,7 +1013,7 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
         )
         return _hints.Refusal(
             "SCRIPT_ERROR",
-            f"{prefix} {exc}\n{annotated}",
+            f"{prefix} {exc}" + (f"\n{annotated}" if annotated else ""),
             hints=("Fix the script's syntax; the namespace is rebuilt per call.",),
         )
     return None

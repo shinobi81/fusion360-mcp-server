@@ -1663,19 +1663,24 @@ def test_an_empty_script_is_read_only():
     assert rules.script_may_write("") is False
 
 
-def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence():
+def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence(
+    bound_handler,
+):
     """Mock runs nothing, and answering ok for a script the add-in refuses is the
     divergence ``MOCK_DIVERGENCES`` exists to prevent - so the refusal is shared."""
     code = "def broken(:"
 
-    refusal = rules.script_syntax_refusal(code)
     reply = mock.mock_command("execute_code", {"code": code})
 
-    assert refusal is not None
-    assert refusal.error_kind == "SCRIPT_ERROR"
+    # The add-in's sentence, not the rule's object: mock calls that rule too, so
+    # comparing against it would only say "mock agrees with itself".
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(FakeDesign()).execute_code(code)
+
+    assert raised.value.error_kind == "SCRIPT_ERROR"
     assert reply["ok"] is False
     assert reply["error_kind"] == "SCRIPT_ERROR"
-    assert reply["error_message"] == str(refusal)
+    assert reply["error_message"] == str(raised.value)
 
 
 def test_a_script_with_a_lone_nul_is_refused_rather_than_escaping():

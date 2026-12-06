@@ -308,8 +308,8 @@ that with `keep_tool=True` the body count does not drop even when the cut worked
 count, mass _and_ bbox all come back identical carries a `warning` saying so ("nothing
 changed in the snapshot: …"), so a no-op is visible without reading three numbers.
 `execute_code` is the exception in the other direction: a script that provably cannot
-write — no assignment or `del` through an attribute or a subscript, every call a
-collection accessor or a read-only builtin — answers `read_only: true` and carries
+write — no store or delete through an attribute or a subscript, every call a collection
+accessor or a read-only builtin — answers `read_only: true` and carries
 neither the warning nor `deltas`, because a read that wears a mutation's warning teaches
 an agent to skip it (`addon/server/rules.py::script_may_write` is the gate, `#209` the
 measurement);

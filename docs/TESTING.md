@@ -106,11 +106,12 @@ delete a step and one goes red. Mock mode judges the qualifier's
 **`execute_code`'s read-only gate is static, and its tests are both directions.**
 `addon/server/rules.py::script_may_write` parses the script and answers "may write" for
 anything it cannot classify, so the rule's tests (`tests/test_rules.py`) carry a list of
-read-only scripts *and* a list that must not be called read-only — an assignment, a `del`,
-a `.add(`/`.deleteMe()` call, `open`. Conservatism is the point: a missed write would make
-a silent no-op invisible again. `tests/test_addon_no_op.py` pins the two replies through
-`execute_command` (a read: `read_only: true`, no deltas, no warning; a no-op write: both)
-and that a script which does not parse is still `SCRIPT_ERROR`.
+read-only scripts *and* a list that must not be called read-only — an assignment, a
+`del` through an attribute or a subscript, a `.add(`/`.deleteMe()` call, `open`.
+Conservatism is the point: a missed write would make a silent no-op invisible again.
+`tests/test_addon_no_op.py` pins the two replies through `execute_command` (a read:
+`read_only: true`, no deltas, no warning; a no-op write: both) and that a script which
+does not parse is still `SCRIPT_ERROR`.
 
 ## Checking the running add-in
 
