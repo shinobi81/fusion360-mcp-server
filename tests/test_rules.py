@@ -5,9 +5,9 @@ checks.  These tests compare the two *answers* — the envelope mock mode return
 exception the handler raises — instead of trusting both to call the same function: the
 same ``error_kind`` and the same ``error_message``.  Every parameter set below is one
 the add-in refuses before it looks at a body, which is why the body these calls pass is
-a sentinel that any read of would fail on.  The one exception is ``thicken_surface``'s
-direction: that handler resolves the body first, so its parity case passes a real one,
-and the two sides are compared for the same sentence in the same order.
+a sentinel that any read of would fail on.  Two cases resolve a body first -
+``ruled_surface``'s ``rule_type`` and ``thicken_surface``'s ``direction`` - so those
+take a real body, and the two sides are compared on kind and message as the rest are.
 """
 
 from __future__ import annotations
@@ -129,8 +129,8 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
     """One message, one kind, both sides - the value every mode must refuse.
 
     ``thicken_surface`` looks its body up before it judges the direction, so the body is
-    a fake one: the refusal is still decided by the parameter alone, and a name Fusion
-    is never shown keeps winning over it on both sides.
+    a fake one, which Fusion never holds: the refusal is still decided by the parameter
+    alone, because mock mode judges only the name's shape.
     """
     surface = FakeBody("Surface")
     handler = bound_handler(FakeDesign(bodies=[surface]))

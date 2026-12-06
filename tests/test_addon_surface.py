@@ -244,6 +244,24 @@ def test_an_unknown_direction_is_refused_before_fusion_is_called(bound_handler):
     assert design.rootComponent.features.thickenFeatures.inputs == []
 
 
+def test_the_direction_refusal_carries_the_hints_the_rule_adds(bound_handler):
+    """The rule in ``hints.py`` must be reached, not merely present.
+
+    ``test_addon_refusals`` never asserts hints on purpose, and the parity test compares
+    kind and message, so a deleted rule leaves both green while the caller loses the
+    advice the table exists to give.  This is the one place that reads them.
+    """
+    design, _surface = _thicken_design()
+    handler = bound_handler(design)
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.thicken_surface("Surface", thickness=0.2, direction="both")
+
+    kind, hints = addon_hints.classify(str(raised.value))
+    assert kind == "INVALID_INPUT"
+    assert any("positive, negative or symmetric" in hint for hint in hints), hints
+
+
 def test_an_unknown_rule_type_is_refused_as_invalid_input(bound_handler):
     """The refusal must classify, not fall through to UNKNOWN.
 

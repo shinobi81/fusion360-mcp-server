@@ -342,7 +342,7 @@ _RULES: list[tuple[str, str, list[str]]] = [
         r"unknown direction",
         "INVALID_INPUT",
         [
-            "direction is symmetric, positive or negative; nothing was written.",
+            "direction is positive, negative or symmetric; nothing was written.",
             "The error message names the full set.",
         ],
     ),

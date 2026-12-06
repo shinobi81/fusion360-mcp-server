@@ -481,7 +481,9 @@ both directions. `symmetric` built a slab `get_scene_info` read as `volume 1.800
 the sheet's `area 9.0` (a 3×3×0.2 one) in a box from `z 4.899` to `5.101`, centred on
 the sheet at 5; `positive` answered the same `volume 1.800` and `mass_g Δ+14.130` in a
 box from `z 4.999` to `5.201`, and `negative` answered the same `volume 1.800` in the
-same box. At the schema's floor, `thickness` 0.001 in symmetric mode built `volume 0.009`
+same box. Those boxes are the deltas' - `get_bounding_box` reads `4.900`–`5.100` and
+`5.000`–`5.200`, the geometry itself. At the schema's floor, `thickness` 0.001 in symmetric
+mode built `volume 0.009`
 — 9.0 × 0.001 — so the quarter does not put that floor out of Fusion's reach. Before the
 fix `symmetric` built 0.80 cm of slab — `volume 7.200` — four times the argument, because
 Fusion's `isSymmetric` multiplies by four and the handler now hands it a quarter.

@@ -82,7 +82,7 @@ class SurfaceCommands(_Contract):
         (``Features/ThickenFeatureInput.h``) has no member that picks a side:
         ``thickenType`` chooses a ``Sharp`` or a ``Rounded`` wall, so ``positive`` and
         ``negative`` reach the same one-sided thicken - measured identical on
-        2707.1.23, both `volume 1.800` in a box from `z 5.000` to `5.200`.
+        2707.1.23, both ``volume 1.800`` in a box from ``z 5.000`` to ``5.200``.
 
         ``isSymmetric=True`` builds **four** times the thickness it is handed, two on
         each side of the sheet: measured on 2707.1.23 on a planar patch (0.2 -> 0.80,

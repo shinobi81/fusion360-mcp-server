@@ -1211,7 +1211,7 @@ class TestMockSurfaceOps:
         assert result["is_internal"] is True
         assert result["thread_class"] == "6H"
 
-    def test_an_unknown_rule_type_is_refused_like_the_handler(self):
+    def test_an_unknown_rule_type_is_refused(self):
         """Mock mode must not echo a call Fusion rejects with ok: true.
 
         The body is named because ``ruled_surface`` looks it up before it judges the

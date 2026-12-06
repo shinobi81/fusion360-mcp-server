@@ -407,12 +407,13 @@ the argument. So `thicken_surface` hands Fusion a quarter of it in symmetric mod
 Before that, the same call answered `volume 7.200` on a solid whose own `area` was
 `27.6`: four times the wall asked for.
 
-A body's box reads 0.001 cm per side past its geometry *in the deltas*, which snapshot a
-padded range: this 0.200 cm wall reads `4.899–5.101` there, the extruded 4×3×2 one reads
-`max [4.001, 3.001, 2.001]`, and a 4×3×2 `create_box` reads `max [2.001, 1.501, 1.001]`.
-`get_bounding_box` answers the geometry itself — `4.900–5.100`, `max [4.0, 3.0, 2.0]` and
-`max [2.0, 1.5, 1.0]` for those three, measured on 2707.1.23 — so a deltas box's last
-0.001 is the snapshot, not the wall. Read the volume.
+A deltas box is the **design's**, read from the root, and it reads past the geometry: in
+a one-body design, 0.001 cm on each side. This 0.200 cm wall reads `4.899–5.101` there,
+the extruded 4×3×2 one `max [4.001, 3.001, 2.001]`, and a 4×3×2 `create_box`
+`max [2.001, 1.501, 1.001]`. `get_bounding_box` answers the geometry itself: `4.900–5.100`,
+`max [4.0, 3.0, 2.0]` and `max [2.0, 1.5, 1.0]` for those three, measured on 2707.1.23.
+It is not a fixed figure once the design holds several bodies either — the pattern above
+took the box's `max x` from `2.001` to `7.002` — so read the volume, not the box.
 
 ## Family: sheet metal
 

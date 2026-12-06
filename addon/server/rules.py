@@ -43,6 +43,12 @@ EDGE_SELECTIONS = ("all", "top", "bottom", "vertical")
 #: tuple, so the gate and the validator refuse one set, not two.
 EXPORT_FORMATS = ("stl", "step", "stp", "f3d")
 
+#: The directions ``thicken_surface`` accepts, in the order ``tools.py`` advertises
+#: them.  ``test_schema_gate`` pins the schema enum to this tuple and
+#: ``thicken_direction_refusal`` tests membership against it, so a value added to one is
+#: added to the other or that row fails - the set is one object, not two copies.
+THICKEN_DIRECTIONS = ("positive", "negative", "symmetric")
+
 #: The joint types both joint tools accept: ``add_joint`` defaults an omitted one to
 #: ``rigid``, ``create_as_built_joint`` requires it.  ``tools.py`` advertises this tuple
 #: as the schema enum, and ``tests/test_addon_joints.py`` pins this tuple, that enum and
@@ -1153,12 +1159,12 @@ def thicken_direction_refusal(direction: str) -> _hints.Refusal | None:
     wrong geometry this tool's quarter exists to remove, off by a side instead of by a
     factor.
     """
-    if direction in ("positive", "negative", "symmetric"):
+    if direction in THICKEN_DIRECTIONS:
         return None
     return _hints.Refusal(
         "INVALID_INPUT",
-        f"Unknown direction {direction!r} - use 'symmetric', 'positive' or "
-        "'negative'",
+        f"Unknown direction {direction!r} - use 'positive', 'negative' or "
+        "'symmetric'",
     )
 
 
