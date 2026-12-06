@@ -96,8 +96,8 @@ def test_get_object_info_of_a_body_reports_its_counts_and_box(bound_handler):
         "vertices_count": 0,
         "bounding_box": {"min": [0.0, 0.0, 0.0], "max": [10.0, 4.0, 1.0]},
         # Which component holds it: None is the root's own body, the same key
-        # get_scene_info's rows carry.  ``occurrence`` is set only where the component
-        # is placed more than once, the one case the component name cannot address.
+        # get_scene_info's rows carry.  ``occurrence`` is None too, and names the
+        # placement whenever the body lives in one.
         "component": None,
         "occurrence": None,
     }

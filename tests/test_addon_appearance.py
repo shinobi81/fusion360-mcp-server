@@ -412,8 +412,8 @@ def test_get_physical_properties_reports_fusion_units_not_si(bound_handler):
         "area": 24.0,
         "density": 2.7,
         "center_of_mass": [1.0, 1.0, 1.0],
-        # Which component holds it: a body name is not an identity.  ``occurrence`` is
-        # set only where the component is placed more than once.
+        # Which component holds it, and the occurrence it sits in: a body name is not
+        # an identity, and the occurrence is the label that always addresses it.
         "component": None,
         "occurrence": None,
     }

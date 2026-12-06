@@ -278,6 +278,7 @@ def _list_edges(p: dict) -> dict:
         # The key real mode sends.  None, not a guess: mock has no design model, so
         # which component a name resolved to is exactly what it cannot know.
         "component": None,
+        "occurrence": None,
         "count": len(edges),
         "truncated": len(edges) > limit,
         "edges": edges[:limit],
@@ -315,6 +316,7 @@ def _list_faces(p: dict) -> dict:
     return {
         "body_name": p.get("body_name") or "Body1",
         "component": None,
+        "occurrence": None,
         "count": len(faces),
         "truncated": len(faces) > limit,
         "faces": faces[:limit],
@@ -1465,6 +1467,7 @@ def _get_physical_properties(p: dict) -> dict:
         return refused
     return {
         "component": None,
+        "occurrence": None,
         "mass": 0.785,
         "volume": 1.0,
         "area": 6.0,

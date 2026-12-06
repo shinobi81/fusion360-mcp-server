@@ -214,10 +214,9 @@ class SceneCommands(_Contract):
             )
         return {
             "body_name": body.name,
-            # Which component answered: a bare name can reach one part of an assembly
-            # and the caller has no other way to check it was the one they meant.  The
-            # occurrence is set only where the component is placed more than once -
-            # the one place the component name does not address the body it named.
+            # Which component answered, and the occurrence it sits in: a component
+            # placed twice answers to its component name twice, so the occurrence is
+            # the only label that always addresses the body that was resolved.
             "component": component,
             "occurrence": occurrence,
             "count": count,

@@ -273,9 +273,11 @@ TOOLS: list[dict] = [
         "get_object_info",
         "Get Object Info",
         (
-            "Get detailed info about a named body or sketch. Bodies are looked up in "
-            "the root first and then in every component, and the reply names the "
-            "component that holds it — a name is not unique, so check `component`"
+            "Get detailed info about a named body or sketch. A name is not unique: "
+            "`name` takes 'Component/Body' (or 'Occurrence/Body' where a component is "
+            "placed twice), a bare name several components share is refused as "
+            "BODY_AMBIGUOUS naming every candidate, and the reply carries `component` "
+            "and `occurrence`"
         ),
         required=["name"],
         name={"type": "string", "description": "Object name"},
@@ -287,7 +289,8 @@ TOOLS: list[dict] = [
             "Axis-aligned bounding box for a body or component by name. "
             "Returns min, max, size, and center in cm (Fusion internal units). "
             "For components, unions bounding boxes of all contained bodies. "
-            "Useful for measuring imported reference geometry."
+            "A body name takes 'Component/Body'; a bare name several components share "
+            "is refused as BODY_AMBIGUOUS rather than answered for the first match."
         ),
         required=["name"],
         name={
@@ -874,11 +877,13 @@ TOOLS: list[dict] = [
         "List Edges",
         (
             "List a body's edges with index, endpoints, midpoint, length and curve "
-            "type; the indices are what fillet and chamfer take as edge_indices"
+            "type; the indices are what fillet and chamfer take as edge_indices. The "
+            "reply names the `component` and `occurrence` the body name resolved to"
         ),
         body_name={
             "type": "string",
-            "description": "Body name (default: the body at body_index)",
+            "description": "Body name, or 'Component/Body' (default: the body at "
+            "body_index)",
         },
         body_index={"type": "integer", "default": 0},
         limit={
@@ -895,11 +900,13 @@ TOOLS: list[dict] = [
         (
             "List a body's faces with index, surface_type (Plane, Cylinder, Cone, "
             "...), planarity, area and centroid, plus the outward normal on a planar "
-            "face; these are the indices face_indices takes"
+            "face; these are the indices face_indices takes. The reply names the "
+            "`component` and `occurrence` the body name resolved to"
         ),
         body_name={
             "type": "string",
-            "description": "Body name (default: the body at body_index)",
+            "description": "Body name, or 'Component/Body' (default: the body at "
+            "body_index)",
         },
         body_index={"type": "integer", "default": 0},
         limit={
@@ -1943,8 +1950,8 @@ TOOLS: list[dict] = [
         "Get Physical Properties",
         (
             "Get mass, volume, surface area, center of mass, and density of a body. "
-            "`body_name` takes 'Component/Body'; the reply names the `component` (and "
-            "the `occurrence` where a component is placed twice)"
+            "`body_name` takes 'Component/Body'; the reply names the `component` "
+            "and the `occurrence` the name resolved to"
         ),
         required=["body_name"],
         body_name={"type": "string"},
