@@ -7,6 +7,52 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.13.0] - 2026-12-06
+
+A body name can now say which component it means, and `execute_code` stops dressing a
+read in a mutation's warning. A minor rather than a patch because one reply key is
+conditionally *gone*: `execute_code` no longer carries `deltas` (or the warning) for a
+script it can prove cannot write, so a caller that read them unconditionally has to
+handle their absence.
+
+### Added
+
+- **`Component/Body` reaches a body inside a component** — and `Occurrence/Body`, for a
+  component placed twice — in the one shared resolver, so every tool that *resolves* a
+  `body_name` gains it with no new argument. (`create_box_parametric`'s `body_name` is
+  the name to give the new body, not a selector, and is unchanged.) A component name
+  holding exactly one body resolves to that body; a bare name several components share
+  is refused rather than answered for whichever came first.
+- **`BODY_AMBIGUOUS`**, a new `error_kind` for exactly that case, listing every
+  qualified candidate (`Base/Body1, Sopra/Body1`).
+- **`read_only: true`** on `execute_code`, for a script that provably cannot write: no
+  attribute or subscript store, no `del` through one, and every call a collection
+  accessor or a read-only builtin. The judgement is syntactic, so an unusual read may
+  still carry the deltas.
+- `list_faces`, `list_edges`, `get_physical_properties`, `get_object_info`,
+  `get_bounding_box`, `list_components` and `get_scene_info` report `component` and
+  `occurrence`; the occurrence label is Fusion's `fullPathName` (`Sopra:1+Child:1`),
+  because `Occurrence.name` is only the leaf.
+
+### Changed
+
+- `body_index` counts the resolver's walk — the root's bodies, then every occurrence's —
+  so it reaches a body in an assembly design, where `rootComponent.bRepBodies` is empty.
+  A non-whole index is refused instead of handed to Fusion, whose own ``TypeError``
+  was what came back before.
+- `get_object_info`, `measure_distance` and `measure_angle` resolve through that same
+  walk, so a nested body is reachable by name at all; `get_bounding_box` propagates
+  every refusal except `BODY_NOT_FOUND` instead of answering `found: false`.
+- `set_color` and `move_body` name the body they acted on, not the argument, and
+  `export_stl`/`export_step` name a default path after the resolved body.
+
+### Fixed
+
+- A read-only script no longer wears the "nothing changed in the snapshot" warning, and
+  is no longer snapshotted at all — measured costs on 2707.1.23 in #209.
+- Mock mode no longer answers `ok: true` for a script that does not parse, and no longer
+  attaches deltas and the no-op warning to a read-only `execute_code` reply.
+
 ## [0.12.1] - 2026-11-29
 
 No tool, argument, reply key or `error_kind` changes: a patch by the table above. The
@@ -1302,6 +1348,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.13.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.0...v0.11.1
