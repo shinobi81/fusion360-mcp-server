@@ -362,7 +362,7 @@ class HandlerBase:
             )
         return entries
 
-    def _component_entries(self, label: str):
+    def _component_entries(self, label: str, area=None):
         """The bodies a component or occurrence name reaches, or ``None`` for no name.
 
         ``None`` - nobody answers to that name - is a different refusal from a component
@@ -371,12 +371,16 @@ class HandlerBase:
         twice while its occurrences are told apart by name.
         """
         root = self._root()
-        area = self._body_area()
-        if label == root.name:
-            return [entry for entry in area if entry[1] is None]
+        # One walk per lookup: every ``bRepBodies.item(i)`` is a call into Fusion, and
+        # a design assembled from components has the bodies to make that tell.
+        area = self._body_area() if area is None else area
+        # The occurrence first: it is the unique name, and a component may be *called*
+        # what the root is called, which the root branch below would swallow.
         by_occurrence = [entry for entry in area if entry[2] == label]
         if by_occurrence:
             return by_occurrence
+        if label == root.name:
+            return [entry for entry in area if entry[1] is None]
         by_component = [entry for entry in area if entry[1] == label]
         if by_component:
             return by_component
@@ -385,7 +389,12 @@ class HandlerBase:
         return None
 
     def _resolve_body(self, name: str | None, *, shorthand: bool = True):
-        """The body a name reaches, and the component that holds it (``None``: root).
+        """The body a name reaches, its component and its occurrence.
+
+        Both labels are ``None`` for the root's own body.  The occurrence is the one
+        name that always addresses the body it came from: a component placed twice
+        answers to its component name twice, so a reply carrying only the component
+        would hand back a string that is refused when it is passed in again.
 
         A name is not an identity.  Fusion lets every component's first body be
         ``Body1``; measured on 2706.1.17, a design with three components holding one
@@ -404,15 +413,16 @@ class HandlerBase:
         if refusal := _rules.body_name_refusal({"body_name": name}):
             raise refusal
         name = name or ""
-        exact = [entry for entry in self._body_area() if entry[0].name == name]
+        area = self._body_area()
+        exact = [entry for entry in area if entry[0].name == name]
         if exact:
             return self._one_body(name, exact)
         qualifier, separator, wanted = name.partition("/")
         if separator:
-            return self._qualified_body(qualifier.strip(), wanted.strip(), name)
-        entries = self._component_entries(name) if shorthand else None
+            return self._qualified_body(qualifier.strip(), wanted.strip(), name, area)
+        entries = self._component_entries(name, area) if shorthand else None
         if entries is not None and len(entries) == 1:
-            return entries[0][0], entries[0][1]
+            return entries[0]
         if entries:
             held = ", ".join(sorted({entry[0].name for entry in entries}))
             raise _hints.Refusal(
@@ -432,9 +442,9 @@ class HandlerBase:
             ),
         )
 
-    def _qualified_body(self, qualifier: str, wanted: str, name: str):
+    def _qualified_body(self, qualifier: str, wanted: str, name: str, area=None):
         """The body *wanted* inside the component or occurrence named *qualifier*."""
-        entries = self._component_entries(qualifier)
+        entries = self._component_entries(qualifier, area)
         if entries is None:
             raise _hints.Refusal(
                 "NAME_NOT_FOUND",
@@ -471,7 +481,7 @@ class HandlerBase:
         """
         holders = {(entry[1], entry[2]) for entry in matches}
         if len(holders) == 1:
-            return matches[0][0], matches[0][1]
+            return matches[0]
         root_name = self._root().name
         placed: dict[str, int] = {}
         for occurrence in self._root().allOccurrences:
@@ -481,16 +491,20 @@ class HandlerBase:
         def label(entry):
             # The component name when it places one occurrence, because that is what
             # list_components and get_scene_info show; the occurrence name otherwise,
-            # because it is the only thing that tells two instances apart.
+            # because it is the only thing that tells two instances apart.  A placed
+            # component called what the root is called gets the same treatment: its
+            # bare component name would read as the root's, a different body.
             if entry[2] is None:
                 return root_name
-            return entry[1] if placed.get(entry[1], 0) == 1 else entry[2]
+            if placed.get(entry[1], 0) > 1 or entry[1] == root_name:
+                return entry[2]
+            return entry[1]
 
         candidates = [f"{label(entry)}/{entry[0].name}" for entry in matches]
         raise _hints.Refusal(
             "BODY_AMBIGUOUS",
-            f"Body '{name}' is held by {len(matches)} components: "
-            f"{', '.join(candidates)}",
+            f"Body '{name}' is held by {len(matches)} bodies across "
+            f"{len(holders)} components: {', '.join(candidates)}",
             hints=(
                 f"Qualify it: {candidates[0]}",
                 "list_components names every component and occurrence.",
@@ -537,7 +551,7 @@ class HandlerBase:
                     "A body name survives a rebuild; a body_index does not.",
                 ),
             )
-        return area[index][0], area[index][1]
+        return area[index]
 
     def _body_or_index(self, body_name: str | None, body_index: int):
         return self._body_and_component(body_name, body_index)[0]

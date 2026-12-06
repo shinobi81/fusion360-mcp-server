@@ -1941,7 +1941,11 @@ TOOLS: list[dict] = [
     _tool(
         "get_physical_properties",
         "Get Physical Properties",
-        ("Get mass, volume, surface area, center of mass, and density of a body"),
+        (
+            "Get mass, volume, surface area, center of mass, and density of a body. "
+            "`body_name` takes 'Component/Body'; the reply names the `component` (and "
+            "the `occurrence` where a component is placed twice)"
+        ),
         required=["body_name"],
         body_name={"type": "string"},
         accuracy={

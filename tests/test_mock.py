@@ -908,7 +908,10 @@ class TestMockInspection:
                 "body_name": "Bracket",
             },
         )
-        assert result["body_name"] == "Bracket"
+        # No ``body_name`` echo: the add-in's reply does not carry one, and a key mock
+        # invents is a shape a caller rehearses and then does not find in real mode.
+        assert "body_name" not in result
+        assert result["component"] is None
         assert "mass" in result
         assert "volume" in result
         assert "area" in result

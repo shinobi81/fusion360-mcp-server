@@ -949,14 +949,25 @@ def body_name_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """
     if refusal := body_name_required_refusal(params):
         return refusal
-    name = str(params.get("body_name") or "")
-    if not name.strip():
-        return body_name_required_refusal({"body_name": ""})
-    halves = name.split("/")
-    if len(halves) > 1 and not all(half.strip() for half in halves):
+    raw = params.get("body_name")
+    if not isinstance(raw, str):
+        # ``str(int)`` would reach the resolver as a name nothing has; Fusion was
+        # never handed it, so the refusal says what was wrong instead.
         return _hints.Refusal(
             "INVALID_INPUT",
-            f"Body name '{name}' does not name a body: one side of '/' is empty",
+            f"body_name must be a string, not {type(raw).__name__}",
+            hints=(
+                "Pass a body name; get_scene_info lists the bodies in this design.",
+            ),
+        )
+    if not raw.strip():
+        return body_name_required_refusal({"body_name": ""})
+    if raw.startswith("/") or raw.endswith("/"):
+        # Only the ends: ``A//B`` may be a body's real name, and the resolver tries
+        # the whole string first, so refusing a doubled separator would lock it out.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Body name '{raw}' does not name a body: it starts or ends with '/'",
             hints=(
                 "Qualify it as 'Component/Body', with both halves filled in.",
                 "A bare body name works when no other component shares it.",

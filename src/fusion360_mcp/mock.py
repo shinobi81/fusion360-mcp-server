@@ -232,6 +232,8 @@ def _get_scene_info(_p: dict) -> dict:
 
 
 def _get_object_info(p: dict) -> dict:
+    if refused := _body_name_error(p, "name"):
+        return refused
     name = p.get("name", "Unknown")
     return {
         "name": name,
@@ -320,6 +322,8 @@ def _list_faces(p: dict) -> dict:
 
 
 def _get_bounding_box(p: dict) -> dict:
+    if refused := _body_name_error(p, "name"):
+        return refused
     name = p.get("name", "Unknown")
     return {
         "found": True,
@@ -1457,11 +1461,9 @@ def _measure_angle(p: dict) -> dict:
 
 
 def _get_physical_properties(p: dict) -> dict:
-    refusal = body_name_refusal(p)
-    if refusal is not None:
-        return _refusal_error(refusal)
+    if refused := _body_name_error(p):
+        return refused
     return {
-        "body_name": p.get("body_name", "Body1"),
         "component": None,
         "mass": 0.785,
         "volume": 1.0,

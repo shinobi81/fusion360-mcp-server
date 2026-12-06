@@ -96,8 +96,10 @@ def test_get_object_info_of_a_body_reports_its_counts_and_box(bound_handler):
         "vertices_count": 0,
         "bounding_box": {"min": [0.0, 0.0, 0.0], "max": [10.0, 4.0, 1.0]},
         # Which component holds it: None is the root's own body, the same key
-        # get_scene_info's rows carry.
+        # get_scene_info's rows carry.  ``occurrence`` is set only where the component
+        # is placed more than once, the one case the component name cannot address.
         "component": None,
+        "occurrence": None,
     }
 
 
@@ -352,8 +354,18 @@ def test_list_components_names_the_root_and_each_occurrence(bound_handler):
         "count": 3,
         "components": [
             {"name": "Component1", "is_root": True},
-            {"name": "Left", "is_root": False, "is_visible": True},
-            {"name": "Right", "is_root": False, "is_visible": False},
+            {
+                "name": "Left",
+                "occurrence": "Left",
+                "is_root": False,
+                "is_visible": True,
+            },
+            {
+                "name": "Right",
+                "occurrence": "Right",
+                "is_root": False,
+                "is_visible": False,
+            },
         ],
     }
 
@@ -623,6 +635,44 @@ def test_get_object_info_refuses_a_bare_name_two_components_share(bound_handler)
         bound_handler(_two_parts()).get_object_info("Body1")
 
     assert raised.value.error_kind == "BODY_AMBIGUOUS"
+
+
+def test_get_bounding_box_refuses_a_malformed_name_rather_than_reporting_absence(
+    bound_handler,
+):
+    """Only "no body of that name" falls back; the rest is the caller's to settle.
+
+    The component fallback catches ``RuntimeError``, and a ``Refusal`` is one, so a
+    swallowed ``INVALID_INPUT`` would answer ``found: false`` for a name the shared
+    rule exists to refuse - and mock mode answers it as a refusal.
+    """
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_nested_body_design()).get_bounding_box("/")
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+
+
+def test_get_bounding_box_keeps_name_not_found_for_an_unknown_component(bound_handler):
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_nested_body_design()).get_bounding_box("Nope/Nested")
+
+    assert raised.value.error_kind == "NAME_NOT_FOUND"
+
+
+def test_a_reply_names_the_occurrence_when_the_component_is_placed_twice(
+    bound_handler,
+):
+    """The reported label has to be one the caller can pass back in."""
+    design = FakeDesign(features=2, bodies=[])
+    component = FakeComponent("Housing", bodies=[FakeBody("Body1")])
+    for occurrence_name in ("Housing:1", "Housing:2"):
+        occurrence = FakeOccurrence(component)
+        occurrence.name = occurrence_name
+        design.rootComponent.occurrences.add(occurrence)
+
+    out = bound_handler(design).list_faces(body_name="Housing:2/Body1")
+
+    assert (out["component"], out["occurrence"]) == ("Housing", "Housing:2")
 
 
 def test_get_bounding_box_still_answers_for_a_component(bound_handler):

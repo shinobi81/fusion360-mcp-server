@@ -121,7 +121,7 @@ class SceneCommands(_Contract):
     def get_object_info(self, name: str):
         root = self._root()
 
-        def _body_row(b, component=None):
+        def _body_row(b, component=None, occurrence=None):
             return {
                 "found": True,
                 "type": "body",
@@ -137,6 +137,7 @@ class SceneCommands(_Contract):
                 # Which component holds it — the same key get_scene_info reports, so a
                 # name copied from that list resolves to the body that carries it.
                 "component": component,
+                "occurrence": occurrence,
             }
 
         # Bodies go through the one resolver every body command uses, so a qualified
@@ -147,12 +148,12 @@ class SceneCommands(_Contract):
         # that is not a body - it may be a sketch - so BODY_NOT_FOUND falls through and
         # every other refusal is the caller's to see.
         try:
-            body, component = self._resolve_body(name)
+            body, component, occurrence = self._resolve_body(name)
         except _hints.Refusal as refused:
             if refused.error_kind != "BODY_NOT_FOUND":
                 raise
         else:
-            return _body_row(body, component)
+            return _body_row(body, component, occurrence)
 
         # sketches
         for i in range(root.sketches.count):
@@ -182,7 +183,7 @@ class SceneCommands(_Contract):
         flood a caller's context, but a caller that reads ``count`` as "how many
         I got back" would plan against a shorter list than the body has.
         """
-        body, component = self._body_and_component(body_name, body_index)
+        body, component, occurrence = self._body_and_component(body_name, body_index)
         count = body.edges.count
         # None is the caller saying nothing (a socket caller can send it), 0 is a
         # floor violation: both mean "at least one", never a different default.
@@ -214,8 +215,11 @@ class SceneCommands(_Contract):
         return {
             "body_name": body.name,
             # Which component answered: a bare name can reach one part of an assembly
-            # and the caller has no other way to check it was the one they meant.
+            # and the caller has no other way to check it was the one they meant.  The
+            # occurrence is set only where the component is placed more than once -
+            # the one place the component name does not address the body it named.
             "component": component,
+            "occurrence": occurrence,
             "count": count,
             "truncated": len(edges) < count,
             "edges": edges,
@@ -245,7 +249,7 @@ class SceneCommands(_Contract):
         that points down - and two faces of one box then claim the same direction.
         Negating the surface normal where the flag is set is what makes it outward.
         """
-        body, component = self._body_and_component(body_name, body_index)
+        body, component, occurrence = self._body_and_component(body_name, body_index)
         count = body.faces.count
         # None is the caller saying nothing (a socket caller can send it), 0 is a
         # floor violation: both mean "at least one", never a different default.
@@ -275,6 +279,7 @@ class SceneCommands(_Contract):
         return {
             "body_name": body.name,
             "component": component,
+            "occurrence": occurrence,
             "count": count,
             "truncated": len(faces) < count,
             "faces": faces,
@@ -287,6 +292,9 @@ class SceneCommands(_Contract):
             components.append(
                 {
                     "name": occ.component.name,
+                    # The occurrence is what a qualifier takes when one component is
+                    # placed twice, and nothing else in the reply names it.
+                    "occurrence": occ.name,
                     "is_root": False,
                     "is_visible": occ.isVisible,
                 }
@@ -310,11 +318,15 @@ class SceneCommands(_Contract):
         # The body first: that covers the root's own and every occurrence's, and a
         # component name too when it holds exactly one body.
         try:
-            body, _component = self._resolve_body(name, shorthand=False)
+            body, _component, _occurrence = self._resolve_body(
+                name, shorthand=False
+            )
         except _hints.Refusal as refused:
-            # An ambiguous name is the caller's to settle, and the component fallback
-            # below would answer ``found: false`` for a body the design holds twice.
-            if refused.error_kind == "BODY_AMBIGUOUS":
+            # Only "no body of that name" falls through to the component path below -
+            # a component may hold the name.  An ambiguity, a malformed qualifier or an
+            # unknown component is the caller's to settle, and swallowing one would
+            # answer ``found: false`` for a body the design holds.
+            if refused.error_kind != "BODY_NOT_FOUND":
                 raise
         else:
             bb = body.boundingBox
@@ -354,15 +366,17 @@ class SceneCommands(_Contract):
         return _payload("component", mn, mx)
 
     def measure_distance(self, entity_one: str, entity_two: str):
-        root = self._root()
-
         def get_entity(name):
-            # Try as body
-            for i in range(root.bRepBodies.count):
-                b = root.bRepBodies.item(i)
-                if b.name == name:
-                    return b
-            # Try as point (x,y,z format)
+            # The resolver first: it reaches the root's bodies *and* every occurrence's
+            # - this walk read only the root's, so in an assembly design every body
+            # name was NAME_NOT_FOUND - and it refuses a name two components share
+            # rather than answering for one of them.
+            try:
+                return self._body_by_name(name)
+            except _hints.Refusal as refused:
+                if refused.error_kind not in ("BODY_NOT_FOUND", "NAME_NOT_FOUND"):
+                    raise
+            # Then a point (x,y,z): the other thing this command measures.
             if "," in name:
                 coords = [float(x.strip()) for x in name.split(",")]
                 return adsk.core.Point3D.create(*coords)
@@ -392,18 +406,20 @@ class SceneCommands(_Contract):
         }
 
     def measure_angle(self, entity_one: str, entity_two: str):
-        root = self._root()
-
         def get_entity(name):
-            for i in range(root.bRepBodies.count):
-                b = root.bRepBodies.item(i)
-                if b.name == name:
-                    return b.faces.item(0)  # First face
-            raise _hints.Refusal(
-                "NAME_NOT_FOUND",
-                f"Entity '{name}' not found",
-                hints=("Call get_scene_info for the entity names in this design.",),
-            )
+            # The first face of the body the resolver reaches: the root's own or one
+            # inside an occurrence, which this walk used to miss entirely.  An
+            # ambiguous name is refused rather than measured against a guess.
+            try:
+                return self._body_by_name(name).faces.item(0)
+            except _hints.Refusal as refused:
+                if refused.error_kind != "BODY_NOT_FOUND":
+                    raise
+                raise _hints.Refusal(
+                    "NAME_NOT_FOUND",
+                    f"Entity '{name}' not found",
+                    hints=("Call get_scene_info for the entity names in this design.",),
+                ) from None
 
         e1 = get_entity(entity_one)
         e2 = get_entity(entity_two)
@@ -413,7 +429,7 @@ class SceneCommands(_Contract):
         return {"angle_degrees": math.degrees(result.value)}
 
     def get_physical_properties(self, body_name: str, accuracy: str = "medium"):
-        body, component = self._resolve_body(body_name)
+        body, component, occurrence = self._resolve_body(body_name)
 
         accuracy_map = {
             "low": adsk.fusion.CalculationAccuracy.LowCalculationAccuracy,
@@ -426,6 +442,7 @@ class SceneCommands(_Contract):
         props = body.getPhysicalProperties(acc)
         return {
             "component": component,
+            "occurrence": occurrence,
             "mass": props.mass,
             "volume": props.volume,
             "area": props.area,

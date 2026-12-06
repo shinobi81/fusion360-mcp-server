@@ -1575,6 +1575,32 @@ def test_the_body_name_refusal_is_one_message_for_both_sides(name):
     assert refused["error_message"] == str(refusal)
 
 
+@pytest.mark.parametrize("name", [5, 0.5, ["Body1"], {"a": 1}])
+def test_a_body_name_that_is_not_a_string_is_refused_in_both_modes(name):
+    """``name.partition`` on a non-string is an AttributeError, and UNKNOWN is wrong."""
+    refusal = rules.body_name_refusal({"body_name": name})
+    refused = mock._body_name_error({"body_name": name})
+
+    assert refusal is not None
+    assert refused is not None
+    assert refused["error_kind"] == refusal.error_kind == "INVALID_INPUT"
+    assert "must be a string" in str(refusal)
+
+
+@pytest.mark.parametrize("name", ["/Body1", "Sopra/"])
+def test_a_name_that_starts_or_ends_with_the_separator_is_refused(name):
+    refusal = rules.body_name_refusal({"body_name": name})
+
+    assert refusal is not None
+    assert refusal.error_kind == "INVALID_INPUT"
+
+
+def test_a_doubled_separator_is_left_to_the_resolver():
+    """``A//B`` may be a body's real name, and the whole string is tried first."""
+    assert rules.body_name_refusal({"body_name": "A//B"}) is None
+    assert rules.body_name_refusal({"body_name": "Comp/A//B"}) is None
+
+
 @pytest.mark.parametrize("name", ["Body1", "Sopra/Body1", "Sopra/Body 1", "A/B/C"])
 def test_a_usable_body_name_is_not_refused(name):
     assert rules.body_name_refusal({"body_name": name}) is None

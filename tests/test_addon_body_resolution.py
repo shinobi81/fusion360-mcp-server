@@ -55,8 +55,8 @@ def test_a_qualified_name_resolves_the_body_in_the_named_component(bound_handler
     """The one call the issue could not make: reach ``Sopra``'s ``Body1``."""
     handler = bound_handler(_two_parts())
 
-    sopra, component = handler._resolve_body("Sopra/Body1")
-    base, base_component = handler._resolve_body("Base/Body1")
+    sopra, component, _ = handler._resolve_body("Sopra/Body1")
+    base, base_component, _ = handler._resolve_body("Base/Body1")
 
     assert (sopra.volume, component) == (12.4, "Sopra")
     assert (base.volume, base_component) == (61.92, "Base")
@@ -120,7 +120,7 @@ def test_the_root_component_is_nameable_too(bound_handler):
     """``Root/Body1`` is how a caller says "the root's own" in an assembly design."""
     design = FakeDesign(bodies=[FakeBody("Plate")])
 
-    body, component = bound_handler(design)._resolve_body("Component1/Plate")
+    body, component, _ = bound_handler(design)._resolve_body("Component1/Plate")
 
     assert body.name == "Plate"
     assert component is None
@@ -132,7 +132,7 @@ def test_a_body_name_that_holds_a_slash_is_matched_before_the_qualifier(
     """Fusion does not forbid ``/`` in a body name: the whole string is tried first."""
     design = FakeDesign(bodies=[FakeBody("A/B")])
 
-    body, component = bound_handler(design)._resolve_body("A/B")
+    body, component, _ = bound_handler(design)._resolve_body("A/B")
 
     assert body.name == "A/B"
     assert component is None
@@ -185,4 +185,4 @@ def test_body_index_out_of_range_names_the_count(bound_handler):
         bound_handler(_two_parts()).list_faces(body_index=7)
 
     assert raised.value.error_kind == "INVALID_INPUT"
-    assert "2" in str(raised.value)
+    assert "holds 2 bodies" in str(raised.value)
