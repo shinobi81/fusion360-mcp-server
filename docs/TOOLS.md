@@ -121,6 +121,9 @@ swallow the lookup and answer `found: false` — and `Sopra` still answered
 `count`. 2026-12-06, `2707.1.23`, #212: reported each occurrence's own name beside its
 component's — `Base (occurrence: Base:1)`, `Sopra (occurrence: Sopra:1)` — which is the
 qualifier a component placed twice needs, and the one the `BODY_AMBIGUOUS` hint points at.
+A nested occurrence's `occurrence` is Fusion's `fullPathName` (`Sopra:1+Child:1`, measured
+on `2707.1.23`: `Occurrence.name` is only the leaf, `Child:1`, and two parents may share
+it), and the leaf is accepted as a qualifier while no other occurrence shares it.
 
 </details>
 

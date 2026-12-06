@@ -922,8 +922,8 @@ TOOLS: list[dict] = [
         "List Components",
         (
             "List all components in the design; each row carries the component `name`, "
-            "the `occurrence` name a qualifier takes where a component is placed "
-            "twice, `is_root` and `is_visible`, plus a `count` of the rows"
+            "the `occurrence` label a qualifier takes (`null` on the root row), "
+            "`is_root` and `is_visible`, plus a `count` of the rows"
         ),
     ),
     # ── export ─────────────────────────────────────────────────────────
@@ -1932,7 +1932,7 @@ TOOLS: list[dict] = [
         },
         entity_two={
             "type": "string",
-            "description": "Second entity name or point",
+            "description": ("Body name ('Component/Body' accepted) or point 'x,y,z'"),
         },
     ),
     _tool(
@@ -1947,7 +1947,8 @@ TOOLS: list[dict] = [
         },
         entity_two={
             "type": "string",
-            "description": "Second entity name or point 'x,y,z'",
+            "description": "Body name ('Component/Body' accepted); its first face is "
+            "measured",
         },
     ),
     _tool(

@@ -336,6 +336,8 @@ def _get_bounding_box(p: dict) -> dict:
         "found": True,
         "type": "body",
         "name": name,
+        "component": None,
+        "occurrence": None,
         "min": [0.0, 0.0, 0.0],
         "max": [50.0, 30.0, 15.0],
         "size": [50.0, 30.0, 15.0],
@@ -569,7 +571,10 @@ def _move_body(p: dict) -> dict:
     if refused := _body_name_error(p):
         return refused
     return {
-        "body_name": p.get("body_name", "Body1"),
+        # The add-in's keys.  The name is echoed because mock resolves no bodies
+        # (``MOCK_DIVERGENCES["no_design_model"]``), not because the shape differs.
+        "feature_name": "Move1",
+        "body": p.get("body_name", "Body1"),
         "translation": [p.get("x", 0), p.get("y", 0), p.get("z", 0)],
     }
 

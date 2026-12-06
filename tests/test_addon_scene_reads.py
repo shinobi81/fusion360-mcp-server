@@ -205,7 +205,16 @@ def test_get_bounding_box_of_an_empty_component_says_it_is_empty(bound_handler):
 
     out = bound_handler(design).get_bounding_box("Spare")
 
-    assert out == {"found": True, "type": "component", "name": "Spare", "empty": True}
+    # The keys every payload carries, so a caller reading one gets no KeyError on
+    # exactly the component whose contents it did not get.
+    assert out == {
+        "found": True,
+        "type": "component",
+        "name": "Spare",
+        "component": None,
+        "occurrence": None,
+        "empty": True,
+    }
 
 
 def test_get_bounding_box_of_a_name_that_is_neither_reports_found_false(
@@ -587,6 +596,9 @@ def _nested_body_design():
     design = FakeDesign(features=1)
     occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
     occurrence.component.name = "Housing"
+    # Fusion names an occurrence after the component it places; leaving this fixture's
+    # occurrence at its old name would pin a label the modelled design never holds.
+    occurrence.name = "Housing"
     occurrence.component.bRepBodies.add(FakeBody("Nested"))
     return design
 
@@ -687,6 +699,13 @@ def test_get_scene_info_names_the_occurrence_a_body_sits_in(bound_handler):
         ("Housing", "Housing:1"),
         ("Housing", "Housing:2"),
     ]
+
+
+def test_set_color_names_the_body_it_painted(bound_handler):
+    """A component name resolves to its single body, so the echo would not say which."""
+    out = bound_handler(_nested_body_design()).set_color("Housing", 255, 0, 0)
+
+    assert out["body"] == "Nested"
 
 
 def test_measure_distance_takes_a_component_name_holding_one_body(bound_handler):

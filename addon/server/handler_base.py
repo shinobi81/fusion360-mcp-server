@@ -365,7 +365,7 @@ class HandlerBase:
     def _body_area(self) -> list[tuple[Any, str | None, str | None]]:
         """Every body in the design, in the order the resolver walks it.
 
-        ``(body, component name, occurrence name)``, the root's own first.  A root body
+        ``(body, component name, occurrence label)``, the root's own first.  A root body
         carries ``None`` for both labels: it belongs to no occurrence, and that ``None``
         is the ``component`` every read has always reported for one.  The occurrences'
         bodies are their *proxies*, in root coordinate space, which is what a boolean
@@ -495,7 +495,7 @@ class HandlerBase:
             return self._held_body(entries, qualifier, wanted, name)
         raise _hints.Refusal(
             "NAME_NOT_FOUND",
-            f"Component '{missing}' not found",
+            f"Component '{missing or name}' not found",
             hints=(
                 "list_components names every component and occurrence.",
                 "A component placed twice is qualified by its occurrence name.",

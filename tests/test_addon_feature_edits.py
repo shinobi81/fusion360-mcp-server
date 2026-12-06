@@ -369,6 +369,18 @@ def test_scale_body_scales_each_axis_when_three_factors_are_given(plate):
     ]
 
 
+def test_move_body_reports_the_body_a_component_name_resolved_to(plate):
+    """The reply must say what moved, and "Housing" is not what moved."""
+    housing = plate._root().occurrences.addNewComponent(FakeMatrix3D())
+    housing.component.name = "Housing"
+    housing.name = "Housing"
+    housing.component.bRepBodies.add(FakeBody("Nested"))
+
+    out = plate.move_body("Housing", x=1.0)
+
+    assert out["body"] == "Nested"
+
+
 def test_move_body_hands_fusion_one_body_and_a_translation(plate):
     """One body and a Matrix3D whose translation is the offset that was asked for."""
     root = plate._root()

@@ -389,7 +389,16 @@ class SceneCommands(_Contract):
             _extend(occ.bRepBodies)
 
         if mn[0] == float("inf"):
-            return {"found": True, "type": "component", "name": name, "empty": True}
+            # The same keys as every other payload: a caller that reads ``component``
+            # off this reply must not be the one that gets a KeyError.
+            return {
+                "found": True,
+                "type": "component",
+                "name": name,
+                "component": None,
+                "occurrence": None,
+                "empty": True,
+            }
 
         return _payload("component", mn, mx)
 

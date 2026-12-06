@@ -95,8 +95,11 @@ still cover the directory.
 `tests/test_addon_body_resolution.py` builds the state Fusion actually produces - several
 components each holding a `Body1`, one component placed twice, a body genuinely called
 `A/B` - because `FakeOccurrence.bRepBodies` proxies the component's bodies, so an
-occurrence that carries bodies is already modelled. Each test pins one step of
-`_resolve_body`'s order: delete a step and one goes red. Mock mode judges the qualifier's
+occurrence that carries bodies is already modelled. `FakeOccurrence.fullPathName` is a
+property over `name` (measured on `2707.1.23`: a nested occurrence is `Sopra:1+Child:1`
+while `name` stays the leaf, `Child:1`), so a test that nests sets it and every other
+fixture falls back to the leaf. Each test pins one step of `_resolve_body`'s order:
+delete a step and one goes red. Mock mode judges the qualifier's
 *form* but not ambiguity, which needs the live bodies; that is recorded in
 `MOCK_DIVERGENCES["no_design_model"]`, and `tests/test_rules.py` holds the parity rows.
 

@@ -241,7 +241,9 @@ class TestMockFeatures:
 class TestMockBodyOps:
     def test_move_body(self):
         result = mock_command("move_body", {"body_name": "B1", "x": 5, "z": 3})
-        assert result["body_name"] == "B1"
+        # The add-in's keys, so a rehearsal reads the same reply shape.
+        assert result["body"] == "B1"
+        assert result["feature_name"] == "Move1"
         assert result["translation"] == [5, 0, 3]
 
     def test_export_stl(self):
