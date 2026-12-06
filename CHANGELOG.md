@@ -7,31 +7,6 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
-## [Unreleased]
-
-### Added
-
-- **`Component/Body` reaches a body inside a component, and an ambiguous bare name is
-  refused.** Fusion does not make body names unique, so a design whose components each
-  hold a `Body1` reached only the first of them and said nothing about it. Every
-  `body_name` now accepts `Component/Body` (or `Occurrence/Body`, for a component placed
-  twice), and a component name that holds exactly one body resolves to it.
-- **`BODY_AMBIGUOUS`,** a new `error_kind`: the body exists, several components hold one
-  of that name, and the argument does not say which. The refusal lists every qualified
-  candidate. `list_faces`, `list_edges` and `get_physical_properties` now report the
-  `component` they resolved, beside the body.
-
-### Changed
-
-- **`body_index` counts the resolver's walk** — the root's bodies, then every
-  occurrence's — so it reaches a body in an assembly design, where
-  `rootComponent.bRepBodies` is empty and the old index reached nothing.
-- `get_object_info` resolves through the same walk, so an ambiguous name is refused there
-  rather than answered for the first match, and `get_bounding_box` propagates
-  `BODY_AMBIGUOUS` instead of reporting `found: false` for a body that exists.
-- `export_stl`/`export_step` name a default path after the resolved body, not the argument,
-  so a qualified name does not write into a directory called `Sopra`.
-
 ## [0.12.1] - 2026-11-29
 
 No tool, argument, reply key or `error_kind` changes: a patch by the table above. The
