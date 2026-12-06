@@ -363,37 +363,47 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's area × the thickness applied — 4× the argument in symmetric mode | `volume` on the new body; its `area` is the solid's, not the sheet's |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's `area` × the thickness asked for, in either direction — `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side | `volume` on the new body; its `area` is the solid's, not the sheet's |
 | `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
-single cell leaves count, mass and box identical — the probe below did exactly that and
+single cell leaves count, mass and box identical — #218's probe did exactly that and
 carried the `nothing changed` warning — while a trim that removes a cell usually shrinks
 the box. `cells` and `kept_cells` are counted from the *input* before the feature is
 added, so they say what was trimmed, not that anything was: a tool that missed the sheet
 would report the same pair. The sheet's `area` is the measurement.
 
-### Worked example — patch, thicken, trim, rule, stitch
+### Worked example — patch, thicken in both directions, rule, stitch
+
+A fresh document; `create_sketch` on xy at `z_offset` 5, then `draw_rectangle` 3×3.
 
 ```text
 Fusion 2707.1.23
-patch_surface OK      deltas: body_count 7 → 8 (Δ+1), mass_g Δ+0.000
-thicken_surface OK    deltas: body_count 8 → 9 (Δ+1), mass_g 408.301 → 464.821 (Δ+56.520)
-get_scene_info        the new body: volume 7.200  area 27.6  …
-trim_surface OK       kept_cells: [0]  cells: 1
-  warning: nothing changed in the snapshot: …
-ruled_surface OK      deltas: body_count 9 → 10 (Δ+1), mass_g Δ+0.000
-stitch_surfaces OK    deltas: body_count 10 → 9 (Δ-1), mass_g Δ+0.000
+patch_surface OK      deltas: body_count 0 → 1 (Δ+1), mass_g Δ+0.000
+  get_scene_info      the sheet: volume 0.0  area 9.0
+thicken_surface OK    thickness: 0.2  direction: symmetric
+  deltas: body_count 1 → 2 (Δ+1), mass_g 0.000 → 14.130 (Δ+14.130)
+  bbox:   z 4.999–5.001 → 4.899–5.101
+  get_scene_info      the new body: volume 1.800  area 20.4
+ruled_surface OK      deltas: body_count 2 → 3 (Δ+1), mass_g Δ+0.000
+stitch_surfaces OK    deltas: body_count 3 → 2 (Δ-1), mass_g Δ+0.000
 ```
 
-A 3×3 patch, `thickness: 0.2`, `direction: symmetric` — and the solid that appeared is
-**0.80 cm** thick: `volume 7.200` over `area 27.6` is a 3×3×0.8 slab, which is 4× the
-argument. Read the volume, not the thickness you asked for. (Re-probed on a third, fresh
-document, where the box went from `z 4.999–5.001` to `z 4.599–5.401` and the volume and
-area came back identical.)
+`volume 1.800` over the sheet's `area 9.0` is a 3×3×0.2 slab, and the box grew 0.1 on
+each side of the sheet, so the wall is centred there. Read the volume, not the thickness
+you asked for. The same patch with `direction: positive`, on its own fresh document, gave
+the identical `volume 1.800` and `mass_g Δ+14.130` in a box from `z 4.999` to `5.201`:
+one side, and the same wall.
+
+That equality is the fix and not Fusion's arithmetic. `isSymmetric` builds **four** times
+the thickness it is handed — measured on 2707.1.23 at 0.2 → 0.80, 0.33 → 1.32 and
+0.05 → 0.20, linear in the argument and the same on a ruled cylinder sheet, where
+`positive` builds exactly the argument — so `thicken_surface` hands Fusion a quarter of
+it in symmetric mode (#219). A solid answering `volume 7.200` over `area 27.6` was the
+old result: four times the wall asked for.
 
 A body's box reads 0.001 cm per side past its geometry — the extruded 4×3×2 one reads
-`[4.001, 3.001, 2.001]` — so `4.599–5.401` measures 0.802 while the volume says 0.800.
+`[4.001, 3.001, 2.001]` — so `4.899–5.101` measures 0.202 while the volume says 0.200.
 A `create_box` body is centred rather than corner-anchored, so a 4-wide one reads
 `max x 2.001`; the two are not comparable edge for edge.
 
