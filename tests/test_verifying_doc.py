@@ -116,8 +116,8 @@ def _coverage_gaps(
     documented: set[str], mutations: frozenset[str]
 ) -> tuple[set[str], set[str]]:
     """(mutations with no row, rows naming a command that does not mutate)."""
-    # `set()` because a frozenset minus a set is a frozenset, and the caller compares
-    # both halves to sets.
+    # The copy is for the annotation: set arithmetic on a frozenset yields a
+    # frozenset, and the caller's halves are typed as sets.
     return set(mutations - documented), documented - mutations
 
 
@@ -179,11 +179,19 @@ def test_a_judge_cell_that_is_not_yes_or_no_is_a_finding():
 def test_a_wrong_no_cannot_hide_behind_a_later_row_for_the_same_command():
     """`extrude` has four rows on the real page. Judging per command let the last one
     answer for all of them, so a wrong `no` on the first row was invisible."""
-    page = PAGE + (
-        "\n| `extrude` (operation=join) | yes | `get_physical_properties` |"
+    # Inside the table: a row appended after the worked example opens no table, so
+    # `_rows` would drop it and the test would prove nothing.
+    page = PAGE.replace(
+        "| `create_hole` | yes | `get_object_info` | a cavity, same count |",
+        "| `extrude` (operation=join) | yes | `get_physical_properties` |"
         " mass up | `mass_g_delta` > 0 |\n"
+        "| `create_hole` | yes | `get_object_info` | a cavity, same count |",
     )
-    assert _judge_rows(page)[0] == ("extrude", "yes")
+    assert _judge_rows(page) == [
+        ("extrude", "yes"),
+        ("extrude", "yes"),
+        ("create_hole", "yes"),
+    ], "a per-command dict could not report both extrude rows"
     # An exempt command marked `no` agrees with the table; the same row marked
     # `yes` disagrees, and the disagreement is reported for that row alone.
     assert _judge_disagreements([("extrude", "no")], exempt={"extrude"}) == []

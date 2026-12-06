@@ -1,10 +1,11 @@
 # Verifying a mutation
 
-Every mutating tool answers `ok: true` and a `deltas` block — except one: an
-`execute_code` script that provably cannot write, which answers `read_only: true`
-with neither. That is a claim that *something* happened; it is not a claim that the
-right thing happened. This page is the check to run after each family of mutations:
-what to call, what "correct" looks like, and which field of the reply settles it.
+Every mutating tool answers `ok: true` and a `deltas` block, except in two cases: the
+snapshot could not be read at all (no `deltas`, and none is invented), or an
+`execute_code` script that provably cannot write (`read_only: true`, with neither).
+That is a claim that *something* happened; it is not a claim that the right thing
+happened. This page is the check to run after each family of mutations: what to call,
+what "correct" looks like, and which field of the reply settles it.
 
 The deltas contract itself — the snapshot's three measures, the
 `nothing changed in the snapshot` warning and the commands exempt from it — belongs
@@ -28,9 +29,10 @@ Three facts about the reply that every row here assumes, each measured on **2707
   means it was read and did not move.
 
 All lengths are centimetres. Every envelope below is from one document on one build,
-**2707.1.23**. The families are in reading order, not probe order, so the masses step
-between sections instead of chaining — each block quotes the reply exactly, with `…`
-where a line is dropped for length.
+**2707.1.23**, except the two re-probes marked as such. The families are in reading
+order, not probe order, so the masses step between sections instead of chaining. Each
+block quotes the reply exactly, with `…` where a line is dropped for length and a
+comment where a probe ran in between.
 
 ## Family: new body
 
@@ -78,7 +80,7 @@ move: **mass is the measure that answers**.
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
 | `extrude` (operation=cut) | yes | `get_physical_properties` | mass down by the removed volume | `mass_g_delta` < 0 |
-| `create_hole` | yes | `get_physical_properties` | mass down by the drilled cylinder | `mass_g_delta` < 0, count 0 |
+| `create_hole` | yes | `get_physical_properties` | mass down by the drilled cylinder | `mass_g_delta` < 0, `body_count_delta` 0 |
 | `boolean_operation` (operation=cut) | yes | `get_physical_properties` | tool consumed, mass down | `mass_g_delta` < 0; count −1 only with `keep_tool` false |
 
 A cut inside a body leaves the bounding box identical, so `body_count_delta: 0` and an
@@ -88,20 +90,25 @@ measure that answers in every form of this family.
 
 `check_interference` is deliberately not the check here: it takes component names and
 refuses with `GEOMETRY_UNSUPPORTED` ("Need at least 2 components with bodies") unless
-two or more components supply bodies, which a root-only design never does.
+the named components supply two or more bodies between them — and a root-only design
+names none, so it always refuses.
 
-### Worked example — a 1×1 rectangle cut 2 cm down through a body
+### Worked example — a 1×1×2 box cut through a 4×3×2 one
 
 ```text
 Fusion 2707.1.23
-extrude OK  height: 2  operation: cut  direction: negative  target_body: Body5
-  deltas: body_count 6 → 6 (Δ+0)
-          mass_g 245.841 → 234.066 (Δ-11.775)
-          bbox_before == bbox_after (identical)
+boolean_operation OK  operation: cut  target: Body4  tool: Body5  keep_tool: False
+  deltas: body_count 6 → 5 (Δ-1)
+          mass_g 490.669 → 459.269 (Δ-31.400)
+          bbox_before == bbox_after
+get_physical_properties Body4
+  mass: 0.1727  volume: 22.0  area: 58.0
 ```
 
-1 × 1 × 1.5 cm of steel = 11.775 g. Count and box say nothing; the mass says exactly
-what was removed.
+The body reads 22 cm³ — 24 for the box, less the 2 the tool took — while the box did not
+move at all. The design's delta is twice the removed volume (31.400 g against the
+15.700 g of steel in the tool) because the tool body leaves the design as well as the
+material it removed.
 
 ## Family: join
 
@@ -110,7 +117,7 @@ and the design's mass does not move when the tool was already counted.
 
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
-| `extrude` (operation=join) | yes | `get_physical_properties` | mass up, count unchanged | `mass_g_delta` > 0, count 0 |
+| `extrude` (operation=join) | yes | `get_physical_properties` | mass up, `body_count_delta` 0 | `mass_g_delta` > 0 |
 | `revolve` (operation=join) | yes | `get_physical_properties` | mass up by the revolved volume | `mass_g_delta` > 0 |
 | `sweep` (operation=join) | yes | `get_physical_properties` | mass up by the swept volume | `mass_g_delta` > 0 |
 | `loft` (operation=join) | yes | `get_physical_properties` | mass up between the sections | `mass_g_delta` > 0 |
@@ -120,13 +127,17 @@ and the design's mass does not move when the tool was already counted.
 
 ```text
 Fusion 2707.1.23
-boolean_operation OK  operation: join  target: Body5  tool: Body13  keep_tool: False
-  deltas: body_count 8 → 7 (Δ-1)
-          mass_g 330.621 → 330.621 (Δ+0.000)
+boolean_operation OK  operation: join  target: Body1  tool: Body3  keep_tool: False
+  deltas: body_count 7 → 6 (Δ-1)
+          mass_g 499.236 → 490.669 (Δ-8.567)
+get_physical_properties Body1
+  mass: 0.107601  volume: 13.707
 ```
 
-The mass does not move because both bodies were already in the design; the count does,
-because the pair became one. `keep_tool: True` reverses the count and not the mass.
+The mass **fell**, which looks wrong and is not: both bodies were already counted in
+full before the join, and 8.567 g of them overlapped, so the union removes that double
+count. A tool that only touches the target leaves the mass exactly where it was; the
+count is the measure that answers either way, and `keep_tool: True` reverses it.
 
 ## Family: intersect
 
@@ -142,15 +153,17 @@ overlap goes with it.
 
 ```text
 Fusion 2707.1.23
-boolean_operation OK  operation: intersect  target: Body14  tool: Body15
-  deltas: body_count 7 → 6 (Δ-1)
-          mass_g 330.621 → 245.841 (Δ-84.780)
-          bbox_after max x: 81.702 → 81.002
+boolean_operation OK  operation: intersect  target: Body6  tool: Body7  keep_tool: False
+  deltas: body_count 5 → 4 (Δ-1)
+          mass_g 459.269 → 374.489 (Δ-84.780)
+          bbox_after max x: 15.702 → 15.002
+get_physical_properties Body6
+  mass: 0.04082  volume: 5.2  area: 18.4
 ```
 
 The delta is not the overlap: it is the tool's whole mass (62.800 g) plus the target's
 share outside the overlap (21.980 g). The overlap is 1.3 × 2 × 2 = 5.2 cm³ = 40.820 g,
-which is what `get_physical_properties` should now read on the surviving body.
+which is exactly what the surviving body reads.
 
 ## Family: fillet / chamfer
 
@@ -159,22 +172,25 @@ it rises — and the box almost never moves.
 
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
-| `fillet` | yes | `get_physical_properties`, `list_edges` | mass down on a convex edge; one edge becomes two arcs and a line | `mass_g_delta` < 0, `list_edges` `count` up |
+| `fillet` | yes | `get_physical_properties`, `list_edges` | mass down on a convex edge; one edge becomes two arcs and two lines | `mass_g_delta` < 0, `list_edges` `count` up |
 | `chamfer` | yes | `get_physical_properties`, `list_edges` | mass down; the edge is a flat face | `mass_g_delta` < 0, `edges_count` from the reply |
 
 Edge indices are positional. **A fillet on one edge took `list_edges` from 12 edges to
 15** (measured), so re-run `list_edges` before the chamfer that follows it — an index
 kept from before the fillet names a different edge, or none.
 
-### Worked example — 0.3 cm fillet then 0.3 cm chamfer on a 4×3×2 box
+### Worked example — every edge filleted, then every edge chamfered
 
 ```text
 Fusion 2707.1.23
-fillet OK   radius: 0.3  edges_count: 1
-  deltas: mass_g 188.400 → 187.794 (Δ-0.606), body_count 1 → 1
-chamfer OK  distance: 0.3  edges_count: 1
-  deltas: mass_g 187.794 → 186.381 (Δ-1.413), body_count 1 → 1
-list_edges  count: 12 → 15 (after the fillet)
+create_box OK              deltas: body_count 0 → 1, mass_g 0.000 → 188.400
+fillet OK  radius: 0.3  edges_count: 12
+  deltas: mass_g 188.400 → 183.226 (Δ-5.174), body_count 1 → 1
+get_physical_properties Body1   mass: 0.183226  volume: 23.34  area: 47.26
+…  (the same document, some mutations later: chamfered body)
+chamfer OK  distance: 0.3  edges_count: 24
+  deltas: mass_g 374.489 → 361.772 (Δ-12.717), body_count 4 → 4
+get_physical_properties Body4   mass: 0.159983  volume: 20.38
 ```
 
 ## Family: shell
@@ -193,8 +209,9 @@ only the count or the box would call a large change a no-op.
 Fusion 2707.1.23
 shell OK  thickness: 0.2  faces_removed: 1
   deltas: body_count 1 → 1 (Δ+0)
-          mass_g 186.381 → 55.222 (Δ-131.159)
+          mass_g 183.226 → 53.368 (Δ-129.858)
           bbox_before == bbox_after
+get_physical_properties Body1   mass: 0.053368  volume: 6.798  area: 70.47
 ```
 
 A 70% mass loss with both other measures identical: the warning did not fire, because
@@ -216,8 +233,9 @@ and the box grows to hold them.
 Fusion 2707.1.23
 rectangular_pattern OK  x_count: 2  y_count: 1
   deltas: body_count 1 → 2 (Δ+1)
-          mass_g 55.222 → 110.444 (Δ+55.222)
-          bbox_after max x: 4.001 → 9.002
+          mass_g 53.368 → 106.736 (Δ+53.368)
+          bbox_after max x: 2.001 → 7.002
+get_scene_info   bodies: 2, each volume 6.798  area 70.47
 ```
 
 ## Family: thread
@@ -233,7 +251,10 @@ to the thread's diameter when the two disagree, and that resize does move the sn
 feature runs, so they say what was asked, not what happened — the mass is the
 measurement. Equal diameters and `mass_g_delta: 0.000` mean a cosmetic thread on an
 untouched body; unequal diameters mean the body itself shrank, and the delta is the
-resize, not the thread.
+resize, not the thread. The tool allows a band of
+`|face − thread| ≤ max(0.02 × thread, 0.012)` cm; inside it Fusion sizes the body to
+the thread, and the first probe below is inside it. A designation further out is
+refused unless `allow_resize=True`.
 
 `is_modeled=True` is the exception this row cannot cover: a modelled thread cuts
 material, so read it like the cut family — mass must fall.
@@ -244,6 +265,7 @@ material, so read it like the cut family — mass must fall.
 Fusion 2707.1.23
 create_thread OK  face_diameter_cm: 1.0    thread_diameter_cm: 0.985
   deltas: mass_g 122.775 → 122.408 (Δ-0.367)   ← the body was resized
+…  (a second cylinder was created for the next probe: +11.963 g)
 create_thread OK  face_diameter_cm: 0.985  thread_diameter_cm: 0.985
   deltas: mass_g 134.371 → 134.371 (Δ+0.000)   ← cosmetic, nothing moved
 ```
@@ -318,13 +340,11 @@ scale_body OK  scale: 2  anchor: [0, 0, 0]
           bbox_after max: [21.002, 4.002, 2.002] → [42.002, 8.002, 2.002]
 ```
 
-The scale's delta is design-wide: the body *became* eight times its own 30.3 g, and
-the design's total moved by the seven times it gained — 212.214 g. The body's own
-reading came back as 30.9 cm³ → 247.2 cm³ of volume (a ×8 body at
-`get_physical_properties`'s medium accuracy), which is why the two figures differ in
-the third decimal: accuracy, not geometry. `move_body`'s delta showed the union box
-growing — and would have shown nothing at all had the body moved inside another's
-extents.
+The scale's delta is design-wide: a body that *becomes* eight times as heavy adds seven
+times its own mass to the design, and 212.214 g ÷ 7 is the 30.3 g the body weighed.
+`mass_g_delta` answers for the design, so read `get_physical_properties` for the body.
+`move_body`'s delta showed the union box growing — and would have shown nothing at all
+had the body moved inside another's extents.
 
 ## Family: surface
 
@@ -336,15 +356,15 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_physical_properties` | a solid appears with real volume | `mass_g_delta` > 0 |
-| `trim_surface` | yes | `list_faces` | a smaller sheet, same count | `cells` and `kept_cells` |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears: `volume` = `area` × thickness | `volume`, `area` on the new body |
+| `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
-`trim_surface` is the one tool in this family the snapshot cannot judge: keeping a
-single cell leaves count, mass and box identical, so the reply carried the `nothing
-changed` warning. `cells` and `kept_cells` are counted from the *input* before the
-feature is added, so they say what was trimmed, not that anything was — a tool that
-missed the sheet would report the same pair. Check the sheet's `area` with
-`get_scene_info` instead.
+`trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
+single cell leaves count, mass and box identical — the probe below did exactly that and
+carried the `nothing changed` warning — while a trim that removes a cell usually shrinks
+the box. `cells` and `kept_cells` are counted from the *input* before the feature is
+added, so they say what was trimmed, not that anything was: a tool that missed the sheet
+would report the same pair. The sheet's `area` is the measurement.
 
 ### Worked example — patch, thicken, trim, rule, stitch
 
@@ -352,7 +372,7 @@ missed the sheet would report the same pair. Check the sheet's `area` with
 Fusion 2707.1.23
 patch_surface OK      deltas: body_count 7 → 8 (Δ+1), mass_g Δ+0.000
 thicken_surface OK    deltas: body_count 8 → 9 (Δ+1), mass_g 408.301 → 464.821 (Δ+56.520)
-                      bbox_after max z: 5.002 → 5.402
+get_scene_info        the new body: volume 7.200  area 27.6
 trim_surface OK       kept_cells: [0]  cells: 1
   warning: nothing changed in the snapshot: …
 ruled_surface OK      deltas: body_count 9 → 10 (Δ+1), mass_g Δ+0.000
@@ -360,10 +380,12 @@ stitch_surfaces OK    deltas: body_count 10 → 9 (Δ-1), mass_g Δ+0.000
 ```
 
 A 3×3 patch, `thickness: 0.2`, `direction: symmetric` — and the solid that appeared is
-**0.80 cm** thick: the box went from `z 4.999–5.001` to `z 4.599–5.401`, and the scene
-reported `volume: 7.200  area: 27.6` on the new body. That is 4× the argument, so read
-the box and the volume, not the thickness you asked for. (Reproduced twice, on a fresh
-document each time, Fusion 2707.1.23.)
+**0.80 cm** thick: `volume 7.200` over `area 27.6` is a 3×3×0.8 slab, which is 4× the
+argument. Read the volume, not the thickness you asked for. (Re-probed on a fresh
+document: the box went from `z 4.999–5.001` to `z 4.599–5.401`, the same numbers.)
+
+Every box on this page is inflated by 0.001 cm per side — a 4×3×2 box reads
+`[4.001, 3.001, 2.001]` — so `4.599–5.401` measures 0.802 while the volume says 0.800.
 
 ## Family: sheet metal
 
@@ -374,7 +396,7 @@ metal workspace, or converted to it in the UI.
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
 | `create_flange` | yes | `get_physical_properties`, `get_bounding_box` | unproven — a new wall folded at the edge | `mass_g_delta` > 0 |
-| `create_bend` | yes | `get_physical_properties` | unproven — the flat body folds; mass unchanged | `mass_g_delta` 0.000, `get_timeline` |
+| `create_bend` | yes | `get_physical_properties` | unproven — the flat body folds; mass unchanged | `mass_g_delta` 0.000 |
 | `flat_pattern` | yes | `get_scene_info` | unproven — a pattern body beside the folded one | `body_count_delta` 1 |
 | `unfold` | yes | `get_physical_properties` | unproven — the bend is removed; mass unchanged | `mass_g_delta` 0.000 |
 
@@ -427,7 +449,8 @@ suppress_feature   {"suppressed": True, "feature": "Fillet1"}
   deltas: mass_g 483.661 → 483.622 (Δ-0.039)   ← dependents, not the fillet
 get_timeline       Fillet1: is_suppressed: true, health: "suppressed"
 unsuppress_feature deltas: mass_g 483.622 → 483.661 (Δ+0.039)
-delete_feature     Base Feature4: timeline_count 26 → 25, also_deleted: []
+delete_feature     Base Feature4: also_deleted: []
+  timeline_count_before: 26 → timeline_count_after: 25
   previous_marker_position: 26 → marker_position: 25
 set_timeline_position "Split1"
   previous_marker_position: 25 → marker_position: 12 (direction: back), bodies_visible: 6
@@ -448,8 +471,8 @@ design regenerated.
 | `set_parameter` | no | `get_parameters` | the parameter reads the new value | `value`, `expression` |
 | `set_color` | no | `render_view` | the body is the colour asked for | the appearance name |
 | `create_ucs` | no | `get_scene_info` | the reference sketch appears, hidden | `reference_sketch` |
-| `auto_constrain` | no | `execute_code` | the sketch's constraint count rises | `execute_code` count, `constraints_added` |
-| `execute_code` | yes | `get_physical_properties`, `get_scene_info` | whatever the script did | `read_only`, `deltas` |
+| `auto_constrain` | no | `execute_code` | the sketch's constraint count rises | the count `execute_code` returns |
+| `execute_code` | yes | `get_physical_properties`, `get_scene_info` | whatever the script did | `read_only`, then whatever it touched |
 | `delete_all` | no | `get_scene_info` | nothing left: no bodies, no timeline | `remaining`, `deleted` |
 
 `execute_code` is `yes` because the script judge decides it: a script proven read-only
