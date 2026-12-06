@@ -335,6 +335,8 @@ a command exempt from that judgement (twelve today — `docs/TOOLS.md` lists the
 Each `mass_g_*` field is `null` when its own side's mass could not be read — the side
 that was read keeps its number, and the delta is `null` whenever either is. That is not
 the same as `0.0`: unknown is not zero, and a `null` never triggers the warning.
+After a mutation, run the check for its family — [docs/VERIFYING.md](docs/VERIFYING.md)
+names one per family, what correct looks like, and the reply field to read.
 `render_view` costs 200KB–2MB of base64, so render at a checkpoint rather than after
 every mutation: deltas say whether a feature did _something_, a render whether it did
 the _right_ thing.

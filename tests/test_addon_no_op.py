@@ -245,6 +245,7 @@ def test_every_exemption_is_named_in_the_doc_paragraph(doc):
 _COUNT_DOCS = {
     "AGENTS.md": ("command exempt from", "never carries the key"),
     "docs/ARCHITECTURE.md": ("the warning is the verdict", "reason:"),
+    "docs/VERIFYING.md": ("names the", "cannot answer"),
 }
 
 
