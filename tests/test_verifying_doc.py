@@ -2,9 +2,9 @@
 
 `docs/VERIFYING.md` claims a check for every mutating command.  Nothing reads that
 claim unless something parses the page, so this module's helpers are the guard's
-only reason to exist — and they are tested here, on small pages, before Task 2
-points them at the real one.  A parser that quietly returns nothing would leave the
-guard green forever; each helper's failure mode is a test below.
+only reason to exist — and they are tested here, on small pages, before the five
+assertions point them at the real one.  A parser that quietly returns nothing would
+leave the guard green forever; each helper's failure mode is a test below.
 """
 
 from __future__ import annotations
@@ -80,19 +80,45 @@ def _document_commands(text: str) -> set[str]:
     return commands
 
 
-def _document_judge(text: str) -> dict[str, str]:
-    """Command -> its `Deltas can judge?` cell, verbatim and stripped.
+def _judge_rows(text: str) -> list[tuple[str, str]]:
+    """(command, its `Deltas can judge?` cell) for every row, in page order.
 
-    The value is not validated here: the caller refuses anything that is not
-    `yes` or `no`, so a typo names the command in the failure instead of vanishing.
+    Per row, not per command: `extrude` has four rows and `boolean_operation` three,
+    so a dict keyed by command let the last row answer for all of them and a wrong
+    `no` on the first was invisible.
     """
-    judged: dict[str, str] = {}
+    rows: list[tuple[str, str]] = []
     for section in _families(text).values():
         for cells in _rows(section):
             found = _IDENTIFIER.search(cells[0])
             if found:
-                judged[found.group(1)] = cells[1] if len(cells) > 1 else ""
-    return judged
+                rows.append((found.group(1), cells[1] if len(cells) > 1 else ""))
+    return rows
+
+
+def _judge_disagreements(
+    rows: list[tuple[str, str]], exempt: set[str]
+) -> list[tuple[str, str]]:
+    """The rows the canonical table and the page read differently.
+
+    `no` means exempt, `yes` means judged, so a row disagrees when exactly one of
+    the two says so.  A cell that is neither is not compared here - the caller
+    refuses it first, naming the command.
+    """
+    return [
+        (command, cell)
+        for command, cell in rows
+        if cell in {"yes", "no"} and (cell == "no") != (command in exempt)
+    ]
+
+
+def _coverage_gaps(
+    documented: set[str], mutations: frozenset[str]
+) -> tuple[set[str], set[str]]:
+    """(mutations with no row, rows naming a command that does not mutate)."""
+    # `set()` because a frozenset minus a set is a frozenset, and the caller compares
+    # both halves to sets.
+    return set(mutations - documented), documented - mutations
 
 
 def _check_tools(cell: str) -> set[str]:
@@ -118,8 +144,14 @@ PAGE = (
 
 
 def test_families_are_keyed_by_their_heading_and_scoped_to_it():
-    page = PAGE + "\n## Family: shell\n\n" + TABLE_HEADER + "| `shell` | yes | ... |\n"
+    page = PAGE + "\n## Family: shell\n\n" + TABLE_HEADER
+    page += (
+        "\n| `shell` | yes | `get_physical_properties` | mass down | `mass_g_delta` |\n"
+    )
     assert set(_families(page)) == {"cut", "shell"}
+    # Scoped, not just keyed: one family must not carry the other's rows.
+    assert [cells[0] for cells in _rows(_families(page)["shell"])] == ["`shell`"]
+    assert len(_rows(_families(page)["cut"])) == 2
 
 
 def test_a_command_is_read_from_the_first_cell_only():
@@ -127,13 +159,40 @@ def test_a_command_is_read_from_the_first_cell_only():
     assert _document_commands(PAGE) == {"extrude", "create_hole"}
 
 
-def test_the_judge_cell_is_read_as_a_value_not_as_prose():
-    assert _document_judge(PAGE) == {"extrude": "yes", "create_hole": "yes"}
+def test_judge_rows_pair_each_command_with_its_own_cell():
+    assert _judge_rows(PAGE) == [("extrude", "yes"), ("create_hole", "yes")]
+
+
+def test_a_judge_cell_is_read_whole_not_split():
+    """A cell that explains itself is not read as a bare `no`."""
+    page = PAGE.replace("| `create_hole` | yes |", "| `create_hole` | no (exempt) |")
+    assert ("create_hole", "no (exempt)") in _judge_rows(page)
 
 
 def test_a_judge_cell_that_is_not_yes_or_no_is_a_finding():
+    """The caller refuses it, naming the command, rather than reading a prefix."""
     page = PAGE.replace("| `create_hole` | yes |", "| `create_hole` | almost |")
-    assert _document_judge(page)["create_hole"] == "almost"  # the caller refuses it
+    unreadable = [row for row in _judge_rows(page) if row[1] not in {"yes", "no"}]
+    assert unreadable == [("create_hole", "almost")]
+
+
+def test_a_wrong_no_cannot_hide_behind_a_later_row_for_the_same_command():
+    """`extrude` has four rows on the real page. Judging per command let the last one
+    answer for all of them, so a wrong `no` on the first row was invisible."""
+    page = PAGE + (
+        "\n| `extrude` (operation=join) | yes | `get_physical_properties` |"
+        " mass up | `mass_g_delta` > 0 |\n"
+    )
+    assert _judge_rows(page)[0] == ("extrude", "yes")
+    # An exempt command marked `no` agrees with the table; the same row marked
+    # `yes` disagrees, and the disagreement is reported for that row alone.
+    assert _judge_disagreements([("extrude", "no")], exempt={"extrude"}) == []
+    assert _judge_disagreements([("extrude", "yes")], exempt={"extrude"}) == [
+        ("extrude", "yes")
+    ]
+    assert _judge_disagreements([("extrude", "no")], exempt=set()) == [
+        ("extrude", "no")
+    ]
 
 
 def test_check_tools_are_the_registered_tool_names_in_the_cell():
@@ -142,6 +201,39 @@ def test_check_tools_are_the_registered_tool_names_in_the_cell():
         "measure_distance",
     }
     assert _check_tools("`no_such_tool`") == set()
+
+
+def test_coverage_reports_a_command_with_no_row():
+    """The assertion's own test: without it, a guard that reads zero rows passes."""
+    missing, ghost = _coverage_gaps({"extrude"}, frozenset({"extrude", "create_hole"}))
+    assert missing == {"create_hole"}
+    assert ghost == set()
+
+
+def test_coverage_reports_a_row_for_a_ghost_command():
+    missing, ghost = _coverage_gaps({"extrude", "draw_circle"}, frozenset({"extrude"}))
+    assert missing == set()
+    assert ghost == {"draw_circle"}
+
+
+def test_deleting_a_row_from_the_page_is_a_coverage_gap():
+    """End to end on the fixture: the row goes, and the reader notices."""
+    dropped = PAGE.replace(
+        "| `create_hole` | yes | `get_object_info` | a cavity, same count |"
+        " `body_count_delta` 0 |\n",
+        "",
+    )
+    missing, ghost = _coverage_gaps(
+        _document_commands(dropped), frozenset(_document_commands(PAGE))
+    )
+    assert missing == {"create_hole"}
+    assert ghost == set()
+
+
+def test_a_second_worked_example_is_counted():
+    """`section.count` is the measure the example assertion uses; prove it moves."""
+    page = PAGE + "\n" + EXAMPLE_HEADING + "\n\n    2707.1.23 again\n"
+    assert _families(page)["cut"].count(EXAMPLE_HEADING) == 2
 
 
 def test_a_section_with_the_wrong_header_yields_no_rows():
@@ -168,14 +260,15 @@ def test_the_guide_covers_exactly_the_mutating_commands():
     """Both directions: no mutating tool without a check, no check for a ghost."""
     mutations, _ = _canonical()
     documented = _document_commands(_guide())
+    missing, ghost = _coverage_gaps(documented, mutations)
 
-    assert not mutations - documented, (
-        f"docs/VERIFYING.md has no row for {sorted(mutations - documented)}. "
+    assert not missing, (
+        f"docs/VERIFYING.md has no row for {sorted(missing)}. "
         "Every command that changes the model needs a check, or a caller stops at "
         "ok: true."
     )
-    assert not documented - mutations, (
-        f"docs/VERIFYING.md documents {sorted(documented - mutations)}, which do not "
+    assert not ghost, (
+        f"docs/VERIFYING.md documents {sorted(ghost)}, which do not "
         "mutate anything. A renamed command leaves a ghost row that reads as a check."
     )
 
@@ -183,17 +276,13 @@ def test_the_guide_covers_exactly_the_mutating_commands():
 def test_the_judge_column_agrees_with_the_canonical_table():
     """Exempt in `mutation_commands.py` and exempt in the guide, both directions."""
     _, exempt = _canonical()
-    judged = _document_judge(_guide())
+    rows = _judge_rows(_guide())
 
-    unreadable = {
-        name: cell for name, cell in judged.items() if cell not in {"yes", "no"}
-    }
+    unreadable = [row for row in rows if row[1] not in {"yes", "no"}]
     assert not unreadable, (
         f"the Deltas can judge? cell must be 'yes' or 'no': {unreadable}"
     )
-    disagreed = sorted(
-        name for name, cell in judged.items() if (cell == "no") != (name in exempt)
-    )
+    disagreed = sorted(_judge_disagreements(rows, set(exempt)))
     assert not disagreed, (
         f"the guide and NO_OP_EXEMPT disagree about {disagreed}: the guide says a "
         "delta can judge it, or the canonical table exempts it, and the other does not."
