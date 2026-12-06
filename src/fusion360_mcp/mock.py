@@ -1897,9 +1897,14 @@ def _trim_surface(p: dict) -> dict:
         return _refusal_error(tool_refusal)
     if cells_refusal := keep_cells_refusal({"keep_cells": p.get("keep_cells")}):
         return _refusal_error(cells_refusal)
+    kept = p.get("keep_cells", [0])
     return {
+        "feature_name": "SurfaceTrim1",
         "body_name": p.get("body_name", "Surface1"),
-        "kept_cells": p.get("keep_cells", [0]),
+        # Mock has no geometry to split, so the count is a shape, not a claim: one
+        # cell survives per index plus the one a trim has to remove.
+        "cells": len(kept) + 1,
+        "kept_cells": kept,
         "tool_name": p.get("tool_name"),
         "tool_plane": p.get("tool_plane"),
         "trimmed": True,

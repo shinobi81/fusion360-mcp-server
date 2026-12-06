@@ -1283,14 +1283,27 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     )
 
 
-#: What ``int()`` raises for a value that is not an index.  A tuple in a name,
-#: not ``except (TypeError, ValueError):``: ``addon/`` is exempt from ``ruff format``
-#: (Fusion's interpreter is older than ``requires-python``), so the gates we run never
-#: touch it - but the formatter once did, and its PEP 758 pass produces
-#: ``except TypeError, ValueError:``, which Fusion rejects.
-#: ``tests/test_addon_sources.py`` fails the suite on that form, which is what keeps
-#: the parentheses.
-_INDEX_ERRORS = (TypeError, ValueError)
+def _cell_index(value: Any) -> int | None:
+    """The cell index *value* names, or None when it names none.
+
+    A whole number, or a string of digits, is an index.  A bool is not - it is an
+    ``int`` in Python, so ``True`` would reach Fusion as cell 1 - and a fractional
+    float is not either: truncating 1.9 would pick a cell nobody asked for, the reason
+    ``handler_base._body_or_index`` refuses one too.  ``addon/`` is exempt from
+    ``ruff format`` because Fusion's interpreter is older than ``requires-python``,
+    so this stays a plain function of one value, not a cast with a fallback.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str):
+        text = value.strip()
+        digits = text[1:] if text[:1] in ("-", "+") else text
+        return int(text) if digits.isdigit() else None
+    return None
 
 
 def keep_cells_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
@@ -1308,16 +1321,24 @@ def keep_cells_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     caller that omitted it gets is the missing argument, not a sentence about cells.
     """
     cells = params.get("keep_cells")
-    if cells is not None and not cells:
+    if cells is None:
+        return None
+    if not isinstance(cells, (list, tuple)):
+        # A string is iterable, so ``keep_cells: "12"`` would otherwise be read as
+        # cells 1 and 2 - two indices nobody sent.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "keep_cells takes a list of cell indices",
+            hints=("Pass whole-number cell indices, counted from 0, as an array.",),
+        )
+    if not cells:
         return _hints.Refusal(
             "INVALID_INPUT",
             "keep_cells must name at least one cell to keep",
             hints=("A trim has to leave a cell behind; name the cells that survive.",),
         )
-    for index in params.get("keep_cells") or ():
-        try:
-            int(index)
-        except _INDEX_ERRORS:
+    for index in cells:
+        if _cell_index(index) is None:
             return _hints.Refusal(
                 "INVALID_INPUT",
                 f"keep_cells takes cell indices, not {index!r}",

@@ -1346,8 +1346,11 @@ class FakeBRepCell:
 
     ``sourceTools`` carries the tool and the body the cell belongs to, measured on
     2707.1.23: a trim's cell lists exactly ``[the trim tool, the body it came from]``.
-    The owning body is what ``trim_surface`` resolves its target against - ``cellBody``
-    is transient and its ``name`` reads ``""`` (measured), so it cannot name one.
+    The owning body is what ``trim_surface`` resolves its target against - Fusion's
+    ``cellBody`` is transient and its ``name`` reads ``""`` (measured), so it cannot
+    name one.  The fixture body is kept here so a test can tell cells apart; one is
+    never named after the target, so a handler that resolved ownership by
+    ``cellBody.name`` fails these tests rather than passing them.
     """
 
     def __init__(self, cell_body, owner=None, tool=None):
@@ -1367,7 +1370,7 @@ class FakeBRepCells:
 
     def __init__(self, cells=(), tool=None):
         self.cells = [
-            cell if isinstance(cell, FakeBRepCell) else FakeBRepCell(cell, tool=tool)
+            cell if isinstance(cell, FakeBRepCell) else FakeBRepCell(cell)
             for cell in cells
         ]
         # The tool leads every cell's ``sourceTools`` (measured on 2707.1.23), and a
@@ -1430,7 +1433,7 @@ class FakeTrimFeatures:
 
     @property
     def cell_bodies(self) -> list:
-        """The transient bodies ``createInput`` splits the target into.
+        """The cells ``createInput`` computes, as ``FakeBRepCell`` objects.
 
         A test sets this before calling: how a surface splits is geometry the
         fake does not carry, so the cells are the fixture's claim about the
@@ -1456,9 +1459,9 @@ class FakeTrimFeatures:
         if not isinstance(inp, FakeTrimFeatureInput):
             raise TypeError("trimFeatures.add takes the input createInput made")
         if not any(cell.isSelected for cell in inp.bRepCells.cells):
-            # Fusion trims nothing when no cell is selected; say so rather than
-            # reporting a feature that removed nothing.
-            raise RuntimeError("3 : no cells were selected to remove")
+            # Fusion's own sentence, measured on 2707.1.23; the handler now refuses
+            # this shape before the add, so nothing reaches this guard today.
+            raise RuntimeError("3 : No cells are selected.")
         feature = FakeFeature(f"Trim{len(self.created) + 1}")
         self.created.append(feature)
         # The add invalidates the input's cell collection (measured on 2707.1.23).

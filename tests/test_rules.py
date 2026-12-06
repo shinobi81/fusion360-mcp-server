@@ -467,6 +467,30 @@ PARAMETER_REFUSALS = [
         "keep_cells must name at least one cell to keep",
         ("A trim has to leave a cell behind; name the cells that survive.",),
     ),
+    # A direct-wire caller is not the schema: a string is iterable, so "0" would be
+    # read as cell 0 and "12" as cells 1 and 2; a bool is an int; a fractional float
+    # would truncate to a cell nobody asked for.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": "0", "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes a list of cell indices",
+        ("Pass whole-number cell indices, counted from 0, as an array.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [1.9], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not 1.9",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [True], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not True",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
     # The hint half is the migration advice: `from_body` was advertised for two
     # releases and never worked, so losing the sentence that says so would ship green
     # without this row (the parity test compares one `_rules` function to itself).
@@ -517,6 +541,9 @@ PARAMETER_REFUSALS = [
         "cam_stock_mode",
         "trim_keep_cells",
         "trim_keep_cells_empty",
+        "trim_keep_cells_not_a_list",
+        "trim_keep_cells_fractional",
+        "trim_keep_cells_bool",
     ],
 )
 def test_the_validator_and_mock_agree(

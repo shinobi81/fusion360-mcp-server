@@ -15,6 +15,13 @@ The fakes below declare Fusion's arity and input types, and refuse anything else
 the way Fusion does, which is what makes these tests fail on the old code instead
 of passing for the wrong reason.
 
+``trim_surface`` is here for three more.  ``TrimFeatures.createInput`` computes cells
+for every sheet the tool crosses, not only the body named, so the handler selected
+other bodies' cells for removal and a two-sheet call deleted the sheet nobody named
+(#225).  The input's ``bRepCells`` is invalidated by ``add``, so a count read afterwards
+printed 1 for a two-cell trim.  And three Fusion refusals - a tool that crosses nothing,
+misses the named body, or leaves it in one cell - reached the caller untyped.
+
 ``thicken_surface`` is here for two other shapes of defect.  The argument names were
 right but the values were crossed, so ``direction`` never reached ``isSymmetric``.
 ``ThickenFeatures.createInput`` ships
@@ -358,15 +365,63 @@ def test_a_trim_keeping_the_other_cell_moves_the_selection(bound_handler):
     assert cells[1].isSelected is False
 
 
-def test_a_trim_reports_how_many_cells_it_had_to_choose_from(bound_handler):
-    """The reply carries the count, so a caller can retry with a valid index."""
+def test_a_trim_refuses_a_negative_cell_index(bound_handler):
+    """A negative index names no cell; the schema's minimum is not the direct wire."""
     design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
-    out = handler.trim_surface("Surf1", keep_cells=[1], tool_name="Cutter")
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Surf1", keep_cells=[-1], tool_name="Cutter")
 
-    assert out["cells"] == 2
-    assert out["kept_cells"] == [1]
+    assert raised.value.error_kind == "INVALID_INPUT"
+    assert "out of range" in str(raised.value)
+    created = design.rootComponent.features.trimFeatures.last_input
+    assert created is not None
+    assert created.cancelled is True
+
+
+def test_a_trim_refuses_a_cell_whose_body_fusion_did_not_name(bound_handler):
+    """No measured call reaches this, so it refuses rather than skipping the cell.
+
+    A skipped cell could be one the caller asked to remove, and the reply would still
+    print a count that reads as if the whole body had been accounted for.
+    """
+    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design.rootComponent.features.trimFeatures.cell_bodies[0].sourceTools = []
+    handler = bound_handler(design)
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
+
+    assert raised.value.error_kind == "GEOMETRY_UNSUPPORTED"
+    assert "did not name the body" in str(raised.value)
+    created = design.rootComponent.features.trimFeatures.last_input
+    assert created is not None
+    assert created.cancelled is True
+
+
+def test_a_trim_refuses_a_solid_target(bound_handler):
+    """A solid target fails Fusion's partial compute with the crossing error.
+
+    Measured on 2707.1.23: ``create_box`` then ``trim_surface`` on it raised ``2 :
+    InternalValidationError : this->executeStep(…)`` - the same sentence a tool that
+    crosses nothing gives - so the target has to be judged before Fusion is asked.
+    """
+    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    surf = next(
+        body for body in design.rootComponent.bRepBodies if body.name == "Surf1"
+    )
+    surf.isSolid = True
+    handler = bound_handler(design)
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+    assert str(raised.value) == (
+        "trim_surface takes a surface target - 'Surf1' is a solid body"
+    )
+    assert design.rootComponent.features.trimFeatures.inputs == []
 
 
 def test_a_trim_refuses_a_cell_index_past_the_end_before_fusion_adds(
@@ -385,9 +440,12 @@ def test_a_trim_refuses_a_cell_index_past_the_end_before_fusion_adds(
 
     assert raised.value.error_kind == "INVALID_INPUT"
     assert str(raised.value) == (
-        "keep_cells [2] is out of range - this trim produced 2 cell(s), indexed from 0"
+        "keep_cells [2] is out of range - this trim produced 2 cell(s) of 'Surf1', "
+        "indexed from 0"
     )
-    assert raised.value.hints == ("keep_cells counts from 0; 2 cells were produced.",)
+    assert raised.value.hints == (
+        "keep_cells counts from 0; 'Surf1' was split into 2 cells.",
+    )
     created = design.rootComponent.features.trimFeatures.last_input
     assert created is not None
     assert created.cancelled is True
@@ -526,9 +584,10 @@ def test_the_reply_counts_the_cells_the_input_had_before_the_add(bound_handler):
     design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
-    out = handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
+    out = handler.trim_surface("Surf1", keep_cells=[1], tool_name="Cutter")
 
     assert out["cells"] == 2
+    assert out["kept_cells"] == [1]
 
 
 def test_a_trim_refuses_when_the_tool_crosses_no_surface_body(bound_handler):
@@ -550,8 +609,11 @@ def test_a_trim_refuses_when_the_tool_crosses_no_surface_body(bound_handler):
         handler.trim_surface("Surf1", keep_cells=[0], tool_plane="xy")
 
     assert raised.value.error_kind == "GEOMETRY_UNSUPPORTED"
-    assert "does not cross" in str(raised.value)
-    assert raised.value.hints
+    assert str(raised.value) == (
+        "Fusion could not compute this trim's cells: 2 : InternalValidationError : "
+        "this->executeStep(editingFeature_.target(), false)"
+    )
+    assert "crosses 'Surf1'" in raised.value.hints[0]
     created = design.rootComponent.features.trimFeatures.last_input
     assert created is not None
     assert created.cancelled is True

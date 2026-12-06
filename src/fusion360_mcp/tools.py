@@ -2279,8 +2279,10 @@ TOOLS: list[dict] = [
             "type": "array",
             "items": {"type": "integer", "minimum": 0},
             "description": (
-                "Indices of the cells Fusion's trim produced that survive. Every "
-                "other cell is removed. The refusal reports how many cells exist."
+                "Indices into the named body's cells that survive; every other cell "
+                "of that body is removed, and a cell of any other surface body the "
+                "tool also crosses is left alone. The refusal reports how many cells "
+                "the named body was split into."
             ),
         },
         tool_name={
