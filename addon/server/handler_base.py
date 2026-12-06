@@ -512,7 +512,21 @@ class HandlerBase:
         if body_name:
             return self._resolve_body(body_name)
         area = self._body_area()
-        index = 0 if body_index is None else int(body_index)
+        index = 0 if body_index is None else body_index
+        # ``True`` is an ``int`` in Python, a string is an index nobody meant, and a
+        # fractional float used to reach Fusion, which answered with its own TypeError.
+        # Truncating 1.9 to 1 would be worse than either: a silently wrong body.
+        whole = not isinstance(index, bool) and (
+            isinstance(index, int)
+            or (isinstance(index, float) and index.is_integer())
+        )
+        if not whole:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"body_index {body_index!r} is not a whole number",
+                hints=("Pass 0, 1, 2...; get_scene_info lists the bodies in order.",),
+            )
+        index = int(index)
         if not 0 <= index < len(area):
             raise _hints.Refusal(
                 "INVALID_INPUT",

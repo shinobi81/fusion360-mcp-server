@@ -170,6 +170,15 @@ def test_body_index_counts_across_components_in_walk_order(bound_handler):
     assert handler._body_or_index(None, 2).volume == 12.4
 
 
+@pytest.mark.parametrize("index", [1.9, True, "2"])
+def test_a_body_index_that_is_not_a_whole_number_is_refused(bound_handler, index):
+    """Truncation would pick a body nobody asked for; Fusion used to raise its own."""
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_two_parts()).list_faces(body_index=index)
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+
+
 def test_body_index_out_of_range_names_the_count(bound_handler):
     """An index past the end answers where the range is, not a bare IndexError."""
     with pytest.raises(addon_hints.Refusal) as raised:
