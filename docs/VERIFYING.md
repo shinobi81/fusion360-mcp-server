@@ -22,17 +22,18 @@ Three facts about the reply that every row here assumes, each measured on **2707
   *became* eight times as heavy, not eight times heavier than before. `mass_g_delta` is
   a root snapshot; read `get_physical_properties` when the body's own figure matters.
 - **`get_physical_properties` answers in kilograms**, `volume` in cm³, `area` in cm² and
-  `density` in kg/cm³ (steel reads `0.00785`). The cut example below moves the design
-  by `-11.775` g, so the design reads `0.234066` kg afterwards. Compare across the two
-  only after multiplying by 1000.
+  `density` in kg/cm³ (steel reads `0.00785`). The new-body example below moves the
+  design by `188.400` g and the body reads `mass: 0.1884` — the same 188.4, a thousand
+  times smaller. Compare across the two only after multiplying by 1000.
 - **`mass_g_delta: null` is not zero.** It means a side could not be read; a `0.000`
   means it was read and did not move.
 
-All lengths are centimetres. Every envelope below is from one document on one build,
-**2707.1.23**, except the two re-probes marked as such. The families are in reading
-order, not probe order, so the masses step between sections instead of chaining. Each
-block quotes the reply exactly, with `…` where a line is dropped for length and a
-comment where a probe ran in between.
+All lengths are centimetres, all of it Fusion **2707.1.23**. Eight families are from one
+document, `verify-guide`; six were re-probed later in a second one, `verify-checks`, so
+each of those examples could print the check it names — their blocks open with the
+document's name. The families are in reading order, not probe order, so the masses step
+between sections instead of chaining. A block quotes the reply's figures, with `…` where
+a field is dropped, and a comment where a probe ran in between.
 
 ## Family: new body
 
@@ -96,13 +97,12 @@ names none, so it always refuses.
 ### Worked example — a 1×1×2 box cut through a 4×3×2 one
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 boolean_operation OK  operation: cut  target: Body4  tool: Body5  keep_tool: False
   deltas: body_count 6 → 5 (Δ-1)
           mass_g 490.669 → 459.269 (Δ-31.400)
           bbox_before == bbox_after
-get_physical_properties Body4
-  mass: 0.1727  volume: 22.0  area: 58.0
+get_physical_properties Body4 → mass 0.1727  volume 22.0  area 58.0  …
 ```
 
 The body reads 22 cm³ — 24 for the box, less the 2 the tool took — while the box did not
@@ -112,8 +112,9 @@ material it removed.
 
 ## Family: join
 
-A body grows by another's volume. The tool is consumed, so the count usually *drops*,
-and the design's mass does not move when the tool was already counted.
+A body grows by another's volume. The tool is consumed, so the count usually *drops*.
+The design's mass does not move when the tool was already counted — and falls by the
+overlap when the two bodies overlapped, which is the case the example below measures.
 
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
@@ -121,17 +122,16 @@ and the design's mass does not move when the tool was already counted.
 | `revolve` (operation=join) | yes | `get_physical_properties` | mass up by the revolved volume | `mass_g_delta` > 0 |
 | `sweep` (operation=join) | yes | `get_physical_properties` | mass up by the swept volume | `mass_g_delta` > 0 |
 | `loft` (operation=join) | yes | `get_physical_properties` | mass up between the sections | `mass_g_delta` > 0 |
-| `boolean_operation` (operation=join) | yes | `get_scene_info`, `get_physical_properties` | one body where there were two, mass same | `body_count_delta` −1, `mass_g_delta` 0.000 |
+| `boolean_operation` (operation=join) | yes | `get_scene_info`, `get_physical_properties` | one body where there were two; mass unchanged, or down by the overlap | `body_count_delta` −1, `mass_g_delta` ≤ 0.000 |
 
-### Worked example — two touching boxes joined
+### Worked example — a 2×2×2 box joined into a shelled body, overlapping it
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 boolean_operation OK  operation: join  target: Body1  tool: Body3  keep_tool: False
   deltas: body_count 7 → 6 (Δ-1)
           mass_g 499.236 → 490.669 (Δ-8.567)
-get_physical_properties Body1
-  mass: 0.107601  volume: 13.707
+get_physical_properties Body1 → mass 0.107601  volume 13.707  …
 ```
 
 The mass **fell**, which looks wrong and is not: both bodies were already counted in
@@ -152,13 +152,12 @@ overlap goes with it.
 ### Worked example — two 2×2×2 boxes offset 0.7 cm
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 boolean_operation OK  operation: intersect  target: Body6  tool: Body7  keep_tool: False
   deltas: body_count 5 → 4 (Δ-1)
           mass_g 459.269 → 374.489 (Δ-84.780)
           bbox_after max x: 15.702 → 15.002
-get_physical_properties Body6
-  mass: 0.04082  volume: 5.2  area: 18.4
+get_physical_properties Body6 → mass 0.04082  volume 5.2  area 18.4  …
 ```
 
 The delta is not the overlap: it is the tool's whole mass (62.800 g) plus the target's
@@ -173,24 +172,24 @@ it rises — and the box almost never moves.
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
 | `fillet` | yes | `get_physical_properties`, `list_edges` | mass down on a convex edge; one edge becomes two arcs and two lines | `mass_g_delta` < 0, `list_edges` `count` up |
-| `chamfer` | yes | `get_physical_properties`, `list_edges` | mass down; the edge is a flat face | `mass_g_delta` < 0, `edges_count` from the reply |
+| `chamfer` | yes | `get_physical_properties`, `list_edges` | mass down; the edge is a flat face | `mass_g_delta` < 0, `list_edges` `count` up |
 
 Edge indices are positional. **A fillet on one edge took `list_edges` from 12 edges to
 15** (measured), so re-run `list_edges` before the chamfer that follows it — an index
 kept from before the fillet names a different edge, or none.
 
-### Worked example — every edge filleted, then every edge chamfered
+### Worked example — every edge of a box filleted, then of another chamfered
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 create_box OK              deltas: body_count 0 → 1, mass_g 0.000 → 188.400
 fillet OK  radius: 0.3  edges_count: 12
   deltas: mass_g 188.400 → 183.226 (Δ-5.174), body_count 1 → 1
-get_physical_properties Body1   mass: 0.183226  volume: 23.34  area: 47.26
-…  (the same document, some mutations later: chamfered body)
+get_physical_properties Body1 → mass 0.183226  volume 23.34  area 47.26  …
+…  (later in the same document, on the 22.0 cm³ body the cut below leaves)
 chamfer OK  distance: 0.3  edges_count: 24
   deltas: mass_g 374.489 → 361.772 (Δ-12.717), body_count 4 → 4
-get_physical_properties Body4   mass: 0.159983  volume: 20.38
+get_physical_properties Body4 → mass 0.159983  volume 20.38  …
 ```
 
 ## Family: shell
@@ -206,12 +205,12 @@ only the count or the box would call a large change a no-op.
 ### Worked example — 0.2 cm shell through the top face
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 shell OK  thickness: 0.2  faces_removed: 1
   deltas: body_count 1 → 1 (Δ+0)
           mass_g 183.226 → 53.368 (Δ-129.858)
           bbox_before == bbox_after
-get_physical_properties Body1   mass: 0.053368  volume: 6.798  area: 70.47
+get_physical_properties Body1 → mass 0.053368  volume 6.798  area 70.47  …
 ```
 
 A 70% mass loss with both other measures identical: the warning did not fire, because
@@ -230,12 +229,12 @@ and the box grows to hold them.
 ### Worked example — two columns, 5 cm apart
 
 ```text
-Fusion 2707.1.23
+Fusion 2707.1.23  (document verify-checks)
 rectangular_pattern OK  x_count: 2  y_count: 1
   deltas: body_count 1 → 2 (Δ+1)
           mass_g 53.368 → 106.736 (Δ+53.368)
           bbox_after max x: 2.001 → 7.002
-get_scene_info   bodies: 2, each volume 6.798  area 70.47
+get_scene_info → bodies_count 2, each volume 6.798  area 70.47  …
 ```
 
 ## Family: thread
@@ -356,7 +355,7 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears: `volume` = `area` × thickness | `volume`, `area` on the new body |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears, `volume` = sheet `area` × the thickness Fusion applied | `volume` and `area` on the new body |
 | `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
@@ -382,10 +381,13 @@ stitch_surfaces OK    deltas: body_count 10 → 9 (Δ-1), mass_g Δ+0.000
 A 3×3 patch, `thickness: 0.2`, `direction: symmetric` — and the solid that appeared is
 **0.80 cm** thick: `volume 7.200` over `area 27.6` is a 3×3×0.8 slab, which is 4× the
 argument. Read the volume, not the thickness you asked for. (Re-probed on a fresh
-document: the box went from `z 4.999–5.001` to `z 4.599–5.401`, the same numbers.)
+document, where the box went from `z 4.999–5.001` to `z 4.599–5.401` and the volume and
+area came back identical.)
 
-Every box on this page is inflated by 0.001 cm per side — a 4×3×2 box reads
+A box read from the sketch is inflated by 0.001 cm per side — a 4×3×2 one reads
 `[4.001, 3.001, 2.001]` — so `4.599–5.401` measures 0.802 while the volume says 0.800.
+A `create_box` body is built from its centre instead, so a 4-wide one reads `max x
+2.001`; the two shapes are not comparable edge for edge.
 
 ## Family: sheet metal
 
