@@ -7,6 +7,31 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.13.1] - 2026-12-06
+
+`thicken_surface` builds the wall it is asked for, in both directions.
+
+### Fixed
+
+- **`thicken_surface` with `direction: symmetric` built four times the thickness asked
+  for**, and answered `ok: true` with a plausible box.  Fusion's `isSymmetric` adds twice
+  the argument on each side of the sheet - measured on 2707.1.23 at 0.2 -> 0.80,
+  0.33 -> 1.32 and 0.05 -> 0.20, linear and the same on a ruled cylinder sheet - so the
+  tool's own default built a wall four times the request.  The handler hands Fusion a
+  quarter of it now: a 3x3 patch thickened by 0.2 answers `volume 1.800` over
+  `area 9.0`, a slab 0.2 cm thick from `z 4.900` to `5.100`.  `positive` and `negative`
+  already built exactly the argument and are unchanged.
+- **An unreadable `direction` is refused as `INVALID_INPUT`** rather than quietly building
+  on one side.  The handler reads `symmetric` by equality, so `"both"`, `"Symmetric"` or
+  an empty string built the wrong solid silently - the same defect off by a side instead
+  of by a factor.  The rule lives in the add-in's rule table, so mock mode refuses it too.
+
+### Added
+
+- **`thicken_surface` echoes `direction` in its reply**, as its siblings echo the argument
+  that decides their geometry (`continuity`, `rule_type`, `line_position`).  The reply was
+  identical for two directions that build different solids.
+
 ## [0.13.0] - 2026-12-06
 
 A body name can now say which component it means, and `execute_code` stops dressing a
@@ -1353,6 +1378,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.13.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.11.1...v0.12.0
