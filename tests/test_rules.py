@@ -1621,6 +1621,8 @@ READ_ONLY_SCRIPTS = [
     "x = design.rootComponent.bRepBodies\nx.count",
     "design.rootComponent.bRepBodies.item(0).name",
     "getattr(design, 'designType')",
+    "[(k, v) for k, v in {'a': 1}.items()]",
+    "for b in design.rootComponent.bRepBodies:\n    print(b.name)",
 ]
 
 #: Scripts that could write.  ``open`` writes a file, not a design, and the gate answers
@@ -1635,6 +1637,12 @@ MAY_WRITE_SCRIPTS = [
     "app.documents.add(design.designType)",
     "[b.deleteMe() for b in design.rootComponent.bRepBodies]",
     "open('a.txt', 'w')",
+    # A store through an attribute needs no assignment statement: a ``for`` target is
+    # one too, and every call below is a read-only name.
+    "for design.rootComponent.bRepBodies.item(0).name in ['X']:\n    pass",
+    "setattr(design.rootComponent.bRepBodies.item(0), 'name', 'X')",
+    "exec(\"design.rootComponent.bRepBodies.item(0).name = 'X'\")",
+    "def rename(b):\n    b.name = 'X'\nrename(design.rootComponent.bRepBodies.item(0))",
 ]
 
 

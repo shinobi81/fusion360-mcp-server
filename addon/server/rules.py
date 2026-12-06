@@ -954,6 +954,7 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
         "get",
         "item",
         "itemByName",
+        "items",
         "keys",
         "values",
         # Python builtins that cannot write anything.
@@ -988,15 +989,6 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
 )
 
 
-def _stores_through(target: ast.AST) -> bool:
-    """Whether an assignment target writes to an attribute or a subscript."""
-    return any(
-        isinstance(node, (ast.Attribute, ast.Subscript))
-        and isinstance(node.ctx, ast.Store)
-        for node in ast.walk(target)
-    )
-
-
 def _read_only_call(func: ast.AST) -> bool:
     """Whether a call's callee is one of the read-only names."""
     if isinstance(func, ast.Attribute):
@@ -1028,12 +1020,14 @@ def script_may_write(code: str) -> bool:
     the SyntaxError this would raise never reaches a caller.
     """
     for node in ast.walk(ast.parse(code)):
-        if isinstance(node, ast.Delete):
+        # A store or a delete *through an attribute or a subscript*, in any position: an
+        # assignment statement, and also a ``for``/``with``/comprehension target, which
+        # Python lets be ``for b.name in [...]``.  Matching the target node rather than
+        # the statement is what closes that form.
+        if isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(
+            node.ctx, (ast.Store, ast.Del)
+        ):
             return True
-        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(_stores_through(target) for target in targets):
-                return True
         if isinstance(node, ast.Call) and not _read_only_call(node.func):
             return True
     return False

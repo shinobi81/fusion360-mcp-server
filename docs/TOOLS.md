@@ -844,11 +844,11 @@ and `Operation.tool` takes the result without the library count changing.
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `execute_code` | ✅ ran a script<br>✅ `design.rootComponent.bRepBodies.count` answered `read_only: true` with no `deltas` and no warning (#209 — on 2707.1.23)<br>✅ the same call with a script that assigns an attribute kept the `deltas` block and the no-op warning<br>✅ a `print`/local-assignment probe answered `read_only: true` and still returned its `output` | 2707.1.23 | Run arbitrary Python in Fusion (REPL-style); a script that provably cannot write answers `read_only: true` and carries no `deltas`/warning; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
+| `execute_code` | ✅ ran a script<br>✅ `design.rootComponent.bRepBodies.count` answered `read_only: true` with no `deltas` and no warning (#213 — on 2707.1.23)<br>✅ the same call with a script that assigns an attribute kept the `deltas` block and the no-op warning<br>✅ a `print`/local-assignment probe answered `read_only: true` and still returned its `output` | 2707.1.23 | Run arbitrary Python in Fusion (REPL-style); a script that provably cannot write answers `read_only: true` and carries no `deltas`/warning; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
 
 <details><summary>Record</summary>
 
-**`execute_code`** — 2026-12-06, `2707.1.23`, #209: the issue's reproduction,
+**`execute_code`** — 2026-12-06, `2707.1.23`, #213 (issue #209): the issue's reproduction,
 `design.rootComponent.bRepBodies.count`, answered `executed: true`, `result: 0`,
 `read_only: true` — with no `warning` and no `deltas`, where the call that measured the
 issue carried both. The same call with
@@ -856,10 +856,8 @@ issue carried both. The same call with
 `deltas` block (`body_count 3 → 3`, `mass_g 164.850 → 164.850`) and the "nothing changed
 in the snapshot" warning, because an assignment can write. A probe that assigned a local
 name, called `.item()` and `print(...)` answered `read_only: true` and returned `output`
-(`1 ['Body1']`). 2026-11-26, `2706.1.17`, #158: ran a script.
-
- 2026-11-26, `2706.1.17`, #158: ran a script; a no-op script carries
-the snapshot warning (#157)
+(`1 ['Body1']`). 2026-11-26, `2706.1.17`, #158: ran a script. 2026-11-29,
+`2706.1.17`, #157: a no-op script carries the snapshot warning
 
 </details>
 

@@ -289,6 +289,25 @@ def test_a_read_only_script_carries_no_deltas_and_no_warning(bound_handler):
     assert "warning" not in result
 
 
+def test_a_read_only_script_is_never_snapshotted(bound_handler):
+    """The branch exists because the snapshot totals every body's mass.
+
+    Without this, suppressing the keys after the fact would pass every other test here
+    and the expensive half would still run on every read.
+    """
+    handler = bound_handler(_measured_design())
+    calls = []
+    real = handler._snapshot
+    handler._snapshot = lambda: (calls.append(1), real())[1]
+
+    read_count = "design.rootComponent.bRepBodies.count"
+    handler.execute_command({"type": "execute_code", "params": {"code": read_count}})
+
+    assert calls == []
+    handler.execute_command({"type": "execute_code", "params": {"code": NO_OP_WRITE}})
+    assert len(calls) == 2, "a script that may write still snapshots before and after"
+
+
 def test_a_script_that_may_write_keeps_the_warning(bound_handler):
     """A no-op rename is a write the snapshot cannot see: the warning must stay."""
     handler = bound_handler(_measured_design())

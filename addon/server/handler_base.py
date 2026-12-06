@@ -22,6 +22,10 @@ from .mutation_commands import MUTATION_COMMANDS, no_op_warning
 
 log = get_logger("handler")
 
+#: One row of ``_body_area``: the body, the component that holds it, the occurrence
+#: label it sits in.  Both labels are ``None`` for the root's own bodies.
+_BodyEntry = tuple[Any, str | None, str | None]
+
 
 # Every ``*Commands`` class is a mixin: ``CommandHandler`` composes it with this one,
 # so a mixin's body uses ``self._root()``, ``self.app`` and the shared helpers without
@@ -51,13 +55,16 @@ def _same_occurrence(stored: str, label: str) -> bool:
 def _script_read_only(params: Mapping[str, Any]) -> bool:
     """Whether ``execute_code``'s script provably cannot write.
 
-    ``False`` when the script does not parse: the handler refuses that with
-    ``SCRIPT_ERROR``, and a snapshot taken for a call about to fail buys nothing.
+    ``True`` when the script does not parse: it never runs, so it cannot write, and the
+    handler refuses it with ``SCRIPT_ERROR`` - the snapshot a "may write" answer would
+    take (it totals every body's mass) buys nothing on a call about to fail.
+    ``ValueError`` covers the strings ``ast.parse`` refuses for a reason that is not
+    syntax, a lone NUL among them: uncaught, it would escape the dispatch envelope.
     """
     try:
         return not _rules.script_may_write(str(params.get("code") or ""))
-    except SyntaxError:
-        return False
+    except (SyntaxError, ValueError):
+        return True
 
 
 class HandlerBase:
@@ -380,7 +387,7 @@ class HandlerBase:
             raise refusal
         return adsk.core.Point3D.create(*values)
 
-    def _body_area(self) -> list[tuple[Any, str | None, str | None]]:
+    def _body_area(self) -> list["_BodyEntry"]:
         """Every body in the design, in the order the resolver walks it.
 
         ``(body, component name, occurrence label)``, the root's own first.  A root body
@@ -405,7 +412,7 @@ class HandlerBase:
             )
         return entries
 
-    def _component_entries(self, label: str, area=None):
+    def _component_entries(self, label: str, area: list["_BodyEntry"] | None = None):
         """The bodies a component or occurrence name reaches, or ``None`` for no name.
 
         ``None`` - nobody answers to that name - is a different refusal from a component
@@ -490,7 +497,7 @@ class HandlerBase:
             ),
         )
 
-    def _qualified_body(self, name: str, area=None):
+    def _qualified_body(self, name: str, area: list["_BodyEntry"] | None = None):
         """The body named after the qualifier in *name*, trying each separator.
 
         A name has no single sensible split: a body may be called ``A//B``, and a
@@ -520,7 +527,13 @@ class HandlerBase:
             ),
         )
 
-    def _held_body(self, entries, qualifier: str, wanted: str, name: str):
+    def _held_body(
+        self,
+        entries: list["_BodyEntry"],
+        qualifier: str,
+        wanted: str,
+        name: str,
+    ):
         """The body *wanted* among *entries*, the bodies a qualifier reached."""
         matches = [entry for entry in entries if entry[0].name == wanted]
         if matches:

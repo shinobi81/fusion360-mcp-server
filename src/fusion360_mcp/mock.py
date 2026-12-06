@@ -180,6 +180,10 @@ def mock_command(command_type: str, params: dict[str, Any] | None = None) -> dic
         result["ok"]
         and command_type in _MUTATION_MOCKS
         and "deltas" not in result
+        # A script the add-in proves cannot write answers ``read_only`` and neither of
+        # the two keys below.  Answering them here would rehearse the noise issue #209
+        # removed, in the mode a caller rehearses in.
+        and not result.get("read_only")
         and command_type not in _NO_SYNTHETIC_DELTAS
     ):
         deltas = dict(
@@ -649,7 +653,7 @@ def _execute_code(p: dict) -> dict:
     # ``read_only`` is a property of the script, not of the run, so mock answers it from
     # the same rule the add-in uses - a rehearsal sees the key a real call sends.  A
     # script that will not parse is not called read-only: the add-in refuses it.
-    with suppress(SyntaxError):
+    with suppress(SyntaxError, ValueError):
         if not script_may_write(code):
             result["read_only"] = True
     if p.get("checkpoint"):

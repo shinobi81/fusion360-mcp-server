@@ -297,8 +297,9 @@ class TestMockExecuteCode:
         """Mock executes no code, so it changed nothing - and the fabricated "a body
         appeared" deltas would claim a build mock never made. The add-in judges an
         unchanged snapshot with the same function, so both modes say the same thing
-        about the same call."""
-        result = mock_command("execute_code", {"code": "count = 1"})
+        about the same call.  The script must *may* write: a provably read-only one
+        carries neither key now (issue #209), and ``count = 1`` is one of those."""
+        result = mock_command("execute_code", {"code": "body.name = 'x'"})
 
         assert result["deltas"]["body_count_delta"] == 0
         assert result["deltas"]["mass_g_delta"] == 0.0
@@ -306,6 +307,19 @@ class TestMockExecuteCode:
         # not "nothing exists".
         assert result["deltas"]["body_count_before"] == 1
         assert result["warning"].startswith("nothing changed in the snapshot: ")
+
+    def test_a_read_only_script_carries_neither_deltas_nor_the_warning(self):
+        """The add-in's reply, rehearsed: absent keys, not fabricated ones.
+
+        ``count = 1`` writes nothing, so the gate proves it read-only - and a mock that
+        still attached the snapshot's deltas and the no-op warning would rehearse the
+        noise #209 removed, in the mode a caller rehearses in.
+        """
+        result = mock_command("execute_code", {"code": "count = 1"})
+
+        assert result["read_only"] is True
+        assert "deltas" not in result
+        assert "warning" not in result
 
     def test_a_building_mutation_carries_no_warning(self):
         """The other half of the parity: mock's extrude really does add its body."""
