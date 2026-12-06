@@ -10,6 +10,7 @@ guard green forever; each helper's failure mode is a test below.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 FAMILY_HEADING = "## Family: "
 """Where a family section opens; the next `## ` closes it."""
@@ -146,3 +147,86 @@ def test_check_tools_are_the_registered_tool_names_in_the_cell():
 def test_a_section_with_the_wrong_header_yields_no_rows():
     page = PAGE.replace(TABLE_HEADER, "| Tool | Desc |\n| --- | --- |")
     assert _rows(_families(page)["cut"]) == []
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+GUIDE = REPO_ROOT / "docs" / "VERIFYING.md"
+"""The page under guard."""
+
+
+def _guide() -> str:
+    return GUIDE.read_text(encoding="utf-8")
+
+
+def _canonical() -> tuple[frozenset[str], dict[str, str]]:
+    from addon.server.mutation_commands import MUTATION_COMMANDS, NO_OP_EXEMPT
+
+    return MUTATION_COMMANDS, NO_OP_EXEMPT
+
+
+def test_the_guide_covers_exactly_the_mutating_commands():
+    """Both directions: no mutating tool without a check, no check for a ghost."""
+    mutations, _ = _canonical()
+    documented = _document_commands(_guide())
+
+    assert not mutations - documented, (
+        f"docs/VERIFYING.md has no row for {sorted(mutations - documented)}. "
+        "Every command that changes the model needs a check, or a caller stops at "
+        "ok: true."
+    )
+    assert not documented - mutations, (
+        f"docs/VERIFYING.md documents {sorted(documented - mutations)}, which do not "
+        "mutate anything. A renamed command leaves a ghost row that reads as a check."
+    )
+
+
+def test_the_judge_column_agrees_with_the_canonical_table():
+    """Exempt in `mutation_commands.py` and exempt in the guide, both directions."""
+    _, exempt = _canonical()
+    judged = _document_judge(_guide())
+
+    unreadable = {
+        name: cell for name, cell in judged.items() if cell not in {"yes", "no"}
+    }
+    assert not unreadable, (
+        f"the Deltas can judge? cell must be 'yes' or 'no': {unreadable}"
+    )
+    disagreed = sorted(
+        name for name, cell in judged.items() if (cell == "no") != (name in exempt)
+    )
+    assert not disagreed, (
+        f"the guide and NO_OP_EXEMPT disagree about {disagreed}: the guide says a "
+        "delta can judge it, or the canonical table exempts it, and the other does not."
+    )
+
+
+def test_every_row_names_a_check_tool():
+    """A row pointing at nothing is a sentence, not an instruction."""
+    for family, section in _families(_guide()).items():
+        for cells in _rows(section):
+            assert len(cells) == 5, (family, cells)
+            found = _IDENTIFIER.search(cells[0])
+            assert found, (family, cells[0])
+            assert _check_tools(cells[2]), (
+                f"{family}: {found.group(1)} names no registered tool in its Check to "
+                f"run cell: {cells[2]!r}"
+            )
+
+
+def test_every_family_has_one_worked_example():
+    """One envelope per family: the measurement the rows are written from."""
+    sections = _families(_guide())
+    assert sections, "docs/VERIFYING.md has no '## Family:' sections"
+    for family, section in sections.items():
+        count = section.count(EXAMPLE_HEADING)
+        assert count == 1, f"{family} has {count} worked examples, not 1"
+
+
+def test_every_family_opens_a_command_table():
+    """The header is pinned: a reshaped table would scope nothing."""
+    for family, section in _families(_guide()).items():
+        assert TABLE_HEADER in section, (
+            f"{family} opens no table with the pinned header; the guard would read "
+            "zero rows from it"
+        )
+        assert _rows(section), f"{family} has no command rows"
