@@ -136,6 +136,23 @@ documented exception: a tool with its own client-side bound (`health`) needs a m
   read back with `newline=""`, or as bytes, keeps its CRLF, so leave `newline` at its
   default: `read_text(encoding="utf-8")`.
 
+## Commit messages
+
+A commit's message describes **that commit's** work; a PR's history is read as a
+list, and a squash merge keeps the headlines in `main` forever.
+
+- **Never build one by repeating the previous `git commit -m`.** #212 shipped two
+  commits with the identical headline `fix: answer the third review round` for
+  different work: an amend had reused the text, the next commit copied the line, and
+  the second commit's body described the first one's change while the work it actually
+  carried was described nowhere. The correction lives in the PR's comments, because
+  history cannot be rewritten.
+- **Read the list before the PR opens:** `git log --oneline <base>..HEAD`. Two identical
+  headlines, or a headline whose scope does not match its `git show --stat`, are visible
+  there and nowhere else after the squash.
+- Conventional Commits, in the shapes the history uses: `feat(scope):`, `fix(scope):`,
+  `docs:`, `chore(release): x.y.z`.
+
 ## Boundaries
 
 - **Never push to `main`.** The ruleset requires a reviewed PR, a green CI run and
