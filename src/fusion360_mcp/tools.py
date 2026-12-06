@@ -2224,15 +2224,19 @@ TOOLS: list[dict] = [
         thickness={
             "type": "number",
             "minimum": 0.001,
-            "description": "Thickness of the solid (cm), in either direction",
+            "description": (
+                "Total thickness of the resulting solid (cm); `symmetric` centres it "
+                "on the sheet, and Fusion is handed a quarter of it"
+            ),
         },
         direction={
             "type": "string",
             "enum": ["positive", "negative", "symmetric"],
             "default": "symmetric",
             "description": (
-                "symmetric centres the thickness on the sheet; positive and "
-                "negative grow it on one side, whichever the faces' normals pick"
+                "symmetric centres the thickness on the sheet; positive and negative "
+                "build it on one side. Fusion's input has no member that picks the "
+                "side, so those two are the same call"
             ),
         },
     ),

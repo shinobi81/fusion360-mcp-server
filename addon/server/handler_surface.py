@@ -73,27 +73,35 @@ class SurfaceCommands(_Contract):
     def thicken_surface(
         self, body_name: str, thickness: float, direction: str = "symmetric"
     ):
+        """``ThickenFeatures.createInput``: four of its five arguments, and a quarter.
+
+        The signature is ``Features/ThickenFeatures.h:60-65``:
+        ``createInput(inputFaces, thickness, isSymmetric, operation,
+        isChainSelection)``.  The fifth - every tangentially connected face included -
+        defaults to true, so this call site passes four.  ``ThickenFeatureInput`` has
+        no member that picks a side: ``thickenType`` chooses a ``Sharp`` or ``Rounded``
+        wall, so ``positive`` and ``negative`` reach the same one-sided thicken,
+        measured identical on 2707.1.23.
+
+        ``isSymmetric=True`` builds **four** times the thickness it is handed, two on
+        each side of the sheet: measured on 2707.1.23 on a planar patch (0.2 -> 0.80,
+        0.33 -> 1.32, 0.05 -> 0.20, linear in the argument) and on a ruled cylinder
+        sheet (0.2 -> 0.80 by the volume over its area); ``isSymmetric=False`` builds
+        exactly the argument, on one side.  The quarter below is what makes
+        ``thickness`` the solid's thickness in both directions - centred on the sheet in
+        symmetric mode.  docs/VERIFYING.md carries the measurement and the test pins the
+        value.
+        """
         root = self._root()
         body = self._body_by_name(body_name)
+        if refusal := _rules.thicken_direction_refusal(direction):
+            raise refusal
 
         faces = adsk.core.ObjectCollection.create()
         for face in body.faces:
             faces.add(face)
 
         thickens = root.features.thickenFeatures
-        # Shipped: createInput(inputFaces, thickness, isSymmetric, operation,
-        # isChainSelection=True).  The fifth argument is left out so Fusion's
-        # default applies; ThickenFeatureInput has no direction member, so
-        # "positive" and "negative" both mean the same one-sided thicken.
-        #
-        # isSymmetric=True builds *four* times the thickness it is handed, two
-        # on each side of the sheet: measured on 2707.1.23 on a planar patch
-        # (0.2 -> 0.80, 0.33 -> 1.32, 0.05 -> 0.20) and on a ruled cylinder
-        # sheet (0.2 -> 0.80), exactly linear in the argument and the same
-        # whether the collection holds the body or its faces.  isSymmetric=False
-        # builds exactly the argument, on one side.  The quarter is what makes
-        # ``thickness`` the solid's thickness in both directions, the symmetric
-        # solid centred on the sheet; docs/VERIFYING.md records the measurement.
         symmetric = direction == "symmetric"
         applied = thickness / 4.0 if symmetric else thickness
         inp = thickens.createInput(
@@ -103,7 +111,11 @@ class SurfaceCommands(_Contract):
             adsk.fusion.FeatureOperations.NewBodyFeatureOperation,
         )
         feat = thickens.add(inp)
-        return {"feature_name": feat.name, "thickness": thickness}
+        return {
+            "feature_name": feat.name,
+            "thickness": thickness,
+            "direction": direction,
+        }
 
     def ruled_surface(
         self,

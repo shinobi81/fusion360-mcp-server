@@ -363,7 +363,7 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `patch_surface` | yes | `get_scene_info` | one more body, `volume` 0 and `area` > 0 | `body_count_delta` 1 |
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
-| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's `area` × the thickness asked for, in either direction — `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side | `volume` on the new body; its `area` is the solid's, not the sheet's |
+| `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's `area` × the thickness asked for, exact for a planar sheet — `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side | `volume` on the new body; its `area` is the solid's, not the sheet's |
 | `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
@@ -372,6 +372,10 @@ carried the `nothing changed` warning — while a trim that removes a cell usual
 the box. `cells` and `kept_cells` are counted from the *input* before the feature is
 added, so they say what was trimmed, not that anything was: a tool that missed the sheet
 would report the same pair. The sheet's `area` is the measurement.
+
+`trim_surface` is not re-probed here: on 2707.1.23 it refused every configuration
+tried — all three planes, a crossing sheet tool, a direct design — while #218's run on
+the same build answered. Filed as #225; the row above is that earlier run's.
 
 ### Worked example — patch, thicken in both directions, rule, stitch
 
@@ -397,15 +401,15 @@ one side, and the same wall.
 
 That equality is the fix and not Fusion's arithmetic. `isSymmetric` builds **four** times
 the thickness it is handed — measured on 2707.1.23 at 0.2 → 0.80, 0.33 → 1.32 and
-0.05 → 0.20, linear in the argument and the same on a ruled cylinder sheet, where
-`positive` builds exactly the argument — so `thicken_surface` hands Fusion a quarter of
-it in symmetric mode (#219). A solid answering `volume 7.200` over `area 27.6` was the
-old result: four times the wall asked for.
+0.05 → 0.20 on the planar patch, linear in the argument, and on a ruled cylinder sheet at
+0.2 → 0.80 by its volume over its own area. One-sided on the planar patch built exactly
+the argument. So `thicken_surface` hands Fusion a quarter of it in symmetric mode (#219).
+Before that, the same call answered `volume 7.200` on a solid whose own `area` was
+`27.6`: four times the wall asked for.
 
-A body's box reads 0.001 cm per side past its geometry — the extruded 4×3×2 one reads
-`[4.001, 3.001, 2.001]` — so `4.899–5.101` measures 0.202 while the volume says 0.200.
-A `create_box` body is centred rather than corner-anchored, so a 4-wide one reads
-`max x 2.001`; the two are not comparable edge for edge.
+A body's box reads past its geometry — the extruded 4×3×2 one reads
+`max [4.001, 3.001, 2.001]`, and this 0.200 cm wall reads `4.899–5.101` — so a box's last
+0.001 is rounding, not geometry. The volume is the measurement.
 
 ## Family: sheet metal
 

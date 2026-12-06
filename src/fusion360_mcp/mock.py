@@ -57,6 +57,7 @@ from ._rules import (
     surface_tool_refusal,
     symmetry_line_refusal,
     target_body_refusal,
+    thicken_direction_refusal,
     timeline_position_refusal,
     timeline_selector_refusal,
 )
@@ -1850,9 +1851,16 @@ def _stitch_surfaces(p: dict) -> dict:
 def _thicken_surface(p: dict) -> dict:
     if refused := _body_name_error(p):
         return refused
+    # Judged after the body lookup, in the handler's order: a name Fusion is never
+    # shown wins over the direction, so the mock refuses the same call the same way.
+    direction = p.get("direction", "symmetric")
+    refusal = thicken_direction_refusal(direction)
+    if refusal is not None:
+        return _refusal_error(refusal)
     return {
         "body_name": p.get("body_name", "Surface1"),
         "thickness": p.get("thickness", 0.1),
+        "direction": direction,
         "result_body": "ThickenedBody_mock",
     }
 

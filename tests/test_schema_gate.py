@@ -47,6 +47,15 @@ CASES = [
     # ``auto_constrain`` judged its own ``result_option`` until this task; the enum is
     # what refuses a value outside the three Fusion defines now.
     ("auto_constrain", {"result_option": 4}, "Unknown result_option"),
+    # ``thicken_surface`` judged nothing about ``direction`` until #219 taught it the
+    # quarter: an unknown value built on one side and answered ``ok: true``, so the
+    # gate's sentence is the only refusal an MCP caller sees for a value the enum
+    # already forbids.
+    (
+        "thicken_surface",
+        {"body_name": "Surf1", "thickness": 0.2, "direction": "both"},
+        "direction",
+    ),
     # ``create_bend`` judged its own ``line_position`` until this task; the enum is
     # what refuses a position outside start/center/end now.
     (
