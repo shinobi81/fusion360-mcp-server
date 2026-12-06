@@ -20,7 +20,9 @@ were right but the values were crossed, so ``direction`` never reached
 ``(inputFaces, thickness, isSymmetric, operation, isChainSelection=True)``, and
 ``ThickenFeatureInput`` has no direction member - so the tool's ``positive`` and
 ``negative`` are the same one-sided thicken, which the tests pin rather than
-paper over.
+paper over.  And ``isSymmetric`` builds four times the thickness it is handed,
+which the handler compensates for: the measurement lives on the test that pins
+it.
 """
 
 from __future__ import annotations
@@ -161,10 +163,16 @@ def _thicken_design() -> tuple[FakeDesign, FakeBody]:
     return FakeDesign(bodies=[FakeBody("DecoyBody"), surface]), surface
 
 
-def test_a_symmetric_thicken_sets_the_symmetric_flag_on_the_named_body(
-    bound_handler,
-):
-    """``direction="symmetric"`` reaches ``isSymmetric``, for the named body's faces.
+def test_a_symmetric_thicken_hands_fusion_a_quarter_of_the_thickness(bound_handler):
+    """``direction="symmetric"`` reaches ``isSymmetric`` with a quarter of the argument.
+
+    Fusion builds a symmetric thicken ``4 x thickness`` thick - 2x on each side
+    of the sheet, measured on 2707.1.23 on a planar patch (0.2 -> 0.80, 0.33 ->
+    1.32, 0.05 -> 0.20) and on a ruled cylinder sheet (0.2 -> 0.80), exactly
+    linear in the argument - so handing the caller's value straight through
+    built four times the wall asked for.  The quarter is what makes
+    ``thickness`` mean the solid's thickness, centred on the sheet; the one-sided
+    test below pins that no compensation is applied there.
 
     The decoy body is first in the root, so a lookup that took the first body
     would thicken the wrong one.  The fifth argument, ``isChainSelection``, is
@@ -179,7 +187,7 @@ def test_a_symmetric_thicken_sets_the_symmetric_flag_on_the_named_body(
     assert list(created.inputFaces) == list(surface.faces)
     assert created.isSymmetric is True
     assert created.isChainSelection is True
-    assert (created.thickness.kind, created.thickness.value) == ("real", 0.2)
+    assert (created.thickness.kind, created.thickness.value) == ("real", 0.05)
     assert created.operation == "new_body"
     assert out == {"feature_name": "Thicken1", "thickness": 0.2}
 

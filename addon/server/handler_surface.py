@@ -85,10 +85,21 @@ class SurfaceCommands(_Contract):
         # isChainSelection=True).  The fifth argument is left out so Fusion's
         # default applies; ThickenFeatureInput has no direction member, so
         # "positive" and "negative" both mean the same one-sided thicken.
+        #
+        # isSymmetric=True builds *four* times the thickness it is handed, two
+        # on each side of the sheet: measured on 2707.1.23 on a planar patch
+        # (0.2 -> 0.80, 0.33 -> 1.32, 0.05 -> 0.20) and on a ruled cylinder
+        # sheet (0.2 -> 0.80), exactly linear in the argument and the same
+        # whether the collection holds the body or its faces.  isSymmetric=False
+        # builds exactly the argument, on one side.  The quarter is what makes
+        # ``thickness`` the solid's thickness in both directions, the symmetric
+        # solid centred on the sheet; docs/VERIFYING.md records the measurement.
+        symmetric = direction == "symmetric"
+        applied = thickness / 4.0 if symmetric else thickness
         inp = thickens.createInput(
             faces,
-            adsk.core.ValueInput.createByReal(thickness),
-            direction == "symmetric",
+            adsk.core.ValueInput.createByReal(applied),
+            symmetric,
             adsk.fusion.FeatureOperations.NewBodyFeatureOperation,
         )
         feat = thickens.add(inp)

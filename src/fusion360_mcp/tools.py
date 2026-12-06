@@ -2224,12 +2224,16 @@ TOOLS: list[dict] = [
         thickness={
             "type": "number",
             "minimum": 0.001,
-            "description": "Thickness (cm)",
+            "description": "Thickness of the solid (cm), in either direction",
         },
         direction={
             "type": "string",
             "enum": ["positive", "negative", "symmetric"],
             "default": "symmetric",
+            "description": (
+                "symmetric centres the thickness on the sheet; positive and "
+                "negative grow it on one side, whichever the faces' normals pick"
+            ),
         },
     ),
     _tool(

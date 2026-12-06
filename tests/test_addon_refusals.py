@@ -545,17 +545,17 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_surface.py",
-            121,
+            132,
             "raise refusal: kind comes from _rules.rule_type_refusal",
         ),
         (
             "handler_surface.py",
-            171,
+            182,
             "raise tool_refusal: kind comes from _rules.surface_tool_refusal",
         ),
         (
             "handler_surface.py",
-            173,
+            184,
             "raise cells_refusal: kind comes from _rules.keep_cells_refusal",
         ),
     }
