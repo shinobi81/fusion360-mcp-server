@@ -7,6 +7,30 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.13.2] - 2026-12-06
+
+`trim_surface` trims the sheet it names, and refuses what it cannot trim.
+
+### Fixed
+
+- **`trim_surface` trimmed every sheet its tool crossed, not the body named.**
+  `TrimFeatures.createInput(trimTool)` computes cells for all of them, and the handler
+  selected all but `keep_cells` across that whole collection: two sheets at z 5 and 5.5
+  crossed by one plane, `body_name: "Body1"` and `keep_cells: [0]`, removed half of
+  `Body1` and **all** of `Body2` - a body the caller never named - and answered
+  `ok: true`.  `keep_cells` now indexes the named body's cells, every other sheet's
+  cells stay unselected, and `ui.activeSelections` is not the lever it was guessed to
+  be (measured: selecting the sheet first changed nothing).
+- **The reply's `cells` is read before `add`.**  The add invalidates the input's
+  `bRepCells` - a 2-cell and a 4-cell trim both answered `1` afterwards - so the count
+  the reply printed disagreed with the indices the call had just accepted.
+- **Refusals that arrived as `FUSION_REFUSED` now carry their kind and a hint.**  A tool
+  that crosses nothing, misses the named body (naming the bodies it did cross), or
+  leaves it in one cell answers `GEOMETRY_UNSUPPORTED`; a solid target or tool,
+  `keep_cells` that keeps every cell, a negative or malformed index, an empty list and a
+  `tool_name` naming `body_name` answer `INVALID_INPUT`.  The empty list and the index
+  shapes are judged by the rule table, so mock mode refuses them too.
+
 ## [0.13.1] - 2026-12-06
 
 `thicken_surface` builds the wall it is asked for, in both directions.
@@ -1378,6 +1402,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.13.2]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.0...v0.12.1
