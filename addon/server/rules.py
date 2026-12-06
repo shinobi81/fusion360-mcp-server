@@ -18,6 +18,7 @@ it.
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 import os
@@ -940,6 +941,102 @@ def body_name_required_refusal(params: Mapping[str, Any]) -> _hints.Refusal | No
         "A body name is required",
         hints=("Pass a body name; get_scene_info lists the bodies in this design.",),
     )
+
+
+#: The calls a script can make without writing: Fusion's collection accessors, plus the
+#: Python builtins that only read.  Everything else counts as "may write" - the
+#: direction that keeps the no-op warning's meaning, because a suppressed warning on a
+#: script that really did nothing is the failure that warning exists to prevent.
+READ_ONLY_CALLS: frozenset[str] = frozenset(
+    {
+        # Fusion collections: a read of one goes through these.
+        "count",
+        "get",
+        "item",
+        "itemByName",
+        "keys",
+        "values",
+        # Python builtins that cannot write anything.
+        "abs",
+        "all",
+        "any",
+        "bool",
+        "dict",
+        "enumerate",
+        "float",
+        "format",
+        "getattr",
+        "hasattr",
+        "int",
+        "isinstance",
+        "len",
+        "list",
+        "max",
+        "min",
+        "print",
+        "range",
+        "repr",
+        "round",
+        "set",
+        "sorted",
+        "str",
+        "sum",
+        "tuple",
+        "type",
+        "zip",
+    }
+)
+
+
+def _stores_through(target: ast.AST) -> bool:
+    """Whether an assignment target writes to an attribute or a subscript."""
+    return any(
+        isinstance(node, (ast.Attribute, ast.Subscript))
+        and isinstance(node.ctx, ast.Store)
+        for node in ast.walk(target)
+    )
+
+
+def _read_only_call(func: ast.AST) -> bool:
+    """Whether a call's callee is one of the read-only names."""
+    if isinstance(func, ast.Attribute):
+        return func.attr in READ_ONLY_CALLS
+    if isinstance(func, ast.Name):
+        return func.id in READ_ONLY_CALLS
+    # A call on an expression - a factory's result, a subscript - is not classifiable.
+    return False
+
+
+def script_may_write(code: str) -> bool:
+    """Whether *code* could modify the design, judged from its text alone.
+
+    ``execute_code`` sits in ``MUTATION_COMMANDS``, so a script got the same no-op
+    warning a tool call gets - including a script that only read, because a read leaves
+    body count, mass and bbox identical.  Measured on 2707.1.23, a session's twenty
+    reads carried the warning textually identical to one on a cut that quietly removed
+    the wrong material, so the warning could not be told from the noise.
+
+    Fusion offers nothing better to gate on, both measured on that build:
+    ``Document.isModified`` is already ``True`` in a working session and has **no
+    setter**, and the API exposes no transaction counter to a script.
+
+    So it is judged statically and conservatively.  Anything this cannot classify - an
+    attribute or subscript assignment, any ``del``, a call whose name is not in
+    ``READ_ONLY_CALLS`` - answers "may write", and keeps the warning.
+
+    ``code`` must parse.  ``execute_code`` refuses a broken script before it asks, so
+    the SyntaxError this would raise never reaches a caller.
+    """
+    for node in ast.walk(ast.parse(code)):
+        if isinstance(node, ast.Delete):
+            return True
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(_stores_through(target) for target in targets):
+                return True
+        if isinstance(node, ast.Call) and not _read_only_call(node.func):
+            return True
+    return False
 
 
 def body_name_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:

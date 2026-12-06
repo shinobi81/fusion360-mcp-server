@@ -10,6 +10,7 @@ helper here cannot be unreachable, only under-sorted.
 import inspect
 import time
 import traceback
+from collections.abc import Mapping
 from contextlib import suppress
 from typing import Any, Callable, ClassVar
 
@@ -45,6 +46,18 @@ def _same_occurrence(stored: str, label: str) -> bool:
     have to guess it grew a parent.
     """
     return stored == label or stored.endswith("+" + label)
+
+
+def _script_read_only(params: Mapping[str, Any]) -> bool:
+    """Whether ``execute_code``'s script provably cannot write.
+
+    ``False`` when the script does not parse: the handler refuses that with
+    ``SCRIPT_ERROR``, and a snapshot taken for a call about to fail buys nothing.
+    """
+    try:
+        return not _rules.script_may_write(str(params.get("code") or ""))
+    except SyntaxError:
+        return False
 
 
 class HandlerBase:
@@ -243,6 +256,11 @@ class HandlerBase:
             }
 
         is_mutation = cmd_type in self._MUTATION_COMMANDS
+        if is_mutation and cmd_type == "execute_code" and _script_read_only(params):
+            # A script that cannot write earns neither the snapshot nor the warning: the
+            # snapshot is the expensive half (it totals every body's mass), and a read's
+            # identical delta is the noise issue #209 is about.
+            is_mutation = False
         snap_before = self._snapshot() if is_mutation else None
 
         try:

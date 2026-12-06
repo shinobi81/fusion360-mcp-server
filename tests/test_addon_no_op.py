@@ -265,6 +265,52 @@ def test_the_count_each_doc_spells_out_matches_the_table(doc):
 
 # ── through the envelope ──────────────────────────────────────────────
 
+#: A script that may write and changes nothing measurable: what the warning is for.
+#: ``count = 1`` is not one - a local assignment writes nothing, and the gate issue #209
+#: adds reads the script and says so.
+NO_OP_WRITE = "design.rootComponent.bRepBodies.item(0).name = 'Body1'"
+
+
+def test_a_read_only_script_carries_no_deltas_and_no_warning(bound_handler):
+    """The issue's reproduction: ``design.rootComponent.bRepBodies.count``.
+
+    Measured on 2707.1.23 it answered ``ok: true`` with the warning and a full
+    ``deltas`` block, identical to the warning on a cut that quietly removed the wrong
+    material.
+    """
+    handler = bound_handler(_measured_design())
+
+    read_count = "design.rootComponent.bRepBodies.count"
+    result = _result(handler, "execute_code", code=read_count)
+
+    assert result["result"] == 1
+    assert result["read_only"] is True
+    assert "deltas" not in result
+    assert "warning" not in result
+
+
+def test_a_script_that_may_write_keeps_the_warning(bound_handler):
+    """A no-op rename is a write the snapshot cannot see: the warning must stay."""
+    handler = bound_handler(_measured_design())
+
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
+
+    assert "read_only" not in result
+    assert result["deltas"]["body_count_delta"] == 0
+    assert result["warning"].startswith("nothing changed in the snapshot: ")
+
+
+def test_a_script_that_does_not_parse_is_still_refused_as_a_script_error(
+    bound_handler,
+):
+    """The dispatcher's read-only probe must not pre-empt the handler's refusal."""
+    handler = bound_handler(_measured_design())
+
+    result = _result(handler, "execute_code", code="def broken(:")
+
+    assert result["ok"] is False
+    assert result["error_kind"] == "SCRIPT_ERROR"
+
 
 def _result(handler, command: str, **params):
     """Run *command* through the dispatch envelope, as the socket does."""
@@ -332,7 +378,7 @@ def test_a_script_that_changes_nothing_carries_the_warning(bound_handler):
     """The live call, rehearsed: Fusion accepts it and the design does not move."""
     handler = bound_handler(_measured_design())
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     assert result["ok"] is True
     assert result["deltas"]["body_count_delta"] == 0
@@ -366,7 +412,7 @@ def test_an_unreadable_snapshot_carries_neither_deltas_nor_a_warning(bound_handl
     handler = bound_handler(_measured_design())
     handler._snapshot = lambda: None
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     assert result["ok"] is True
     assert "deltas" not in result
@@ -378,7 +424,7 @@ def test_an_unreadable_mass_is_reported_as_unknown_not_as_zero(bound_handler):
     old fallback answered 0.0, which reads as "the mass did not move"."""
     handler = bound_handler(_measured_design(root_class=_UnreadableMassRoot))
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     assert result["deltas"]["mass_g_delta"] is None
     assert "warning" not in result
@@ -388,7 +434,7 @@ def test_a_design_with_bodies_and_no_bounding_box_is_not_judged(bound_handler):
     """The other unreadable measure, through the envelope this time."""
     handler = bound_handler(_measured_design(box=None))
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     assert result["deltas"]["bbox_after"] is None
     assert "warning" not in result
@@ -401,7 +447,7 @@ def test_a_mass_lost_between_the_snapshots_keeps_the_side_that_was_measured(
     blanking it would throw away the one measurement there is."""
     handler = bound_handler(_measured_design(root_class=_MassLostAfterTheCallRoot))
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     # 7.85 kg in the fake's own unit, reported as grams by the snapshot.
     assert result["deltas"]["mass_g_before"] == 7850.0
@@ -434,7 +480,7 @@ def test_a_handlers_own_warning_is_not_replaced_by_the_no_op_one(bound_handler):
         "warning": "the operation half-finished",
     }
 
-    result = _result(handler, "execute_code", code="count = 1")
+    result = _result(handler, "execute_code", code=NO_OP_WRITE)
 
     assert result["deltas"]["body_count_delta"] == 0
     # The two warnings really do collide here: without the handler's own, this call

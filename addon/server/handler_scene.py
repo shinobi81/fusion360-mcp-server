@@ -1051,6 +1051,12 @@ class SceneCommands(_Contract):
                 result = str(result)
 
         response = {"executed": True, "result": result, "output": output}
+        if not _rules.script_may_write(code):
+            # Present only when the gate proves it: the key means "this script cannot
+            # write", and ``execute_command`` skips the snapshot and the no-op warning
+            # for it.  Measured on 2707.1.23, a read carried the warning a real no-op
+            # carried, so the one call that mattered could not be told from the noise.
+            response["read_only"] = True
         # Only when the caller asked: the keys are absent otherwise, so nothing claims a
         # save that was never attempted.
         response.update(checkpoint_report)

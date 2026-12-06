@@ -1610,3 +1610,60 @@ def test_a_doubled_separator_is_left_to_the_resolver():
 def test_a_usable_body_name_is_not_refused(name):
     assert rules.body_name_refusal({"body_name": name}) is None
     assert mock._body_name_error({"body_name": name}) is None
+
+
+#: Scripts that cannot modify a design, and the shapes that make one read-only.
+READ_ONLY_SCRIPTS = [
+    "design.rootComponent.bRepBodies.count",
+    "[(o.name, o.fullPathName) for o in design.rootComponent.allOccurrences]",
+    "[b.name for b in design.rootComponent.bRepBodies]",
+    "print(len(design.rootComponent.bRepBodies))",
+    "x = design.rootComponent.bRepBodies\nx.count",
+    "design.rootComponent.bRepBodies.item(0).name",
+    "getattr(design, 'designType')",
+]
+
+#: Scripts that could write.  ``open`` writes a file, not a design, and the gate answers
+#: "may write" for anything it cannot classify - that is the conservative direction.
+MAY_WRITE_SCRIPTS = [
+    "body.name = 'x'",
+    "design.rootComponent.bRepBodies.item(0).name = 'x'",
+    "d = {}\nd['k'] = 1",
+    "del design.rootComponent.bRepBodies",
+    "feats.add(inp)",
+    "body.deleteMe()",
+    "app.documents.add(design.designType)",
+    "[b.deleteMe() for b in design.rootComponent.bRepBodies]",
+    "open('a.txt', 'w')",
+]
+
+
+@pytest.mark.parametrize("code", READ_ONLY_SCRIPTS)
+def test_a_script_that_cannot_write_is_recognised_as_read_only(code):
+    assert rules.script_may_write(code) is False
+
+
+@pytest.mark.parametrize("code", MAY_WRITE_SCRIPTS)
+def test_a_script_that_could_write_is_not_called_read_only(code):
+    assert rules.script_may_write(code) is True
+
+
+def test_an_empty_script_is_read_only():
+    """Nothing to run cannot have written; ``ast.parse`` of "" is an empty module."""
+    assert rules.script_may_write("") is False
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        # Absent, not False: the key means "this script cannot write", and a script the
+        # gate cannot prove read-only says nothing.
+        ("body.name = 'x'", None),
+        ("design.rootComponent.bRepBodies.count", True),
+    ],
+)
+def test_the_add_in_and_mock_agree_on_read_only(code, expected):
+    """One rule, both modes: ``read_only`` describes the script, not the run."""
+    reply = mock.mock_command("execute_code", {"code": code})
+
+    assert reply.get("read_only") is expected
