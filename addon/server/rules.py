@@ -225,7 +225,9 @@ MOCK_DIVERGENCES: dict[str, str] = {
     ),
     "no_design_model": (
         "mock has no design, body, face or setup, so a name it is handed is echoed "
-        "rather than resolved - a name that exists nowhere still answers ok"
+        "rather than resolved - a name that exists nowhere still answers ok, and a "
+        "bare name several components share answers ok where the add-in refuses it "
+        "as BODY_AMBIGUOUS (that takes the live bodies to see)"
     ),
 }
 

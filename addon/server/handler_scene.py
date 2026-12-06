@@ -310,7 +310,7 @@ class SceneCommands(_Contract):
         # The body first: that covers the root's own and every occurrence's, and a
         # component name too when it holds exactly one body.
         try:
-            body, _component = self._resolve_body(name)
+            body, _component = self._resolve_body(name, shorthand=False)
         except _hints.Refusal as refused:
             # An ambiguous name is the caller's to settle, and the component fallback
             # below would answer ``found: false`` for a body the design holds twice.

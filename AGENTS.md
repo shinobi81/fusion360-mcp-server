@@ -98,6 +98,11 @@ documented exception: a tool with its own client-side bound (`health`) needs a m
 ## Conventions
 
 - Tool names are `snake_case` and must match the add-in command names.
+- **Every `body_name` accepts `Component/Body`**, resolved in one place
+  (`handler_base._resolve_body`): the whole string first, so a body really called `A/B`
+  still works; then the qualifier; then a component name that holds exactly one body.
+  A bare name several components share is refused as `BODY_AMBIGUOUS` with every
+  candidate, never answered for whichever came first.
 - **All lengths are centimetres** — Fusion's internal unit. Not millimetres.
 - Wire format is newline-delimited JSON over TCP; `ping` never touches the Fusion API.
 - Errors are data (`ok: false`, `error_kind`, `hints`), never raised across the wire. A
@@ -215,7 +220,8 @@ Success is `ok: true` plus the tool's own fields and, on mutations, `deltas`
 exception: `ok: false`, `error_kind`, `error_message`, `hints`, `traceback`.
 
 `error_kind` is a stable tag to branch on — `PROFILE_NOT_CLOSED`, `SKETCH_NOT_FOUND`,
-`BODY_NOT_FOUND`, `SELF_INTERSECTION`, `REGEN_FAILED`, `BOOLEAN_NO_OP`, `AXIS_OUT_OF_PLANE`,
+`BODY_NOT_FOUND`, `BODY_AMBIGUOUS`, `SELF_INTERSECTION`, `REGEN_FAILED`, `BOOLEAN_NO_OP`,
+`AXIS_OUT_OF_PLANE`,
 `INVALID_INPUT`, `NO_ACTIVE_DESIGN`, `DESIGN_TYPE_MISMATCH`, `NOT_ENTITLED`, `TIMEOUT`,
 `UNKNOWN_COMMAND`, `NAME_NOT_FOUND`, `GEOMETRY_UNSUPPORTED`, `FUSION_REFUSED`,
 `WORKSPACE_UNAVAILABLE`, `SCRIPT_ERROR`, `INTERNAL_ERROR`, `UNKNOWN`. `NOT_ENTITLED` is
@@ -223,11 +229,15 @@ Fusion refusing the API for this account (seen on `auto_constrain`: "not availab
 user is restricted") — not a parameter problem, so use an approach that does not need that
 API.
 
-Six of these say what the caller's next move is:
+Seven of these say what the caller's next move is:
 
 - `NAME_NOT_FOUND` — enumerate the design (`get_scene_info`, `list_components`), then retry
   by name; for a CAM name, `cam_list_setups` then `cam_list_operations`, since no scene
   call lists a setup.
+- `BODY_AMBIGUOUS` — several components hold a body of that name, and the refusal lists
+  each qualified candidate: pass one as `Component/Body` (an occurrence name where the
+  component is placed twice). Fusion does not make body names unique, so this is the
+  ordinary state of a design assembled from components.
 - `GEOMETRY_UNSUPPORTED` — pick a different face or edge; the body does not have that
   geometry.
 - `FUSION_REFUSED` — Fusion did not do what was asked: check the state, then retry or

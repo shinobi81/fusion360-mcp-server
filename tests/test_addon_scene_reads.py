@@ -625,6 +625,18 @@ def test_get_object_info_refuses_a_bare_name_two_components_share(bound_handler)
     assert raised.value.error_kind == "BODY_AMBIGUOUS"
 
 
+def test_get_bounding_box_still_answers_for_a_component(bound_handler):
+    """A component name is the component here, not the body shorthand.
+
+    ``get_bounding_box`` documents that a component answers with the union of its
+    bodies, so the shorthand body commands use is left out - otherwise a component
+    holding one body would come back labelled ``type: body``.
+    """
+    out = bound_handler(_nested_body_design()).get_bounding_box("Housing")
+
+    assert (out["found"], out["type"]) == (True, "component")
+
+
 def test_get_bounding_box_propagates_an_ambiguous_name(bound_handler):
     """Its component fallback catches ``RuntimeError``, and a Refusal is one.
 

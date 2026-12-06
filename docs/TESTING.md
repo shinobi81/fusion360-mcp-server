@@ -91,6 +91,15 @@ Because `adsk` still cannot resolve offline, `addon/` is excluded from pyright a
 in `pyproject.toml` on purpose. Do not "fix" it with type ignores: ruff plus the suite
 still cover the directory.
 
+**A body name is not an identity, so the resolver gets its own fixtures.**
+`tests/test_addon_body_resolution.py` builds the state Fusion actually produces - several
+components each holding a `Body1`, one component placed twice, a body genuinely called
+`A/B` - because `FakeOccurrence.bRepBodies` proxies the component's bodies, so an
+occurrence that carries bodies is already modelled. Each test pins one step of
+`_resolve_body`'s order: delete a step and one goes red. Mock mode judges the qualifier's
+*form* but not ambiguity, which needs the live bodies; that is recorded in
+`MOCK_DIVERGENCES["no_design_model"]`, and `tests/test_rules.py` holds the parity rows.
+
 ## Checking the running add-in
 
 The add-in loads `command_handler` from the checkout and keeps it in memory, so a

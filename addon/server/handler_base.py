@@ -384,7 +384,7 @@ class HandlerBase:
             return []
         return None
 
-    def _resolve_body(self, name: str | None):
+    def _resolve_body(self, name: str | None, *, shorthand: bool = True):
         """The body a name reaches, and the component that holds it (``None``: root).
 
         A name is not an identity.  Fusion lets every component's first body be
@@ -395,6 +395,11 @@ class HandlerBase:
         ``Component/Body`` or ``Occurrence/Body``, then a component name that holds
         exactly one body.  A name several components share is refused with every
         candidate: a caller that meant one part must learn which one it got.
+
+        ``shorthand=False`` leaves the last step out, for the command that also accepts
+        a *component* name: ``get_bounding_box`` answers for the component, with the
+        union its reply documents, and would otherwise report a single-body component
+        as a body instead.
         """
         if refusal := _rules.body_name_refusal({"body_name": name}):
             raise refusal
@@ -405,7 +410,7 @@ class HandlerBase:
         qualifier, separator, wanted = name.partition("/")
         if separator:
             return self._qualified_body(qualifier.strip(), wanted.strip(), name)
-        entries = self._component_entries(name)
+        entries = self._component_entries(name) if shorthand else None
         if entries is not None and len(entries) == 1:
             return entries[0][0], entries[0][1]
         if entries:
@@ -468,9 +473,20 @@ class HandlerBase:
         if len(holders) == 1:
             return matches[0][0], matches[0][1]
         root_name = self._root().name
-        candidates = [
-            f"{entry[2] or entry[1] or root_name}/{entry[0].name}" for entry in matches
-        ]
+        placed: dict[str, int] = {}
+        for occurrence in self._root().allOccurrences:
+            name_ = occurrence.component.name
+            placed[name_] = placed.get(name_, 0) + 1
+
+        def label(entry):
+            # The component name when it places one occurrence, because that is what
+            # list_components and get_scene_info show; the occurrence name otherwise,
+            # because it is the only thing that tells two instances apart.
+            if entry[2] is None:
+                return root_name
+            return entry[1] if placed.get(entry[1], 0) == 1 else entry[2]
+
+        candidates = [f"{label(entry)}/{entry[0].name}" for entry in matches]
         raise _hints.Refusal(
             "BODY_AMBIGUOUS",
             f"Body '{name}' is held by {len(matches)} components: "
