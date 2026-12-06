@@ -17,6 +17,11 @@ handle their absence.
 
 ### Added
 
+- **Three timeline tools** — `get_timeline` (entries with their applied state, health and
+  the marker), `set_timeline_position` (move the marker to a position or a named feature,
+  verified by reading it back) and `delete_feature` (one timeline entry, refusing a
+  mid-history delete by policy unless `allow_cascade`). From #205, which landed inside
+  this range.
 - **`Component/Body` reaches a body inside a component** — and `Occurrence/Body`, for a
   component placed twice — in the one shared resolver, so every tool that *resolves* a
   `body_name` gains it with no new argument. (`create_box_parametric`'s `body_name` is
