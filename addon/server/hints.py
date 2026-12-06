@@ -610,14 +610,15 @@ _RULES: list[tuple[str, str, list[str]]] = [
 #: Every ``error_kind`` this module can return, spelled out rather than derived from
 #: ``_RULES``: a literal is what makes a typo in a new rule's kind a red target.
 #:
-#: Twenty entries: the thirteen kinds ``_RULES`` returned before the six were added,
-#: plus ``UNKNOWN``, plus the six new ones.  ``FUSION_REFUSED`` is the easy one to
-#: drop - the first draft of this plan did, and the guard's ``kind in _KNOWN_KINDS``
-#: assertion would have failed on every ``FUSION_REFUSED`` refusal until someone
-#: noticed.
+#: Twenty-one entries: the thirteen kinds ``_RULES`` returned before the six were
+#: added, plus ``UNKNOWN``, plus the six new ones, plus ``BODY_AMBIGUOUS``.
+#: ``FUSION_REFUSED`` is the easy one to drop - the first draft of this plan did, and
+#: the guard's ``kind in _KNOWN_KINDS`` assertion would have failed on every
+#: ``FUSION_REFUSED`` refusal until someone noticed.
 _KNOWN_KINDS: frozenset[str] = frozenset(
     {
         "AXIS_OUT_OF_PLANE",
+        "BODY_AMBIGUOUS",
         "BODY_NOT_FOUND",
         "BOOLEAN_NO_OP",
         "DESIGN_TYPE_MISMATCH",

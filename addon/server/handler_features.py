@@ -1320,7 +1320,13 @@ class FeatureCommands(_Contract):
 
         inp = move_feats.createInput(bodies, transform)
         feat = move_feats.add(inp)
-        return {"feature_name": feat.name, "body": body_name, "translation": [x, y, z]}
+        return {
+            "feature_name": feat.name,
+            # The resolved body, not the argument: a component name resolves to its
+            # single body, so the echo would not say what moved.
+            "body": body.name,
+            "translation": [x, y, z],
+        }
 
     def boolean_operation(
         self,

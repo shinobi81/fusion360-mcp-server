@@ -349,8 +349,21 @@ class FakeOccurrence:
         #: before/after displacement map on this.
         self.name = component.name
         self.transform = FakeTransform(x)
+        #: Fusion's unique occurrence name, measured on 2707.1.23: a nested occurrence
+        #: is ``Sopra:1+Child:1`` while ``name`` stays the leaf, ``Child:1``.  ``None``
+        #: means "the leaf is the whole name", which is what a top-level placement is.
+        self._full_path_name: str | None = None
         #: Visible until a test hides it: ``list_components`` reports the flag.
         self.isVisible = True
+
+    @property
+    def fullPathName(self) -> str:
+        """The unique name: a test that nests sets the parent's path here."""
+        return self._full_path_name or self.name
+
+    @fullPathName.setter
+    def fullPathName(self, value: str) -> None:
+        self._full_path_name = value
 
     @property
     def bRepBodies(self) -> FakeCollection:

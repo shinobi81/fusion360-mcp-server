@@ -63,12 +63,12 @@ The tables are not column-padded, so a row can be edited without touching its ne
 | ---- | ---- | ---- | ---- |
 | `ping` | ✅ answered `{status: pong}` | 2706.1.17 | Health check (instant, no Fusion API) |
 | `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
-| `get_scene_info` | ✅ reported a 62-entry timeline's 5 bodies, each with the component that holds it (#205) | 2706.1.17 | Design name, bodies (the root's own and every occurrence's, with `component`), sketches and features (each the root's own count), camera |
-| `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox, naming its `component` (#205) | 2706.1.17 | Detailed info about a named body or sketch; bodies are found in the root and in every occurrence, and `component` says which |
-| `list_edges` | ✅ answered a box's twelve edges with index and midpoint | 2706.1.17 | A body's edges: index, endpoints, midpoint, length, curve type |
-| `list_faces` | ✅ answered a box's six faces with index | 2706.1.17 | A body's faces: index, surface type, planarity, area, centroid, and normal when planar |
-| `get_bounding_box` | ✅ answered a box's min/max/size/center | 2706.1.17 | Axis-aligned bbox (min/max/size/center) for body or component; unions all bodies when called on a component |
-| `list_components` | ✅ answered `Component1` with `count` | 2706.1.17 | List all components in the design |
+| `get_scene_info` | ✅ reported a 62-entry timeline's 5 bodies, each with the component that holds it (#205)<br>✅ reported each body's `occurrence` beside its `component` (#212 — on 2707.1.23) | 2707.1.23 | Design name, bodies (the root's own and every occurrence's, with `component` and `occurrence`), sketches and features (each the root's own count), camera |
+| `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox, naming its `component` (#205)<br>✅ refused a bare `Body1` two components share as `BODY_AMBIGUOUS`, naming `Base/Body1` and `Sopra/Body1` (#212)<br>✅ answered `Base/Body1` (volume 8.0) and `Sopra/Body1` (volume 1.0), each naming its component (#212) | 2707.1.23 | Detailed info about a named body or sketch; `name` takes `Component/Body`, and a bare name two components share is refused rather than answered for the first match |
+| `list_edges` | ✅ answered a box's twelve edges with index and midpoint<br>✅ resolved `body_name="Sopra"` to the component's single body and reported `component: Sopra` with its 12 edges (#212) | 2707.1.23 | A body's edges: index, endpoints, midpoint, length, curve type, and the `component`/`occurrence` the name resolved to; `body_name` takes `Component/Body` |
+| `list_faces` | ✅ answered a box's six faces with index<br>✅ resolved `body_name="Sopra"` (6 faces) and `"Base/Body1"` (6 faces), reporting `component` in each (#212) | 2707.1.23 | A body's faces: index, surface type, planarity, area, centroid, normal when planar, and the `component`/`occurrence` the name resolved to; `body_name` takes `Component/Body` |
+| `get_bounding_box` | ✅ answered a box's min/max/size/center<br>✅ refused a bare `Body1` two components share as `BODY_AMBIGUOUS` instead of `found: false`, and still answered `Sopra` as `type: component` (#212) | 2707.1.23 | Axis-aligned bbox (min/max/size/center) for body or component; a body name takes `Component/Body`, and a component answers with the union of its bodies |
+| `list_components` | ✅ answered `Component1` with `count`<br>✅ reported each occurrence's own `occurrence` name beside the component's, the qualifier a twice-placed component needs (#212 — reported on 2707.1.23) | 2707.1.23 | List all components in the design; every occurrence row carries its `occurrence` name, the root row carries `null` |
 
 <details><summary>Record</summary>
 
@@ -87,25 +87,43 @@ bodies of a 62-entry timeline, each row naming the component that holds it, with
 `bodies_count: 5` derived from the rows listed — all five live in occurrences, which a
 root-only walk counts as 0. `sketches_count` and `features_count` are the *root's*
 counts: the entries live in occurrences, so read 0 as "the root holds none", not "none".
+2026-12-06, `2707.1.23`, #212: each body row carries the `occurrence` it sits in beside
+its `component` — `Body1 (component: Base, occurrence: Base:1)` — the label the
+`BODY_AMBIGUOUS` refusal sends a caller here to read.
 
 **`get_object_info`** — 2026-11-26, `2706.1.17`, #158: answered a body's counts, volume
 and box. 2026-11-29, `2706.1.17`, #205: the same call on a body inside a component
 answers with `component` naming it, walking the root first and then every occurrence —
-the order `list_edges`/`list_faces` already used. A name is not an identity: all five
-bodies of that design are called `Body1`, and `get_object_info("Body1")` answers the
-first match (`component: "Base"`), which is what the reply's `component` key is for.
+the order `list_edges`/`list_faces` already used. A name is not an identity: that
+design's five bodies are all called `Body1`, and the reply's `component` key is how a
+caller could tell which one it got. 2026-12-06, `2707.1.23`, #212: which one it got was
+the first the walk reached, silently — so the bare name is now refused
+(`BODY_AMBIGUOUS`, "held by 2 bodies: Base/Body1, Sopra/Body1") and
+`Base/Body1` answers volume 8.0 with `component: Base` while `Sopra/Body1` answers
+volume 1.0 with `component: Sopra`.
 
 **`list_edges`** — 2026-11-26, `2706.1.17`, #158: answered a box's twelve edges with
-index and midpoint
+index and midpoint. 2026-12-06, `2707.1.23`, #212: `body_name="Sopra"`, a component
+holding one body, resolved to that body and reported `component: Sopra` with 12 edges.
 
 **`list_faces`** — 2026-11-26, `2706.1.17`, #158: answered a box's six faces with index,
-surface_type and normal (#147)
+surface_type and normal (#147). 2026-12-06, `2707.1.23`, #212: `body_name="Sopra"` — the
+call the issue measured as `BODY_NOT_FOUND` — answered six faces with
+`component: Sopra`, and `"Base/Body1"` answered six with `component: Base`.
 
 **`get_bounding_box`** — 2026-11-26, `2706.1.17`, #158: answered a box's
-min/max/size/center
+min/max/size/center. 2026-12-06, `2707.1.23`, #212: `Body1`, held by `Base` and
+`Sopra`, refused as `BODY_AMBIGUOUS` naming both — where the component fallback used to
+swallow the lookup and answer `found: false` — and `Sopra` still answered
+`type: component`, min `[0,0,0]`, max `[1,1,1]`.
 
 **`list_components`** — 2026-11-26, `2706.1.17`, #158: answered `Component1` with
-`count`
+`count`. 2026-12-06, `2707.1.23`, #212: reported each occurrence's own name beside its
+component's — `Base (occurrence: Base:1)`, `Sopra (occurrence: Sopra:1)` — which is the
+qualifier a component placed twice needs, and the one the `BODY_AMBIGUOUS` hint points at.
+A nested occurrence's `occurrence` is Fusion's `fullPathName` (`Sopra:1+Child:1`, measured
+on `2707.1.23`: `Occurrence.name` is only the leaf, `Child:1`, and two parents may share
+it), and the leaf is accepted as a qualifier while no other occurrence shares it.
 
 </details>
 
@@ -624,9 +642,9 @@ Every `add_joint` result carries the measurements behind that:
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `measure_distance` | ✅ measured 1.0 cm between two points given as `x,y,z` strings | 2706.1.17 | Minimum distance between entities |
-| `measure_angle` | ✅ answered 90.0 deg between face 0 of two boxes | 2706.1.17 | Angle between entities |
-| `get_physical_properties` | ✅ answered mass, volume, area, density and center of mass | 2706.1.17 | Mass, volume, area, center of mass |
+| `measure_distance` | ✅ measured 1.0 cm between two points given as `x,y,z` strings<br>✅ measured `Base/Body1` against `Sopra/Body1` (#212 — on 2707.1.23) | 2707.1.23 | Minimum distance between a body and another body or a point; each entity is a body name (`Component/Body` accepted) or `x,y,z` |
+| `measure_angle` | ✅ answered 90.0 deg between face 0 of two boxes | 2706.1.17 | Angle between the first face of two bodies, by body name (`Component/Body` accepted) |
+| `get_physical_properties` | ✅ answered mass, volume, area, density and center of mass<br>✅ answered `Base` (its single body) with `component: Base`, volume 8.0 cm³ (#212) | 2707.1.23 | Mass, volume, area, center of mass, and the `component`/`occurrence` the body name resolved to; `body_name` takes `Component/Body` |
 | `create_section_analysis` | ✅ `Section1` on xz at offset 2 | 2706.1.17 | Section plane through model |
 | `check_interference` | ✅ reported one interference of 32.0 cm3 | 2706.1.17 | Detect collisions between components |
 | `compare_meshes` | ✅ compared `block` with `block (1)` | 2706.1.17 | **(2026+)** Deviation statistics between two mesh bodies (min/max/mean/RMS, cm) — e.g. validate against a reference STL |
@@ -636,12 +654,19 @@ Every `add_joint` result carries the measurements behind that:
 **`measure_distance`** — 2026-11-26, `2706.1.17`, #158: measured 1.0 cm between two
 points given as `x,y,z` strings
 
+**`measure_distance`** — 2026-12-06, `2707.1.23`, #212: `"Base/Body1"` against
+`"Sopra/Body1"` answered `distance 0.0` with both points at the origin — the two
+components' bodies overlap there. Before this PR a body inside an occurrence answered
+`NAME_NOT_FOUND` from this tool, because it walked the root's bodies only.
+
 **`measure_angle`** — 2026-11-28, `2706.1.17`, #164: answered 90.0 deg between face 0 of
 two boxes; a box against a sphere is refused `3 : measurement failed`, so both faces
 have to be planar
 
 **`get_physical_properties`** — 2026-11-26, `2706.1.17`, #158: answered mass, volume,
-area, density and center of mass
+area, density and center of mass. 2026-12-06, `2707.1.23`, #212: `body_name="Base"`, a
+component holding exactly one body, resolved to that body and answered volume 8.0 cm³,
+mass 0.0628, with `component: Base`
 
 **`create_section_analysis`** — 2026-11-28, `2706.1.17`, #164: `Section1` on xz at
 offset 2 through `design.analyses.sectionAnalyses`; a Component has no `analyses` live

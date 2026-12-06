@@ -380,52 +380,52 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_assembly.py",
-            754,
+            755,
             "raise selector_refusal: kind comes from _rules.joint_selector_refusal",
         ),
         (
             "handler_assembly.py",
-            769,
+            770,
             "raise component_refusal: kind comes from _rules.components_differ_refusal",
         ),
         (
             "handler_assembly.py",
-            780,
+            781,
             "raise geometry_refusal: kind comes from _rules.as_built_geometry_refusal",
         ),
         (
             "handler_assembly.py",
-            956,
+            957,
             "raise refusal: kind comes from _rules.rigid_group_size_refusal",
         ),
         (
             "handler_base.py",
-            341,
+            362,
             "raise refusal: kind comes from _rules.point3d_refusal",
         ),
         (
             "handler_base.py",
-            346,
-            "raise refusal: kind comes from _rules.body_name_required_refusal",
+            445,
+            "raise refusal: kind comes from _rules.body_name_refusal",
         ),
         (
             "handler_base.py",
-            442,
+            679,
             "raise refusal: kind comes from _rules.construction_plane_name_refusal",
         ),
         (
             "handler_base.py",
-            457,
+            694,
             "raise refusal: kind comes from _rules.construction_axis_name_refusal",
         ),
         (
             "handler_base.py",
-            730,
+            967,
             "message is not a literal",
         ),
         (
             "handler_base.py",
-            771,
+            1008,
             "message is not a literal",
         ),
         (
@@ -475,12 +475,12 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_export.py",
-            358,
+            361,
             "raise target_refusal: kind comes from _rules.export_target_refusal",
         ),
         (
             "handler_export.py",
-            366,
+            369,
             "raise body_refusal: kind comes from _rules.export_body_refusal",
         ),
         (
@@ -499,8 +499,28 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
             "message is not a literal",
         ),
         (
+            "handler_primitives.py",
+            287,
+            "raise refusal: kind comes from _rules.timeline_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            296,
+            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            397,
+            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            404,
+            "raise range_refusal: kind comes from _rules.delete_index_refusal",
+        ),
+        (
             "handler_scene.py",
-            790,
+            866,
             "message is not a literal",
         ),
         (
@@ -532,26 +552,6 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
             "handler_surface.py",
             173,
             "raise cells_refusal: kind comes from _rules.keep_cells_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            287,
-            "raise refusal: kind comes from _rules.timeline_selector_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            296,
-            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            397,
-            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            404,
-            "raise range_refusal: kind comes from _rules.delete_index_refusal",
         ),
     }
 )

@@ -96,8 +96,10 @@ def test_get_object_info_of_a_body_reports_its_counts_and_box(bound_handler):
         "vertices_count": 0,
         "bounding_box": {"min": [0.0, 0.0, 0.0], "max": [10.0, 4.0, 1.0]},
         # Which component holds it: None is the root's own body, the same key
-        # get_scene_info's rows carry.
+        # get_scene_info's rows carry.  ``occurrence`` is None too, and names the
+        # placement whenever the body lives in one.
         "component": None,
+        "occurrence": None,
     }
 
 
@@ -147,6 +149,10 @@ def test_get_bounding_box_reports_the_body_it_was_asked_for(bound_handler):
         "found": True,
         "type": "body",
         "name": "Plate",
+        # The keys every other resolving read carries; both are None for a body that
+        # lives nowhere but the root.
+        "component": None,
+        "occurrence": None,
         "min": [0.0, 0.0, 0.0],
         "max": [10.0, 4.0, 1.0],
         "size": [10.0, 4.0, 1.0],
@@ -199,7 +205,16 @@ def test_get_bounding_box_of_an_empty_component_says_it_is_empty(bound_handler):
 
     out = bound_handler(design).get_bounding_box("Spare")
 
-    assert out == {"found": True, "type": "component", "name": "Spare", "empty": True}
+    # The keys every payload carries, so a caller reading one gets no KeyError on
+    # exactly the component whose contents it did not get.
+    assert out == {
+        "found": True,
+        "type": "component",
+        "name": "Spare",
+        "component": None,
+        "occurrence": None,
+        "empty": True,
+    }
 
 
 def test_get_bounding_box_of_a_name_that_is_neither_reports_found_false(
@@ -351,9 +366,24 @@ def test_list_components_names_the_root_and_each_occurrence(bound_handler):
     assert out == {
         "count": 3,
         "components": [
-            {"name": "Component1", "is_root": True},
-            {"name": "Left", "is_root": False, "is_visible": True},
-            {"name": "Right", "is_root": False, "is_visible": False},
+            {
+                "name": "Component1",
+                "occurrence": None,
+                "is_root": True,
+                "is_visible": True,
+            },
+            {
+                "name": "Left",
+                "occurrence": "Left",
+                "is_root": False,
+                "is_visible": True,
+            },
+            {
+                "name": "Right",
+                "occurrence": "Right",
+                "is_root": False,
+                "is_visible": False,
+            },
         ],
     }
 
@@ -566,6 +596,9 @@ def _nested_body_design():
     design = FakeDesign(features=1)
     occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
     occurrence.component.name = "Housing"
+    # Fusion names an occurrence after the component it places; leaving this fixture's
+    # occurrence at its old name would pin a label the modelled design never holds.
+    occurrence.name = "Housing"
     occurrence.component.bRepBodies.add(FakeBody("Nested"))
     return design
 
@@ -585,6 +618,167 @@ def test_get_scene_info_counts_the_bodies_that_live_in_components(bound_handler)
     assert out["bodies_count"] == len(out["bodies"]) == 2
     nested = next(body for body in out["bodies"] if body["name"] == "Nested")
     assert nested["component"] == "Housing"
+
+
+def _two_parts():
+    """``Base`` and ``Sopra``, each holding a body of its own called ``Body1``."""
+    design = FakeDesign(features=2, bodies=[])
+    for name, volume in (("Base", 61.92), ("Sopra", 12.4)):
+        occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+        occurrence.component.name = name
+        occurrence.name = name
+        body = FakeBody("Body1")
+        body.volume = volume
+        occurrence.component.bRepBodies.add(body)
+    return design
+
+
+def test_list_faces_names_the_component_it_resolved(bound_handler):
+    """A name is not an identity, so the reply says which component answered.
+
+    ``list_faces(body_name="Body1")`` in a design whose components each hold one
+    answered for whichever came first and told the caller nothing about it.
+    """
+    out = bound_handler(_nested_body_design()).list_faces(body_name="Housing/Nested")
+
+    assert (out["body_name"], out["component"]) == ("Nested", "Housing")
+
+
+def test_list_edges_names_the_component_it_resolved(bound_handler):
+    out = bound_handler(_nested_body_design()).list_edges(body_name="Housing/Nested")
+
+    assert (out["body_name"], out["component"]) == ("Nested", "Housing")
+
+
+def test_get_object_info_refuses_a_bare_name_two_components_share(bound_handler):
+    """The defect the qualifier replaces: a silent answer for the wrong part."""
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_two_parts()).get_object_info("Body1")
+
+    assert raised.value.error_kind == "BODY_AMBIGUOUS"
+
+
+def test_get_bounding_box_refuses_a_malformed_name_rather_than_reporting_absence(
+    bound_handler,
+):
+    """Only "no body of that name" falls back; the rest is the caller's to settle.
+
+    The component fallback catches ``RuntimeError``, and a ``Refusal`` is one, so a
+    swallowed ``INVALID_INPUT`` would answer ``found: false`` for a name the shared
+    rule exists to refuse - and mock mode answers it as a refusal.
+    """
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_nested_body_design()).get_bounding_box("/")
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+
+
+def test_get_bounding_box_keeps_name_not_found_for_an_unknown_component(bound_handler):
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_nested_body_design()).get_bounding_box("Nope/Nested")
+
+    assert raised.value.error_kind == "NAME_NOT_FOUND"
+
+
+def _twice_placed():
+    """``Housing`` placed twice: the state a component name cannot address."""
+    design = FakeDesign(features=2, bodies=[])
+    component = FakeComponent("Housing", bodies=[FakeBody("Body1")])
+    for occurrence_name in ("Housing:1", "Housing:2"):
+        occurrence = FakeOccurrence(component)
+        occurrence.name = occurrence_name
+        design.rootComponent.occurrences.add(occurrence)
+    return design
+
+
+def test_get_scene_info_names_the_occurrence_a_body_sits_in(bound_handler):
+    """The refusals send a caller here for a label it can pass back in."""
+    rows = bound_handler(_twice_placed()).get_scene_info()["bodies"]
+
+    assert [(row["component"], row["occurrence"]) for row in rows] == [
+        ("Housing", "Housing:1"),
+        ("Housing", "Housing:2"),
+    ]
+
+
+def test_set_color_names_the_body_it_painted(bound_handler):
+    """A component name resolves to its single body, so the echo would not say which."""
+    out = bound_handler(_nested_body_design()).set_color("Housing", 255, 0, 0)
+
+    assert out["body"] == "Nested"
+
+
+def test_measure_distance_takes_a_component_name_holding_one_body(bound_handler):
+    """The shorthand the other body tools get, this one gets too.
+
+    It resolved before the resolver existed, and briefly stopped while the measure
+    helpers briefly opted out of the shorthand - a regression a live call would not
+    have caught, because a refusal is still an answer.
+    """
+    manager = FakeMeasureManager(value=2.5)
+    design = _nested_body_design()
+
+    out = bound_handler(design, _measuring_app(manager)).measure_distance(
+        "Housing", "0,0,0"
+    )
+
+    assert out["distance"] == 2.5
+
+
+def test_measure_angle_keeps_a_component_refusal_that_names_its_bodies(bound_handler):
+    """A component holding two bodies must not answer "Entity not found"."""
+    design = _nested_body_design()
+    design.rootComponent.allOccurrences.item(0).component.bRepBodies.add(
+        FakeBody("Second")
+    )
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(design, _measuring_app(FakeMeasureManager())).measure_angle(
+            "Housing", "Housing"
+        )
+
+    assert raised.value.error_kind == "BODY_NOT_FOUND"
+    assert "holding 2 bodies" in str(raised.value)
+
+
+def test_a_reply_names_the_occurrence_when_the_component_is_placed_twice(
+    bound_handler,
+):
+    """The reported label has to be one the caller can pass back in."""
+    design = FakeDesign(features=2, bodies=[])
+    component = FakeComponent("Housing", bodies=[FakeBody("Body1")])
+    for occurrence_name in ("Housing:1", "Housing:2"):
+        occurrence = FakeOccurrence(component)
+        occurrence.name = occurrence_name
+        design.rootComponent.occurrences.add(occurrence)
+
+    out = bound_handler(design).list_faces(body_name="Housing:2/Body1")
+
+    assert (out["component"], out["occurrence"]) == ("Housing", "Housing:2")
+
+
+def test_get_bounding_box_still_answers_for_a_component(bound_handler):
+    """A component name is the component here, not the body shorthand.
+
+    ``get_bounding_box`` documents that a component answers with the union of its
+    bodies, so the shorthand body commands use is left out - otherwise a component
+    holding one body would come back labelled ``type: body``.
+    """
+    out = bound_handler(_nested_body_design()).get_bounding_box("Housing")
+
+    assert (out["found"], out["type"]) == (True, "component")
+
+
+def test_get_bounding_box_propagates_an_ambiguous_name(bound_handler):
+    """Its component fallback catches ``RuntimeError``, and a Refusal is one.
+
+    Swallowed, the refusal would leave the caller with ``found: false`` for a design
+    that holds the body twice - a wrong answer in place of the one they can act on.
+    """
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(_two_parts()).get_bounding_box("Body1")
+
+    assert raised.value.error_kind == "BODY_AMBIGUOUS"
 
 
 def test_get_object_info_resolves_a_body_inside_a_component(bound_handler):

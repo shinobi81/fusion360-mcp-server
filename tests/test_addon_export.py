@@ -552,13 +552,15 @@ class TestExportTargetRefusals:
 
 
 class TestNameCollision:
-    def test_a_root_body_wins_over_an_occurrence_body_with_the_same_name(
+    def test_a_root_body_and_an_occurrence_body_of_one_name_must_be_qualified(
         self, bound_handler, tmp_path
     ):
-        """``_body_by_name`` searches root bodies first; this pins that order.
+        """The bare name reaches two components, so it is refused, not guessed.
 
-        It matters for export: the root body takes the plain path, the nested one
-        the sibling-hiding path, and the caller's name is all they gave.
+        This used to pin ``_body_by_name``'s search order - the root first - which meant
+        the nested body of that name was reachable by no argument at all.  It matters
+        here because the two take different paths: the root body is exported directly,
+        the nested one with its siblings hidden.
         """
         root_body = FakeBody("Body1")
         nested = FakeBody("Body1")
@@ -567,8 +569,16 @@ class TestNameCollision:
         design = FakeDesign(features=0, bodies=[root_body])
         design.rootComponent.occurrences.add(occurrence)
         nested.assemblyContext = occurrence
+        handler = bound_handler(design)
 
-        out = bound_handler(design).export_stl("Body1", str(tmp_path / "out.stl"))
+        with pytest.raises(addon_hints.Refusal) as raised:
+            handler.export_stl("Body1", str(tmp_path / "out.stl"))
+
+        assert raised.value.error_kind == "BODY_AMBIGUOUS"
+        assert "Component1/Body1" in str(raised.value)
+        assert "Comp1/Body1" in str(raised.value)
+
+        out = handler.export_stl("Component1/Body1", str(tmp_path / "out.stl"))
 
         executed = design.exportManager.executed[0]
         assert executed.entity is root_body

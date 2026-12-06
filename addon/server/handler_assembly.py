@@ -508,7 +508,7 @@ class AssemblyCommands(_Contract):
         ]
 
         before = {
-            occ.name: (
+            self._occurrence_label(occ): (
                 occ.transform.translation.x,
                 occ.transform.translation.y,
                 occ.transform.translation.z,
@@ -543,13 +543,14 @@ class AssemblyCommands(_Contract):
         # wanted a constraint, so report the displacement instead of hiding it.
         moved = {}
         for occ in (occ1, occ2):
+            label = self._occurrence_label(occ)
             delta = [
-                round(occ.transform.translation.x - before[occ.name][0], 6),
-                round(occ.transform.translation.y - before[occ.name][1], 6),
-                round(occ.transform.translation.z - before[occ.name][2], 6),
+                round(occ.transform.translation.x - before[label][0], 6),
+                round(occ.transform.translation.y - before[label][1], 6),
+                round(occ.transform.translation.z - before[label][2], 6),
             ]
             if any(abs(v) > 1e-6 for v in delta):
-                moved[occ.name] = delta
+                moved[label] = delta
 
         motion = joint.jointMotion
         directions = {}

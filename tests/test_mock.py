@@ -241,7 +241,9 @@ class TestMockFeatures:
 class TestMockBodyOps:
     def test_move_body(self):
         result = mock_command("move_body", {"body_name": "B1", "x": 5, "z": 3})
-        assert result["body_name"] == "B1"
+        # The add-in's keys, so a rehearsal reads the same reply shape.
+        assert result["body"] == "B1"
+        assert result["feature_name"] == "Move1"
         assert result["translation"] == [5, 0, 3]
 
     def test_export_stl(self):
@@ -419,9 +421,15 @@ class TestMockAssembly:
         assert "joint_name" in result
 
     def test_list_components(self):
+        """The add-in's row shape, including the qualifier its refusals point at."""
         result = mock_command("list_components")
-        assert "components" in result
-        assert len(result["components"]) > 0
+
+        assert result["count"] == len(result["components"])
+        assert [row["occurrence"] for row in result["components"]] == [
+            None,
+            "SubComponent1:1",
+        ]
+        assert [row["is_root"] for row in result["components"]] == [True, False]
 
 
 class TestMockExport:
@@ -908,7 +916,11 @@ class TestMockInspection:
                 "body_name": "Bracket",
             },
         )
+        # Both sides name the body they answered about: a component name resolves to
+        # its single body, so the numbers are otherwise about a body nobody named.
         assert result["body_name"] == "Bracket"
+        assert result["component"] is None
+        assert result["occurrence"] is None
         assert "mass" in result
         assert "volume" in result
         assert "area" in result

@@ -223,9 +223,18 @@ MOCK_DIVERGENCES: dict[str, str] = {
         "without a name and a fabricated folder for one with - real mode knows whether "
         "the document was already saved"
     ),
+    "mock_object_info_shape": (
+        "mock answers counts as faces/edges/vertices where the add-in answers "
+        "faces_count/edges_count/vertices_count with volume, area and material too, "
+        "it sends no is_visible, and it answers type 'BRepBody' where the add-in "
+        "answers 'body' or 'sketch' - mock has no body to measure, so it reports the "
+        "shape of a mock body rather than invent numbers for keys it cannot fill"
+    ),
     "no_design_model": (
         "mock has no design, body, face or setup, so a name it is handed is echoed "
-        "rather than resolved - a name that exists nowhere still answers ok"
+        "rather than resolved - a name that exists nowhere still answers ok, and a "
+        "bare name several components share answers ok where the add-in refuses it "
+        "as BODY_AMBIGUOUS (that takes the live bodies to see)"
     ),
 }
 
@@ -931,6 +940,47 @@ def body_name_required_refusal(params: Mapping[str, Any]) -> _hints.Refusal | No
         "A body name is required",
         hints=("Pass a body name; get_scene_info lists the bodies in this design.",),
     )
+
+
+def body_name_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a body name that cannot name anything earns, or None.
+
+    ``handler_base._resolve_body`` accepts ``"Component/Body"`` as well as a bare name,
+    and a qualifier with an empty half (``"/Body1"``, ``"Sopra/"``, ``"/"``) names no
+    component or no body whatever the design holds.  That is judged from the parameter
+    alone, so it is refused here and mock mode - which has no bodies to look up -
+    answers the same sentence instead of echoing a success.
+
+    A whitespace-only name is the empty name: it is what a caller sends when a template
+    left the field unset; it reads as a missing argument, not a malformed one.
+    """
+    if refusal := body_name_required_refusal(params):
+        return refusal
+    raw = params.get("body_name")
+    if not isinstance(raw, str):
+        # ``str(int)`` would reach the resolver as a name nothing has; Fusion was
+        # never handed it, so the refusal says what was wrong instead.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"body_name must be a string, not {type(raw).__name__}",
+            hints=(
+                "Pass a body name; get_scene_info lists the bodies in this design.",
+            ),
+        )
+    if not raw.strip():
+        return body_name_required_refusal({"body_name": ""})
+    if raw.startswith("/") or raw.endswith("/"):
+        # Only the ends: ``A//B`` may be a body's real name, and the resolver tries
+        # the whole string first, so refusing a doubled separator would lock it out.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Body name '{raw}' does not name a body: it starts or ends with '/'",
+            hints=(
+                "Qualify it as 'Component/Body', with both halves filled in.",
+                "A bare body name works when no other component shares it.",
+            ),
+        )
+    return None
 
 
 def point3d_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:

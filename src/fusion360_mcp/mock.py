@@ -25,7 +25,7 @@ from ._rules import (
     CAM_STOCK_MODES,
     DEFAULT_PROGRAM_NUMBER,
     as_built_geometry_refusal,
-    body_name_required_refusal,
+    body_name_refusal,
     cam_geometry_refusal,
     cam_library_tool_refusal,
     cam_program_number_refusal,
@@ -232,9 +232,16 @@ def _get_scene_info(_p: dict) -> dict:
 
 
 def _get_object_info(p: dict) -> dict:
+    if refused := _body_name_error(p, "name"):
+        return refused
     name = p.get("name", "Unknown")
     return {
+        "found": True,
         "name": name,
+        # No design model: which component holds the body is what mock cannot know, and
+        # the count keys below are the mock's own shape (``MOCK_DIVERGENCES``).
+        "component": None,
+        "occurrence": None,
         "type": "BRepBody",
         "faces": 6,
         "edges": 12,
@@ -273,6 +280,10 @@ def _list_edges(p: dict) -> dict:
     limit = 200 if requested is None else max(1, int(requested))
     return {
         "body_name": p.get("body_name") or "Body1",
+        # The key real mode sends.  None, not a guess: mock has no design model, so
+        # which component a name resolved to is exactly what it cannot know.
+        "component": None,
+        "occurrence": None,
         "count": len(edges),
         "truncated": len(edges) > limit,
         "edges": edges[:limit],
@@ -309,6 +320,8 @@ def _list_faces(p: dict) -> dict:
     limit = 200 if requested is None else max(1, int(requested))
     return {
         "body_name": p.get("body_name") or "Body1",
+        "component": None,
+        "occurrence": None,
         "count": len(faces),
         "truncated": len(faces) > limit,
         "faces": faces[:limit],
@@ -316,11 +329,15 @@ def _list_faces(p: dict) -> dict:
 
 
 def _get_bounding_box(p: dict) -> dict:
+    if refused := _body_name_error(p, "name"):
+        return refused
     name = p.get("name", "Unknown")
     return {
         "found": True,
         "type": "body",
         "name": name,
+        "component": None,
+        "occurrence": None,
         "min": [0.0, 0.0, 0.0],
         "max": [50.0, 30.0, 15.0],
         "size": [50.0, 30.0, 15.0],
@@ -382,16 +399,17 @@ def _draw_line(p: dict) -> dict:
     }
 
 
-def _body_name_required_error(p: dict, field: str = "body_name") -> dict | None:
-    """The add-in's refusal of a body lookup with no name, or None.
+def _body_name_error(p: dict, field: str = "body_name") -> dict | None:
+    """The add-in's refusal of a body lookup's name, or None.
 
-    ``handler_base._body_by_name`` refuses an empty name before Fusion is asked, and
-    ``body_name_required_refusal`` is that same check, so mock mode answers it instead
-    of reporting work a body-less lookup cannot do.  ``field`` names the tool parameter
+    ``handler_base._resolve_body`` refuses a name that cannot name anything - an empty
+    one, or a qualifier with an empty half - before Fusion is asked, and
+    ``body_name_refusal`` is that same check, so mock mode answers it instead of
+    reporting work a nameless lookup cannot do.  ``field`` names the tool parameter
     the handler passes in; the validator's own key is always ``body_name``, because the
     refusal's sentence is the same whichever parameter was short.
     """
-    refusal = body_name_required_refusal({"body_name": p.get(field)})
+    refusal = body_name_refusal({"body_name": p.get(field)})
     return None if refusal is None else _refusal_error(refusal)
 
 
@@ -408,7 +426,7 @@ def _target_body_error(p: dict) -> dict | None:
     if refusal is not None:
         return _refusal_error(refusal)
     if p.get("target_body") == "":
-        return _body_name_required_error(p, "target_body")
+        return _body_name_error(p, "target_body")
     return None
 
 
@@ -540,7 +558,7 @@ def _mirror(p: dict) -> dict:
 
 
 def _rename_body(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "renamed": True,
@@ -550,16 +568,19 @@ def _rename_body(p: dict) -> dict:
 
 
 def _move_body(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
-        "body_name": p.get("body_name", "Body1"),
+        # The add-in's keys.  The name is echoed because mock resolves no bodies
+        # (``MOCK_DIVERGENCES["no_design_model"]``), not because the shape differs.
+        "feature_name": "Move1",
+        "body": p.get("body_name", "Body1"),
         "translation": [p.get("x", 0), p.get("y", 0), p.get("z", 0)],
     }
 
 
 def _export_stl(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     name = p.get("body_name", "Body1")
     path = p.get("file_path", f"~/Desktop/{name}.stl")
@@ -569,7 +590,7 @@ def _export_stl(p: dict) -> dict:
 def _boolean_operation(p: dict) -> dict:
     # Both names go straight into ``_body_by_name``, target first as the handler does.
     for field in ("target_body", "tool_body"):
-        refused = _body_name_required_error(p, field)
+        refused = _body_name_error(p, field)
         if refused is not None:
             return refused
     return {
@@ -746,7 +767,7 @@ def _create_hole(p: dict) -> dict:
 
 
 def _rectangular_pattern(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     # The handler answers `feature_name`, `x_count` and `y_count` - not the body name or
     # a body count it never computes, which an agent would read back as a fact.
@@ -758,7 +779,7 @@ def _rectangular_pattern(p: dict) -> dict:
 
 
 def _circular_pattern(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     # "z" mirrors circular_pattern's own default in handler_features.
     axis_refusal = construction_axis_name_refusal(p.get("axis", "z"))
@@ -835,19 +856,34 @@ def _set_joint_value(p: dict) -> dict:
 
 
 def _list_components(_p: dict) -> dict:
-    return {
-        "components": [
-            {"name": "RootComponent", "bodies": ["Body1"]},
-            {"name": "SubComponent1", "bodies": []},
-        ],
-    }
+    """The add-in's rows, without its design: names come from the mock scene.
+
+    ``occurrence`` is the qualifier a component placed twice needs, so it is modelled
+    here even though mock resolves no bodies - the refusal that sends a caller to this
+    call has to name something this call reports.
+    """
+    components = [
+        {
+            "name": "RootComponent",
+            "occurrence": None,
+            "is_root": True,
+            "is_visible": True,
+        },
+        {
+            "name": "SubComponent1",
+            "occurrence": "SubComponent1:1",
+            "is_root": False,
+            "is_visible": True,
+        },
+    ]
+    return {"components": components, "count": len(components)}
 
 
 # ── export tools ──────────────────────────────────────────────────────
 
 
 def _export_step(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     name = p.get("body_name", "Body1")
     path = p.get("file_path", f"~/Desktop/{name}.step")
@@ -1165,7 +1201,7 @@ def _create_construction_plane(p: dict) -> dict:
         # The tangent branches name a body, and `_body_by_name` refuses an empty name
         # before Fusion is asked - and *before* the plane is resolved, which is the
         # handler's order too.  The same split the axis makes for its body branches.
-        refused = _body_name_required_error(p)
+        refused = _body_name_error(p)
         if refused is not None:
             return refused
     # Only the names the chosen branch resolves, in the handler's order: an unset one
@@ -1223,7 +1259,7 @@ def _create_construction_axis(p: dict) -> dict:
         return _refusal_error(refusal)
     if p.get("method") in ("edge", "perpendicular_at_point"):
         # The branches that name a body: the other two build from points or planes.
-        refused = _body_name_required_error(p)
+        refused = _body_name_error(p)
         if refused is not None:
             return refused
     # The handler's keys: `created`, the axis `name`, and the `method` it built from.
@@ -1290,7 +1326,7 @@ def _extend_curve(p: dict) -> dict:
 
 
 def _create_thread(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     is_internal = p.get("is_internal", False)
     requested_class = p.get("thread_class")
@@ -1319,7 +1355,7 @@ def _create_thread(p: dict) -> dict:
 
 
 def _draft_faces(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Body1"),
@@ -1330,7 +1366,7 @@ def _draft_faces(p: dict) -> dict:
 
 def _split_body(p: dict) -> dict:
     # ``splitting_body`` is guarded in the handler: empty means "cut with a plane".
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Body1"),
@@ -1339,7 +1375,7 @@ def _split_body(p: dict) -> dict:
 
 
 def _split_face(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Body1"),
@@ -1348,7 +1384,7 @@ def _split_face(p: dict) -> dict:
 
 
 def _offset_faces(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Body1"),
@@ -1357,7 +1393,7 @@ def _offset_faces(p: dict) -> dict:
 
 
 def _scale_body(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Body1"),
@@ -1452,11 +1488,12 @@ def _measure_angle(p: dict) -> dict:
 
 
 def _get_physical_properties(p: dict) -> dict:
-    refusal = body_name_required_refusal(p)
-    if refusal is not None:
-        return _refusal_error(refusal)
+    if refused := _body_name_error(p):
+        return refused
     return {
         "body_name": p.get("body_name", "Body1"),
+        "component": None,
+        "occurrence": None,
         "mass": 0.785,
         "volume": 1.0,
         "area": 6.0,
@@ -1510,7 +1547,7 @@ def _create_ucs(p: dict) -> dict:
 
 
 def _set_color(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     r, g, b = p.get("red", 255), p.get("green", 0), p.get("blue", 0)
     alpha = round(p.get("opacity", 1.0) * 255)
@@ -1529,7 +1566,7 @@ def _set_appearance(p: dict) -> dict:
     # A component name is resolved by ``_component_by_name``, not this lookup, so only
     # the two body-shaped targets are judged here.
     body_target = p.get("target_type", "body") in ("body", "face")
-    if body_target and (refused := _body_name_required_error(p, "target_name")):
+    if body_target and (refused := _body_name_error(p, "target_name")):
         return refused
     return {
         "target_name": p.get("target_name", "Body1"),
@@ -1542,7 +1579,7 @@ def _set_appearance(p: dict) -> dict:
 
 
 def _project_geometry(p: dict) -> dict:
-    if refused := _body_name_required_error(p, "source_name"):
+    if refused := _body_name_error(p, "source_name"):
         return refused
     return {
         "sketch": p.get("sketch_name", "Sketch1"),
@@ -1786,7 +1823,7 @@ def _patch_surface(p: dict) -> dict:
 def _stitch_surfaces(p: dict) -> dict:
     # Every name is looked up, so one empty entry refuses the call.
     for name in p.get("body_names") or []:
-        if refused := _body_name_required_error({"body_name": name}):
+        if refused := _body_name_error({"body_name": name}):
             return refused
     return {
         "body_names": p.get("body_names", []),
@@ -1796,7 +1833,7 @@ def _stitch_surfaces(p: dict) -> dict:
 
 
 def _thicken_surface(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "Surface1"),
@@ -1807,7 +1844,7 @@ def _thicken_surface(p: dict) -> dict:
 
 def _ruled_surface(p: dict) -> dict:
     # The body is looked up before the rule_type is judged, so that refusal wins.
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     # The handler refuses an unknown rule_type; a mock that echoed it with ok:true
     # would let an agent rehearse a call Fusion rejects (mock.py's own rule).
@@ -1828,7 +1865,7 @@ def _ruled_surface(p: dict) -> dict:
 def _trim_surface(p: dict) -> dict:
     # The handler looks the body up before it judges the tool, so an empty name
     # refuses here too; the tool choice and the cell selector are parameter-only.
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     if tool_refusal := surface_tool_refusal(
         {"tool_name": p.get("tool_name"), "tool_plane": p.get("tool_plane")}
@@ -1849,7 +1886,7 @@ def _trim_surface(p: dict) -> dict:
 
 
 def _create_flange(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "SheetBody1"),
@@ -1860,7 +1897,7 @@ def _create_flange(p: dict) -> dict:
 
 
 def _create_bend(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "SheetBody1"),
@@ -1872,7 +1909,7 @@ def _create_bend(p: dict) -> dict:
 
 
 def _flat_pattern(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "SheetBody1"),
@@ -1881,7 +1918,7 @@ def _flat_pattern(p: dict) -> dict:
 
 
 def _unfold(p: dict) -> dict:
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     return {
         "body_name": p.get("body_name", "SheetBody1"),
@@ -1906,7 +1943,7 @@ def _cam_create_setup(p: dict) -> dict:
     if stock_refusal := cam_stock_mode_refusal(p):
         return _refusal_error(stock_refusal)
     # The body is looked up before the operation type is mapped, so that wins.
-    if refused := _body_name_required_error(p):
+    if refused := _body_name_error(p):
         return refused
     # The handler maps the string onto adsk.cam.OperationTypes and refuses
     # anything it does not know, before an operation object exists.  Echoing an
