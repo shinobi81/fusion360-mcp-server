@@ -341,33 +341,176 @@ class HandlerBase:
             raise refusal
         return adsk.core.Point3D.create(*values)
 
-    def _body_by_name(self, name: str | None):
-        if refusal := _rules.body_name_required_refusal({"body_name": name}):
-            raise refusal
-        root = self._root()
-        # Search root bodies first
-        for i in range(root.bRepBodies.count):
-            b = root.bRepBodies.item(i)
-            if b.name == name:
-                return b
-        # Search bodies inside components via occurrence proxies (assembly design)
-        # Returns proxy body in root coordinate space for correct boolean ops
-        for occ in root.allOccurrences:
-            for i in range(occ.bRepBodies.count):
-                b = occ.bRepBodies.item(i)
-                if b.name == name:
-                    return b
-        raise RuntimeError(f"Body '{name}' not found")
+    def _body_area(self) -> list[tuple[Any, str | None, str | None]]:
+        """Every body in the design, in the order the resolver walks it.
 
-    def _body_or_index(self, body_name: str | None, body_index: int):
-        """The body named, or the one at ``body_index`` when no name was given.
+        ``(body, component name, occurrence name)``, the root's own first.  A root body
+        carries ``None`` for both labels: it belongs to no occurrence, and that ``None``
+        is the ``component`` every read has always reported for one.  The occurrences'
+        bodies are their *proxies*, in root coordinate space, which is what a boolean
+        operation needs.  ``body_index`` counts along this list, so an index reaches a
+        body in an assembly design - where ``rootComponent.bRepBodies`` is empty.
+        """
+        root = self._root()
+        entries: list[tuple[Any, str | None, str | None]] = [
+            (root.bRepBodies.item(i), None, None) for i in range(root.bRepBodies.count)
+        ]
+        for occ in root.allOccurrences:
+            entries.extend(
+                (occ.bRepBodies.item(i), occ.component.name, occ.name)
+                for i in range(occ.bRepBodies.count)
+            )
+        return entries
+
+    def _component_entries(self, label: str):
+        """The bodies a component or occurrence name reaches, or ``None`` for no name.
+
+        ``None`` - nobody answers to that name - is a different refusal from a component
+        that exists and holds nothing, which is an empty list.  An occurrence name wins
+        over a component name, because a component placed twice answers to one name
+        twice while its occurrences are told apart by name.
+        """
+        root = self._root()
+        area = self._body_area()
+        if label == root.name:
+            return [entry for entry in area if entry[1] is None]
+        by_occurrence = [entry for entry in area if entry[2] == label]
+        if by_occurrence:
+            return by_occurrence
+        by_component = [entry for entry in area if entry[1] == label]
+        if by_component:
+            return by_component
+        if any(occ.component.name == label for occ in root.allOccurrences):
+            return []
+        return None
+
+    def _resolve_body(self, name: str | None):
+        """The body a name reaches, and the component that holds it (``None``: root).
+
+        A name is not an identity.  Fusion lets every component's first body be
+        ``Body1``; measured on 2706.1.17, a design with three components holding one
+        each answered every by-name call with ``Base``'s and made the other two
+        unreachable, silently.  So the whole string is tried first - Fusion does not
+        forbid ``/`` in a body name, and ``A/B`` must stay reachable - then
+        ``Component/Body`` or ``Occurrence/Body``, then a component name that holds
+        exactly one body.  A name several components share is refused with every
+        candidate: a caller that meant one part must learn which one it got.
+        """
+        if refusal := _rules.body_name_refusal({"body_name": name}):
+            raise refusal
+        name = name or ""
+        exact = [entry for entry in self._body_area() if entry[0].name == name]
+        if exact:
+            return self._one_body(name, exact)
+        qualifier, separator, wanted = name.partition("/")
+        if separator:
+            return self._qualified_body(qualifier.strip(), wanted.strip(), name)
+        entries = self._component_entries(name)
+        if entries is not None and len(entries) == 1:
+            return entries[0][0], entries[0][1]
+        if entries:
+            held = ", ".join(sorted({entry[0].name for entry in entries}))
+            raise _hints.Refusal(
+                "BODY_NOT_FOUND",
+                f"'{name}' is a component holding {len(entries)} bodies: {held}",
+                hints=(
+                    f"Qualify one of them as '{name}/<body>'.",
+                    "get_scene_info lists every body with the component that holds it.",
+                ),
+            )
+        raise _hints.Refusal(
+            "BODY_NOT_FOUND",
+            f"Body '{name}' not found",
+            hints=(
+                "get_scene_info lists every body with the component that holds it.",
+                "Qualify it as 'Component/Body' when several components share a name.",
+            ),
+        )
+
+    def _qualified_body(self, qualifier: str, wanted: str, name: str):
+        """The body *wanted* inside the component or occurrence named *qualifier*."""
+        entries = self._component_entries(qualifier)
+        if entries is None:
+            raise _hints.Refusal(
+                "NAME_NOT_FOUND",
+                f"Component '{qualifier}' not found",
+                hints=(
+                    "list_components names every component and occurrence.",
+                    "A component placed twice is qualified by its occurrence name.",
+                ),
+            )
+        matches = [entry for entry in entries if entry[0].name == wanted]
+        if matches:
+            return self._one_body(name, matches)
+        held_names = sorted({entry[0].name for entry in entries})
+        qualified = ", ".join(f"{qualifier}/{held_name}" for held_name in held_names)
+        holds = f": {', '.join(held_names)}" if held_names else ""
+        raise _hints.Refusal(
+            "BODY_NOT_FOUND",
+            f"Component '{qualifier}' holds no body named '{wanted}'{holds}",
+            hints=(
+                (f"Ask for one of: {qualified}",)
+                if held_names
+                else ("This component holds no bodies.",)
+            ),
+        )
+
+    def _one_body(self, name: str, matches: list):
+        """The body among *matches*, or a refusal naming every qualified candidate.
+
+        More than one body of the name *inside one component* is not ambiguity this can
+        settle: Fusion allows it, ``export_stl`` documents that a component holding two
+        ``Body1`` still exports one, and no syntax says which - so the first is
+        taken, the way it always was.  Matches that span components are the defect,
+        and those are refused because the caller can qualify and has to.
+        """
+        holders = {(entry[1], entry[2]) for entry in matches}
+        if len(holders) == 1:
+            return matches[0][0], matches[0][1]
+        root_name = self._root().name
+        candidates = [
+            f"{entry[2] or entry[1] or root_name}/{entry[0].name}" for entry in matches
+        ]
+        raise _hints.Refusal(
+            "BODY_AMBIGUOUS",
+            f"Body '{name}' is held by {len(matches)} components: "
+            f"{', '.join(candidates)}",
+            hints=(
+                f"Qualify it: {candidates[0]}",
+                "list_components names every component and occurrence.",
+            ),
+        )
+
+    def _body_by_name(self, name: str | None):
+        return self._resolve_body(name)[0]
+
+    def _body_and_component(self, body_name: str | None, body_index: int):
+        """The body a selector names, and the component that holds it (``None``: root).
 
         Six selectors take ``body_name``/``body_index`` in preference order; the
-        truthiness test keeps "" meaning "use the index".
+        truthiness test keeps "" meaning "use the index".  The index counts along the
+        resolver's walk - the root's bodies, then every occurrence's - because
+        ``rootComponent.bRepBodies`` is empty in an assembly design, so the old index
+        reached nothing there at all.
         """
         if body_name:
-            return self._body_by_name(body_name)
-        return self._root().bRepBodies.item(body_index)
+            return self._resolve_body(body_name)
+        area = self._body_area()
+        index = 0 if body_index is None else int(body_index)
+        if not 0 <= index < len(area):
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"body_index {index} is out of range: this design holds "
+                f"{len(area)} bodies",
+                hints=(
+                    "get_scene_info lists every body with the component that holds it.",
+                    "A body name survives a rebuild; a body_index does not.",
+                ),
+            )
+        return area[index][0], area[index][1]
+
+    def _body_or_index(self, body_name: str | None, body_index: int):
+        return self._body_and_component(body_name, body_index)[0]
 
     @staticmethod
     def _surface_type_name(surface_type):

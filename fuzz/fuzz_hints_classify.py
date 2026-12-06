@@ -11,6 +11,7 @@ from ._common import decode
 KNOWN_KINDS = frozenset(
     {
         "AXIS_OUT_OF_PLANE",
+        "BODY_AMBIGUOUS",
         "BODY_NOT_FOUND",
         "BOOLEAN_NO_OP",
         "DESIGN_TYPE_MISMATCH",

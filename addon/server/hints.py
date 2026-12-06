@@ -618,6 +618,7 @@ _RULES: list[tuple[str, str, list[str]]] = [
 _KNOWN_KINDS: frozenset[str] = frozenset(
     {
         "AXIS_OUT_OF_PLANE",
+        "BODY_AMBIGUOUS",
         "BODY_NOT_FOUND",
         "BOOLEAN_NO_OP",
         "DESIGN_TYPE_MISMATCH",

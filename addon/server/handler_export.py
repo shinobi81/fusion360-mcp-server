@@ -49,8 +49,11 @@ class ExportCommands(_Contract):
         body = self._body_by_name(body_name)
 
         if file_path is None:
+            # The body's own name, not the argument: a qualified name carries the
+            # separator, and 'Sopra/Body1.stl' would write into a directory called
+            # 'Sopra' under the Desktop.
             desktop = os.path.join(os.path.expanduser("~"), "Desktop")
-            file_path = os.path.join(desktop, f"{body_name}.{kind}")
+            file_path = os.path.join(desktop, f"{body.name}.{kind}")
 
         # A bare filename has no directory to make, and os.makedirs("") raises.
         parent = os.path.dirname(file_path)
@@ -69,7 +72,7 @@ class ExportCommands(_Contract):
             written = component.bRepBodies.count
             report = {
                 "exported": True,
-                "body": body_name,
+                "body": body.name,
                 "file_path": file_path,
                 "scope": "component",
                 "component": component.name,
@@ -94,7 +97,7 @@ class ExportCommands(_Contract):
 
         if occurrence is None:
             export_mgr.execute(options_for(body))
-            return {"exported": True, "body": body_name, "file_path": file_path}
+            return {"exported": True, "body": body.name, "file_path": file_path}
 
         # The body lives in a component occurrence: hide its siblings so the
         # export contains only this one.  Identified by entityToken, not name,
@@ -113,7 +116,7 @@ class ExportCommands(_Contract):
             for sibling in hidden:
                 sibling.isVisible = True
 
-        return {"exported": True, "body": body_name, "file_path": file_path}
+        return {"exported": True, "body": body.name, "file_path": file_path}
 
     def export_stl(self, body_name: str, file_path: str | None = None):
         return self._export_body("stl", body_name, file_path)

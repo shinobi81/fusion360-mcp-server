@@ -405,27 +405,27 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_base.py",
-            346,
-            "raise refusal: kind comes from _rules.body_name_required_refusal",
+            400,
+            "raise refusal: kind comes from _rules.body_name_refusal",
         ),
         (
             "handler_base.py",
-            442,
+            585,
             "raise refusal: kind comes from _rules.construction_plane_name_refusal",
         ),
         (
             "handler_base.py",
-            457,
+            600,
             "raise refusal: kind comes from _rules.construction_axis_name_refusal",
         ),
         (
             "handler_base.py",
-            730,
+            873,
             "message is not a literal",
         ),
         (
             "handler_base.py",
-            771,
+            914,
             "message is not a literal",
         ),
         (
@@ -475,12 +475,12 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_export.py",
-            358,
+            361,
             "raise target_refusal: kind comes from _rules.export_target_refusal",
         ),
         (
             "handler_export.py",
-            366,
+            369,
             "raise body_refusal: kind comes from _rules.export_body_refusal",
         ),
         (
@@ -499,8 +499,28 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
             "message is not a literal",
         ),
         (
+            "handler_primitives.py",
+            287,
+            "raise refusal: kind comes from _rules.timeline_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            296,
+            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            397,
+            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
+        ),
+        (
+            "handler_primitives.py",
+            404,
+            "raise range_refusal: kind comes from _rules.delete_index_refusal",
+        ),
+        (
             "handler_scene.py",
-            790,
+            800,
             "message is not a literal",
         ),
         (
@@ -532,26 +552,6 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
             "handler_surface.py",
             173,
             "raise cells_refusal: kind comes from _rules.keep_cells_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            287,
-            "raise refusal: kind comes from _rules.timeline_selector_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            296,
-            "raise range_refusal: kind comes from _rules.timeline_position_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            397,
-            "raise selector_refusal: kind comes from _rules.delete_selector_refusal",
-        ),
-        (
-            "handler_primitives.py",
-            404,
-            "raise range_refusal: kind comes from _rules.delete_index_refusal",
         ),
     }
 )
