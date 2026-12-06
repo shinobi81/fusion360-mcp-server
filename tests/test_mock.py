@@ -1173,7 +1173,7 @@ class TestMockSurfaceOps:
         assert result["direction"] == "symmetric"
         assert "result_body" in result
 
-    def test_an_unknown_thicken_direction_is_refused_like_the_handler(self):
+    def test_an_unknown_thicken_direction_is_refused(self):
         """Mock mode must not answer one-sided for a direction it cannot read.
 
         The handler reads ``symmetric`` by equality, so an unread value builds on one

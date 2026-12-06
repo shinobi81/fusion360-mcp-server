@@ -1851,8 +1851,9 @@ def _stitch_surfaces(p: dict) -> dict:
 def _thicken_surface(p: dict) -> dict:
     if refused := _body_name_error(p):
         return refused
-    # Judged after the body lookup, in the handler's order: a name Fusion is never
-    # shown wins over the direction, so the mock refuses the same call the same way.
+    # Judged after the name check, which is the order the handler's body lookup gives
+    # it: a name the mock cannot answer for wins over the direction.  (Only the shape
+    # is judged here - a name Fusion would refuse is `BODY_NOT_FOUND` in real mode.)
     direction = p.get("direction", "symmetric")
     refusal = thicken_direction_refusal(direction)
     if refusal is not None:

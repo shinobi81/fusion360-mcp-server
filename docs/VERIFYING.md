@@ -397,7 +397,7 @@ stitch_surfaces OK    deltas: body_count 3 → 2 (Δ-1), mass_g Δ+0.000
 each side of the sheet, so the wall is centred there. Read the volume, not the thickness
 you asked for. The same patch with `direction: positive`, on its own fresh document, gave
 the identical `volume 1.800` and `mass_g Δ+14.130` in a box from `z 4.999` to `5.201`:
-one side, and the same wall.
+one side, and the same wall (`negative` answered the same, in the same box).
 
 That equality is the fix and not Fusion's arithmetic. `isSymmetric` builds **four** times
 the thickness it is handed — measured on 2707.1.23 at 0.2 → 0.80, 0.33 → 1.32 and
@@ -407,9 +407,12 @@ the argument. So `thicken_surface` hands Fusion a quarter of it in symmetric mod
 Before that, the same call answered `volume 7.200` on a solid whose own `area` was
 `27.6`: four times the wall asked for.
 
-A body's box reads past its geometry — the extruded 4×3×2 one reads
-`max [4.001, 3.001, 2.001]`, and this 0.200 cm wall reads `4.899–5.101` — so a box's last
-0.001 is rounding, not geometry. The volume is the measurement.
+A body's box reads 0.001 cm per side past its geometry *in the deltas*, which snapshot a
+padded range: this 0.200 cm wall reads `4.899–5.101` there, the extruded 4×3×2 one reads
+`max [4.001, 3.001, 2.001]`, and a 4×3×2 `create_box` reads `max [2.001, 1.501, 1.001]`.
+`get_bounding_box` answers the geometry itself — `4.900–5.100`, `max [4.0, 3.0, 2.0]` and
+`max [2.0, 1.5, 1.0]` for those three, measured on 2707.1.23 — so a deltas box's last
+0.001 is the snapshot, not the wall. Read the volume.
 
 ## Family: sheet metal
 

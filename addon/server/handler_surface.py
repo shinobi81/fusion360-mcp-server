@@ -75,13 +75,14 @@ class SurfaceCommands(_Contract):
     ):
         """``ThickenFeatures.createInput``: four of its five arguments, and a quarter.
 
-        The signature is ``Features/ThickenFeatures.h:60-65``:
-        ``createInput(inputFaces, thickness, isSymmetric, operation,
+        The signature is declared at ``Features/ThickenFeatures.h:65``, documented from
+        ``:54``: ``createInput(inputFaces, thickness, isSymmetric, operation,
         isChainSelection)``.  The fifth - every tangentially connected face included -
-        defaults to true, so this call site passes four.  ``ThickenFeatureInput`` has
-        no member that picks a side: ``thickenType`` chooses a ``Sharp`` or ``Rounded``
-        wall, so ``positive`` and ``negative`` reach the same one-sided thicken,
-        measured identical on 2707.1.23.
+        defaults to true, so this call site passes four.  ``ThickenFeatureInput``
+        (``Features/ThickenFeatureInput.h``) has no member that picks a side:
+        ``thickenType`` chooses a ``Sharp`` or a ``Rounded`` wall, so ``positive`` and
+        ``negative`` reach the same one-sided thicken - measured identical on
+        2707.1.23, both `volume 1.800` in a box from `z 5.000` to `5.200`.
 
         ``isSymmetric=True`` builds **four** times the thickness it is handed, two on
         each side of the sheet: measured on 2707.1.23 on a planar patch (0.2 -> 0.80,

@@ -1153,7 +1153,7 @@ def thicken_direction_refusal(direction: str) -> _hints.Refusal | None:
     wrong geometry this tool's quarter exists to remove, off by a side instead of by a
     factor.
     """
-    if direction in ("symmetric", "positive", "negative"):
+    if direction in ("positive", "negative", "symmetric"):
         return None
     return _hints.Refusal(
         "INVALID_INPUT",

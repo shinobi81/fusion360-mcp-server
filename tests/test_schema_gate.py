@@ -54,7 +54,7 @@ CASES = [
     (
         "thicken_surface",
         {"body_name": "Surf1", "thickness": 0.2, "direction": "both"},
-        "direction",
+        "Unknown direction",
     ),
     # ``create_bend`` judged its own ``line_position`` until this task; the enum is
     # what refuses a position outside start/center/end now.
@@ -254,6 +254,9 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
         ("fillet", "edge_selection", EDGE_SELECTIONS),
         ("chamfer", "edge_selection", EDGE_SELECTIONS),
         ("export", "format", EXPORT_FORMATS),
+        # ``thicken_surface``'s refusal and its enum are one list in the same order, so
+        # a value added to one and not the other fails here rather than at a caller.
+        ("thicken_surface", "direction", ("positive", "negative", "symmetric")),
         # The guards restored for a direct-wire caller: the add-in refuses these
         # too, so deleting the enum would reopen the hole rather than move it.
         ("draw_circles", "axis", ("x", "y")),

@@ -460,7 +460,7 @@ minor 1 at (50,0,0)
 | ---- | ---- | ---- | ---- |
 | `patch_surface` | ✅ created a surface body, body_count +1 (#157) | 2706.1.17 | Create a patch surface from a sketch profile. `continuity` applies to B-Rep edge boundaries and is ignored for sketch curves, which is this tool's only accepted boundary |
 | `stitch_surfaces` | ✅ stitched a patch with the surface ruled off its edge | 2706.1.17 | Stitch surface bodies into one |
-| `thicken_surface` | ✅ thickened the stitched surface by 0.2 cm (#164)<br>✅ symmetric thicken of a 3×3 patch by 0.2 cm built a 0.2 cm slab — `volume 1.800` over the sheet's `area 9.0`, box centred on the sheet; `positive` built the same volume on one side (#219 — on 2707.1.23) | 2707.1.23 | Thicken a surface into a solid. `thickness` is the solid's: `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side |
+| `thicken_surface` | ✅ thickened the stitched surface into a solid body (#164)<br>✅ symmetric thicken of a 3×3 patch by 0.2 cm built a 0.2 cm slab — `volume 1.800` over the sheet's `area 9.0`, box centred on the sheet; `positive` and `negative` built the same volume on one side (#219 — on 2707.1.23) | 2707.1.23 | Thicken a surface into a solid. `thickness` is the solid's: `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side |
 | `ruled_surface` | ✅ ruled 1 cm off a patch's edge | 2706.1.17 | Ruled surface from a **free** edge — a sheet body's boundary. A solid's edge is shared by two faces and Fusion refuses it (`invalid free edge`); patch or stitch to a surface body first |
 | `trim_surface` | ✅ trimmed a surface with a plane and shrank the bbox (#157) | 2706.1.17 | Trim a surface with a body or a base plane. `keep_cells` lists the cells that survive; every other cell is removed. Fusion offers no side to name - a trimmed patch's cells all report a zero centroid - so the indices are the caller's choice, and the refusal reports how many there are |
 
@@ -480,9 +480,11 @@ unrecorded)
 both directions. `symmetric` built a slab `get_scene_info` read as `volume 1.800` over
 the sheet's `area 9.0` (a 3×3×0.2 one) in a box from `z 4.899` to `5.101`, centred on
 the sheet at 5; `positive` answered the same `volume 1.800` and `mass_g Δ+14.130` in a
-box from `z 4.999` to `5.201`. Before the fix `symmetric` built 0.80 cm of slab —
-`volume 7.200` — four times the argument, because Fusion's `isSymmetric` multiplies by
-four and the handler now hands it a quarter.
+box from `z 4.999` to `5.201`, and `negative` answered the same `volume 1.800` in the
+same box. At the schema's floor, `thickness` 0.001 in symmetric mode built `volume 0.009`
+— 9.0 × 0.001 — so the quarter does not put that floor out of Fusion's reach. Before the
+fix `symmetric` built 0.80 cm of slab — `volume 7.200` — four times the argument, because
+Fusion's `isSymmetric` multiplies by four and the handler now hands it a quarter.
 
 **`ruled_surface`** — 2026-11-28, `2706.1.17`, #164: ruled 1 cm off a patch's edge:
 `body_count` 1 -> 2
