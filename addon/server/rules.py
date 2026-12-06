@@ -1302,7 +1302,18 @@ def keep_cells_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     is accepted.  Whether an index is in range needs the cells Fusion computes.
     The schema types each entry as an integer with a minimum of 0, so the gate
     refuses those first for MCP callers; this sentence is the direct-wire answer.
+    An empty list is refused here too: removing every cell cannot build a feature,
+    so no design can make that call work, and mock mode answers it the same way.  A
+    *missing* ``keep_cells`` is not this rule's: the schema requires it, and what a
+    caller that omitted it gets is the missing argument, not a sentence about cells.
     """
+    cells = params.get("keep_cells")
+    if cells is not None and not cells:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "keep_cells must name at least one cell to keep",
+            hints=("A trim has to leave a cell behind; name the cells that survive.",),
+        )
     for index in params.get("keep_cells") or ():
         try:
             int(index)

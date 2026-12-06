@@ -457,6 +457,16 @@ PARAMETER_REFUSALS = [
         "keep_cells takes cell indices, not 'left'",
         ("Pass whole-number cell indices, counted from 0.",),
     ),
+    # An empty list cannot build a feature in any design, so it is judged from the
+    # parameters alone: mock mode and the add-in answer the same sentence, and Fusion
+    # never answers ``InternalValidationError`` for a call this server made.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells must name at least one cell to keep",
+        ("A trim has to leave a cell behind; name the cells that survive.",),
+    ),
     # The hint half is the migration advice: `from_body` was advertised for two
     # releases and never worked, so losing the sentence that says so would ship green
     # without this row (the parity test compares one `_rules` function to itself).
@@ -506,6 +516,7 @@ PARAMETER_REFUSALS = [
         "trim_tool",
         "cam_stock_mode",
         "trim_keep_cells",
+        "trim_keep_cells_empty",
     ],
 )
 def test_the_validator_and_mock_agree(
@@ -550,6 +561,8 @@ def test_a_usable_trim_target_is_refused_by_neither_side():
     assert rules.surface_tool_refusal({"tool_name": "Cutter"}) is None
     assert rules.surface_tool_refusal({"tool_plane": "xy"}) is None
     assert rules.keep_cells_refusal({"keep_cells": [0, 2]}) is None
+    # No ``keep_cells`` at all is a different mistake - the schema requires it - and a
+    # rule about cell indices has nothing to say about a missing argument.
     assert rules.keep_cells_refusal({}) is None
 
 

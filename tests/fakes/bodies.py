@@ -496,6 +496,13 @@ class FakeBody(FakeDeletable):
         #: body belongs to the root, which ``FakeRoot`` wires up; STEP is exported per
         #: component, so a ``None`` here would be an ``AttributeError`` at the call.
         self.parentComponent: object | None = None
+        #: Fusion's own type string, which a trim cell's ``sourceTools`` is filtered
+        #: by: the owning body among a cell's sources is the one this names.
+        self.objectType = "adsk::fusion::BRepBody"
+        #: ``BRepBody.isSolid``: a trim tool has to be a surface, and Fusion answers a
+        #: solid with ``!body->isSolid_raw()`` - a sentence the handler now refuses
+        #: before Fusion is asked.
+        self.isSolid = False
 
     def getPhysicalProperties(self, accuracy) -> FakePhysicalProperties:
         """Fusion's one-argument call: the properties, and the accuracy asked for."""

@@ -25,6 +25,30 @@ else:  # pragma: no cover - unchanged runtime hierarchy: ``object``
     _Contract = object
 
 
+#: Fusion's ``objectType`` for a B-Rep body.  A trim cell's ``sourceTools`` lists the
+#: tool and then the body the cell came from - measured on 2707.1.23 as
+#: ``[ConstructionPlane, BRepBody]`` - which is what lets the handler tell the named
+#: body's cells from the other bodies' the same tool crosses.  ``cellBody`` cannot:
+#: it is a transient body whose ``name`` reads ``""``.
+_BREP_BODY = "adsk::fusion::BRepBody"
+
+
+def _cell_owner(cell, tool_token):
+    """The B-Rep body a trim cell came from, or None when its sources name none.
+
+    A **body** used as the trim tool is a ``BRepBody`` too and leads the list -
+    measured on 2707.1.23 as ``[the tool body, the target body]`` - so the body the
+    cell came from is the one whose token is not the tool's.
+    """
+    for source in cell.sourceTools:
+        if source.objectType != _BREP_BODY:
+            continue
+        if tool_token is not None and source.entityToken == tool_token:
+            continue
+        return source
+    return None
+
+
 class SurfaceCommands(_Contract):
     def patch_surface(
         self, sketch_name: str, profile_index: int = 0, continuity: str = "connected"
@@ -174,7 +198,11 @@ class SurfaceCommands(_Contract):
         (``Features/TrimFeatures.h:63``); the cells it computed are in
         ``bRepCells``, and for a trim a **selected** cell is *removed*
         (``Features/BRepCell.h:40-45``).  So ``keep_cells`` names the cells that
-        survive and every other one is selected for removal.
+        survive and every other one of the named body is selected for removal.
+
+        What the input holds is not the named body's cells alone: ``createInput``
+        computes cells for every surface body its tool crosses, so ``body_name`` is
+        what picks the target out of that collection (see ``_trim_target_cells``).
 
         Why indices rather than a side: measured on 2706.1.17, both cells of a
         trimmed patch report ``cellBody.physicalProperties.centerOfMass`` as
@@ -201,22 +229,23 @@ class SurfaceCommands(_Contract):
         tool = self._body_by_name(tool_name) if tool_name else None
         if tool is None:
             tool = self._construction_plane(tool_plane)
+        # Fusion's own refusal for this is ``!body->isSolid_raw()``, which says
+        # nothing a caller can act on; a trim tool has to be a surface.
+        if tool_name and tool.isSolid:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"trim_surface takes a surface tool - '{tool_name}' is a solid body",
+                hints=("Pass tool_name naming a surface body, or tool_plane.",),
+            )
 
         inp = trims.createInput(tool)
         try:
             cells = inp.bRepCells
-            if kept and (min(kept) < 0 or max(kept) >= cells.count):
-                raise _hints.Refusal(
-                    "INVALID_INPUT",
-                    f"keep_cells {sorted(kept)} is out of range - this trim "
-                    f"produced {cells.count} cell(s), indexed from 0",
-                    hints=(
-                        f"keep_cells counts from 0; {cells.count} cells were "
-                        "produced.",
-                    ),
+            count = len(
+                self._trim_target_cells(
+                    cells, target, body_name, kept, tool.entityToken
                 )
-            for index in range(cells.count):
-                cells.item(index).isSelected = index not in kept
+            )
             feat = trims.add(inp)
         except Exception:
             inp.cancel()
@@ -225,8 +254,96 @@ class SurfaceCommands(_Contract):
             "feature_name": feat.name,
             "body_name": target.name,
             "kept_cells": sorted(kept),
-            "cells": cells.count,
+            "cells": count,
         }
+
+    def _trim_target_cells(self, cells, target, body_name, kept, tool_token) -> list:
+        """Validate and select the named body's cells; return their input indices.
+
+        ``createInput`` computes cells for **every** surface body the trim tool
+        crosses, and a selected cell is *removed*, so the collection is not the
+        named body's cells alone: measured on 2707.1.23, a tool crossing two sheets
+        returned four cells, and selecting across the whole collection deleted a
+        body the caller never named.  A cell names its body in ``sourceTools``.
+
+        ``add`` invalidates the collection - 2- and 4-cell inputs both answered 1
+        afterwards, measured - so every count the caller is told is read here,
+        before the add, and never from the invalidated collection.
+        """
+        try:
+            count = cells.count
+        except Exception:
+            # Measured: ``2 : InternalValidationError : this->executeStep(
+            # editingFeature_.target(), false)``, for a tool that crosses nothing.
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"the trim tool does not cross any surface body, so '{body_name}' "
+                "cannot be trimmed with it",
+                hints=(
+                    "Pass a body or a plane that crosses the sheet, at a distance "
+                    "from its edge.",
+                ),
+            ) from None
+        mine, crossed = [], []
+        for index in range(count):
+            owner = _cell_owner(cells.item(index), tool_token)
+            if owner is None:
+                continue
+            if owner.entityToken == target.entityToken:
+                mine.append(index)
+            else:
+                crossed.append(owner.name)
+        if not mine:
+            others = sorted(set(crossed))
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"the trim tool does not cross '{body_name}'",
+                hints=(
+                    f"Pass a tool that crosses '{body_name}'"
+                    + (f"; this one crosses {', '.join(others)}" if others else "")
+                    + ".",
+                ),
+            )
+        if len(mine) == 1:
+            # One cell means the tool touches the sheet without crossing it, so a
+            # trim has nothing to remove - the shape Fusion answered with
+            # ``3 : No cells are selected.`` on 2707.1.23.
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"the trim tool leaves '{body_name}' in one cell, so the trim "
+                "would remove nothing",
+                hints=(
+                    "The tool touches the sheet without crossing it; pass a tool "
+                    "that crosses it.",
+                ),
+            )
+        if kept and (min(kept) < 0 or max(kept) >= len(mine)):
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"keep_cells {sorted(kept)} is out of range - this trim "
+                f"produced {len(mine)} cell(s), indexed from 0",
+                hints=(
+                    f"keep_cells counts from 0; {len(mine)} cells were produced.",
+                ),
+            )
+        if kept == set(range(len(mine))):
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"keep_cells {sorted(kept)} keeps every cell of '{body_name}', "
+                "so the trim would remove nothing",
+                hints=(
+                    f"Name fewer cells: this trim produced {len(mine)} cells, and "
+                    "at least one has to go.",
+                ),
+            )
+        positions = {index: position for position, index in enumerate(mine)}
+        for index in range(count):
+            # Every other body's cell stays unselected: isSelected means removed,
+            # so selecting one there would trim a body nobody named.
+            cells.item(index).isSelected = (
+                index in positions and positions[index] not in kept
+            )
+        return mine
 
     def create_flange(
         self,
