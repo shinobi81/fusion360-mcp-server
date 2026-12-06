@@ -33,6 +33,7 @@ from ._rules import (
     cam_strategy_refusal,
     cam_target_refusal,
     cam_tool_refusal,
+    cell_index,
     components_differ_refusal,
     construction_axis_name_refusal,
     construction_plane_angle_refusal,
@@ -1895,9 +1896,12 @@ def _trim_surface(p: dict) -> dict:
         {"tool_name": p.get("tool_name"), "tool_plane": p.get("tool_plane")}
     ):
         return _refusal_error(tool_refusal)
-    if cells_refusal := keep_cells_refusal({"keep_cells": p.get("keep_cells")}):
+    # ``p``, not a rebuilt dict: an absent ``keep_cells`` is not a ``null`` one.
+    if cells_refusal := keep_cells_refusal(p):
         return _refusal_error(cells_refusal)
-    kept = p.get("keep_cells", [0])
+    # The rule above admitted these, so ``cell_index`` cannot answer None here; the
+    # conversion is what makes mock's reply carry the ints the add-in's does.
+    kept = [cell_index(index) for index in p.get("keep_cells") or [0]]
     return {
         "feature_name": "SurfaceTrim1",
         "body_name": p.get("body_name", "Surface1"),

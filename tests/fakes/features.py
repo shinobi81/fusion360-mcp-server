@@ -1353,10 +1353,10 @@ class FakeBRepCell:
     ``cellBody.name`` fails these tests rather than passing them.
     """
 
-    def __init__(self, cell_body, owner=None, tool=None):
+    def __init__(self, cell_body, owner=None):
         self.cellBody = cell_body
         self.isSelected = False
-        self.sourceTools = [item for item in (tool, owner) if item is not None]
+        self.sourceTools = [owner] if owner is not None else []
 
 
 class FakeBRepCells:
@@ -1378,7 +1378,8 @@ class FakeBRepCells:
         # tool out hides the one case where the tool can be mistaken for the target.
         if tool is not None and getattr(tool, "objectType", None):
             for cell in self.cells:
-                cell.sourceTools = [tool, *cell.sourceTools]
+                if not any(source is tool for source in cell.sourceTools):
+                    cell.sourceTools = [tool, *cell.sourceTools]
         self._added = False
         #: A tool that crosses no body raises here rather than answering 0: measured
         #: ``2 : InternalValidationError : this->executeStep(editingFeature_.target(),

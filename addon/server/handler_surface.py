@@ -9,6 +9,7 @@ from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from . import fusion_api as adsk
@@ -205,14 +206,17 @@ class SurfaceCommands(_Contract):
 
         Why indices rather than a side: measured on 2706.1.17, both cells of a
         trimmed patch report ``cellBody.physicalProperties.centerOfMass`` as
-        ``(0, 0, 0)``, so there is no geometry to test a side with, and a solid
-        tool - the only kind with an interior - is refused for a surface target
-        (``!body->isSolid_raw()``).  Fusion's own interface asks the user to tick
-        cells, and ``isSelected`` is that tick.
+        ``(0, 0, 0)``, so there is no geometry to test a side with.  Fusion's own
+        interface asks the user to tick cells, and ``isSelected`` is that tick.
+
+        A solid body is refused as either half: ``createInput``'s compute fails on a
+        solid target with the same ``InternalValidationError`` a tool that crosses
+        nothing gives (measured on 2707.1.23), and Fusion answers a solid tool with
+        ``!body->isSolid_raw()``.
 
         ``createInput`` opens a transaction that ``add`` closes; the header says
         leaving it open leaves Fusion in a bad state and can crash it, so every
-        failure path cancels first.
+        failure path cancels before it re-raises.
         """
         root = self._root()
         target = self._body_by_name(body_name)
@@ -231,7 +235,13 @@ class SurfaceCommands(_Contract):
             raise tool_refusal
         if cells_refusal := _rules.keep_cells_refusal({"keep_cells": keep_cells}):
             raise cells_refusal
-        kept = {int(index) for index in keep_cells}
+        # ``keep_cells_refusal`` refused every value ``cell_index`` cannot read, so
+        # the filter only narrows the type: the set is whole numbers by here.
+        kept = {
+            index
+            for index in map(_rules.cell_index, keep_cells)
+            if index is not None
+        }
 
         trims = root.features.trimFeatures
         tool = self._body_by_name(tool_name) if tool_name else None
@@ -245,18 +255,26 @@ class SurfaceCommands(_Contract):
                 f"trim_surface takes a surface tool - '{tool_name}' is a solid body",
                 hints=("Pass tool_name naming a surface body, or tool_plane.",),
             )
+        # A body that is both target and tool leaves no cell attributable to the
+        # target: say what is wrong instead of reporting a cell Fusion never named.
+        if tool.entityToken == target.entityToken:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                "trim_surface cannot trim a body with itself",
+                hints=("Pass a tool that is not body_name: a plane, or another body.",),
+            )
 
         inp = trims.createInput(tool)
         try:
             cells = inp.bRepCells
-            count = len(
-                self._trim_target_cells(
-                    cells, target, body_name, kept, tool.entityToken
-                )
+            count = self._trim_target_cells(
+                cells, target, body_name, kept, tool.entityToken
             )
             feat = trims.add(inp)
         except Exception:
-            inp.cancel()
+            # The refusal is the answer; a failed cancel must not replace it.
+            with suppress(Exception):
+                inp.cancel()
             raise
         return {
             "feature_name": feat.name,
@@ -265,8 +283,8 @@ class SurfaceCommands(_Contract):
             "cells": count,
         }
 
-    def _trim_target_cells(self, cells, target, body_name, kept, tool_token) -> list:
-        """Validate and select the named body's cells; return their input indices.
+    def _trim_target_cells(self, cells, target, body_name, kept, tool_token) -> int:
+        """Validate and select the named body's cells; return how many there are.
 
         ``createInput`` computes cells for **every** surface body the trim tool
         crosses, and a selected cell is *removed*, so the collection is not the
@@ -280,17 +298,16 @@ class SurfaceCommands(_Contract):
         """
         try:
             total = cells.count
-        except Exception as exc:
+        except RuntimeError as exc:
             # Measured: ``2 : InternalValidationError : this->executeStep(
             # editingFeature_.target(), false)`` when the tool crosses nothing.  A
-            # solid target answers the same sentence, which is why the message quotes
-            # Fusion and the hint names both causes rather than guessing one.
+            # solid body is refused before this point, so the tool is what is left -
+            # and Fusion's own text stays in the message rather than a guess.
             raise _hints.Refusal(
                 "GEOMETRY_UNSUPPORTED",
                 f"Fusion could not compute this trim's cells: {exc}",
                 hints=(
-                    f"Check that the tool crosses '{body_name}' away from its edge; a "
-                    "solid body is not a sheet to trim.",
+                    f"Check that the tool crosses '{body_name}' away from its edge.",
                 ),
             ) from None
         mine, crossed = [], []
@@ -302,8 +319,8 @@ class SurfaceCommands(_Contract):
                 # skipped cell could be one the caller asked to remove.
                 raise _hints.Refusal(
                     "GEOMETRY_UNSUPPORTED",
-                    "Fusion did not name the body one of this trim's cells came from",
-                    hints=("Pass a tool that crosses a single sheet.",),
+                    f"Fusion did not name the body cell {index} of {total} came from",
+                    hints=("Pass a tool that crosses the sheet away from its edge.",),
                 )
             if owner.entityToken == target.entityToken:
                 mine.append(index)
@@ -333,7 +350,7 @@ class SurfaceCommands(_Contract):
                     "that crosses it.",
                 ),
             )
-        if kept and (min(kept) < 0 or max(kept) >= len(mine)):
+        if max(kept) >= len(mine):
             raise _hints.Refusal(
                 "INVALID_INPUT",
                 f"keep_cells {sorted(kept)} is out of range - this trim produced "
@@ -359,7 +376,7 @@ class SurfaceCommands(_Contract):
             # so selecting one there would trim a body nobody named.
             position = positions.get(index)
             cells.item(index).isSelected = position is not None and position not in kept
-        return mine
+        return len(mine)
 
     def create_flange(
         self,

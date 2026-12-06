@@ -315,7 +315,7 @@ def _trim_design(cells):
     design.rootComponent.features.trimFeatures.cell_bodies = [
         FakeBRepCell(cell, owner=surf) for cell in cells
     ]
-    return design, tool
+    return design, tool, surf
 
 
 def _two_body_trim(other_first: bool = False):
@@ -343,7 +343,7 @@ def test_a_trim_removes_every_cell_it_was_not_asked_to_keep(bound_handler):
     ``(0, 0, 0)``, so a side cannot be computed - the caller names the cells and
     every other one is selected for removal (``Features/BRepCell.h:40-45``).
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
@@ -355,7 +355,7 @@ def test_a_trim_removes_every_cell_it_was_not_asked_to_keep(bound_handler):
 
 def test_a_trim_keeping_the_other_cell_moves_the_selection(bound_handler):
     """The mirror image: same two cells, the opposite selection."""
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     handler.trim_surface("Surf1", keep_cells=[1], tool_name="Cutter")
@@ -366,18 +366,25 @@ def test_a_trim_keeping_the_other_cell_moves_the_selection(bound_handler):
 
 
 def test_a_trim_refuses_a_negative_cell_index(bound_handler):
-    """A negative index names no cell; the schema's minimum is not the direct wire."""
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    """A negative index names no cell, and the rule judges it before Fusion is asked.
+
+    Judged from the parameters alone so mock mode answers the same sentence; the
+    schema's minimum is not the direct wire, which is where one arrives from.
+    """
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
         handler.trim_surface("Surf1", keep_cells=[-1], tool_name="Cutter")
 
     assert raised.value.error_kind == "INVALID_INPUT"
-    assert "out of range" in str(raised.value)
-    created = design.rootComponent.features.trimFeatures.last_input
-    assert created is not None
-    assert created.cancelled is True
+    assert str(raised.value) == (
+        "keep_cells counts from 0, so a cell index is 0 or more"
+    )
+    assert raised.value.hints == (
+        "Cell 0 is the first; the reply's cells is the last plus one.",
+    )
+    assert design.rootComponent.features.trimFeatures.inputs == []
 
 
 def test_a_trim_refuses_a_cell_whose_body_fusion_did_not_name(bound_handler):
@@ -386,7 +393,7 @@ def test_a_trim_refuses_a_cell_whose_body_fusion_did_not_name(bound_handler):
     A skipped cell could be one the caller asked to remove, and the reply would still
     print a count that reads as if the whole body had been accounted for.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     design.rootComponent.features.trimFeatures.cell_bodies[0].sourceTools = []
     handler = bound_handler(design)
 
@@ -394,7 +401,10 @@ def test_a_trim_refuses_a_cell_whose_body_fusion_did_not_name(bound_handler):
         handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
 
     assert raised.value.error_kind == "GEOMETRY_UNSUPPORTED"
-    assert "did not name the body" in str(raised.value)
+    assert str(raised.value) == "Fusion did not name the body cell 0 of 2 came from"
+    assert raised.value.hints == (
+        "Pass a tool that crosses the sheet away from its edge.",
+    )
     created = design.rootComponent.features.trimFeatures.last_input
     assert created is not None
     assert created.cancelled is True
@@ -407,10 +417,7 @@ def test_a_trim_refuses_a_solid_target(bound_handler):
     InternalValidationError : this->executeStep(…)`` - the same sentence a tool that
     crosses nothing gives - so the target has to be judged before Fusion is asked.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
-    surf = next(
-        body for body in design.rootComponent.bRepBodies if body.name == "Surf1"
-    )
+    design, _tool, surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     surf.isSolid = True
     handler = bound_handler(design)
 
@@ -421,6 +428,7 @@ def test_a_trim_refuses_a_solid_target(bound_handler):
     assert str(raised.value) == (
         "trim_surface takes a surface target - 'Surf1' is a solid body"
     )
+    assert raised.value.hints == ("Pass body_name naming a surface body.",)
     assert design.rootComponent.features.trimFeatures.inputs == []
 
 
@@ -432,7 +440,7 @@ def test_a_trim_refuses_a_cell_index_past_the_end_before_fusion_adds(
     ``INVALID_INPUT``, not ``GEOMETRY_UNSUPPORTED``: the arguments are the mistake,
     and an out-of-range index already answers that way at eleven other sites.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -460,7 +468,7 @@ def test_a_trim_cancels_the_transaction_when_it_cannot_remove_a_cell(bound_handl
     Fusion in a bad state and can crash it.  Fusion's own answer to this call was
     untyped - ``3 : No cells are selected.`` - and the caller got a generic hint.
     """
-    design, _tool = _trim_design([FakeBody("Cell0")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -476,7 +484,7 @@ def test_a_trim_cancels_the_transaction_when_it_cannot_remove_a_cell(bound_handl
 
 def test_a_trim_takes_either_a_body_or_a_plane_and_refuses_both(bound_handler):
     """Two tools, or none, is a refusal before Fusion is asked for anything."""
-    design, _tool = _trim_design([])
+    design, _tool, _surf = _trim_design([])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -497,7 +505,7 @@ def test_a_trim_takes_either_a_body_or_a_plane_and_refuses_both(bound_handler):
 
 def test_a_trim_refuses_a_cell_name_that_is_not_an_index(bound_handler):
     """A cell is named by its index; a word is refused before the input exists."""
-    design, _tool = _trim_design([FakeBody("Cell0")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -511,7 +519,7 @@ def test_a_trim_refuses_a_cell_name_that_is_not_an_index(bound_handler):
 
 def test_a_trim_reads_the_cells_of_a_plane_tool_too(bound_handler):
     """A construction plane is a valid tool, and the cells come back the same."""
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     handler.trim_surface("Surf1", keep_cells=[0], tool_plane="xy")
@@ -528,7 +536,7 @@ def test_a_body_tool_is_not_mistaken_for_the_body_it_trims(bound_handler):
     Reading the first of them reported "the trim tool does not cross 'Surf1'" for a
     trim that crosses the sheet twice, which is how this was found live.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     out = handler.trim_surface("Surf1", keep_cells=[0], tool_name="Cutter")
@@ -581,7 +589,7 @@ def test_the_reply_counts_the_cells_the_input_had_before_the_add(bound_handler):
     #218's probe recorded that 1 for a two-cell trim - while the out-of-range check
     had counted two before.  One reply carried both numbers.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     out = handler.trim_surface("Surf1", keep_cells=[1], tool_name="Cutter")
@@ -598,7 +606,7 @@ def test_a_trim_refuses_when_the_tool_crosses_no_surface_body(bound_handler):
     which reached the caller as ``FUSION_REFUSED`` with a generic hint.  The geometry
     is the problem, so the kind is ``GEOMETRY_UNSUPPORTED`` and the hint names the fix.
     """
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     design.rootComponent.features.trimFeatures.count_error = (
         "2 : InternalValidationError : this->executeStep("
         "editingFeature_.target(), false)"
@@ -637,7 +645,7 @@ def test_a_trim_refuses_when_the_tool_misses_the_named_body(bound_handler):
 
 def test_a_trim_refuses_keep_cells_that_keeps_every_cell(bound_handler):
     """Keeping every cell removes nothing; Fusion answers ``No cells are selected``."""
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -653,7 +661,7 @@ def test_a_trim_refuses_keep_cells_that_keeps_every_cell(bound_handler):
 
 def test_a_trim_refuses_a_solid_tool(bound_handler):
     """Fusion refuses a solid tool with ``!body->isSolid_raw()``; say so in one."""
-    design, tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     tool.isSolid = True
     handler = bound_handler(design)
 
@@ -667,7 +675,7 @@ def test_a_trim_refuses_a_solid_tool(bound_handler):
 
 def test_a_trim_refuses_an_empty_keep_list(bound_handler):
     """Removing every cell cannot build a feature, so the parameters refuse first."""
-    design, _tool = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
+    design, _tool, _surf = _trim_design([FakeBody("Cell0"), FakeBody("Cell1")])
     handler = bound_handler(design)
 
     with pytest.raises(addon_hints.Refusal) as raised:

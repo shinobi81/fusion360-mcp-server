@@ -1233,10 +1233,27 @@ class TestMockSurfaceOps:
                 "tool_name": "Cutter",
             },
         )
+        assert result["feature_name"] == "SurfaceTrim1"
         assert result["body_name"] == "Surf1"
         assert result["kept_cells"] == [0]
+        # The mock has no geometry to split, so this is a shape, not a measurement:
+        # one cell survives per index plus the one a trim has to remove.
+        assert result["cells"] == 2
         assert result["tool_name"] == "Cutter"
         assert result["trimmed"] is True
+
+    def test_trim_surface_replies_indices_as_the_add_in_does(self):
+        """A numeric string is admitted by the rule; the reply carries the int."""
+        result = mock_command(
+            "trim_surface",
+            {
+                "body_name": "Surf1",
+                "keep_cells": ["0", "1"],
+                "tool_name": "Cutter",
+            },
+        )
+
+        assert result["kept_cells"] == [0, 1]
 
 
 class TestMockSheetMetal:

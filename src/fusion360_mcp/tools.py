@@ -2281,8 +2281,9 @@ TOOLS: list[dict] = [
             "description": (
                 "Indices into the named body's cells that survive; every other cell "
                 "of that body is removed, and a cell of any other surface body the "
-                "tool also crosses is left alone. The refusal reports how many cells "
-                "the named body was split into."
+                "tool also crosses is left alone. The reply's `cells` is how many "
+                "cells the named body was split into, and the out-of-range refusal "
+                "names it too."
             ),
         },
         tool_name={

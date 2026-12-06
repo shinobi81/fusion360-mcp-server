@@ -457,9 +457,10 @@ PARAMETER_REFUSALS = [
         "keep_cells takes cell indices, not 'left'",
         ("Pass whole-number cell indices, counted from 0.",),
     ),
-    # An empty list cannot build a feature in any design, so it is judged from the
-    # parameters alone: mock mode and the add-in answer the same sentence, and Fusion
-    # never answers ``InternalValidationError`` for a call this server made.
+    # An empty list is judged from the parameters alone: mock mode and the add-in
+    # answer the same sentence.  Before this rule the call reached Fusion, which
+    # answered ``2 : InternalValidationError`` - measured on 2707.1.23, and a sentence
+    # that names nothing a caller can act on.
     (
         "trim_surface",
         {"body_name": "Surf1", "keep_cells": [], "tool_name": "Cutter"},
@@ -490,6 +491,20 @@ PARAMETER_REFUSALS = [
         "INVALID_INPUT",
         "keep_cells takes cell indices, not True",
         ("Pass whole-number cell indices, counted from 0.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [-1], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells counts from 0, so a cell index is 0 or more",
+        ("Cell 0 is the first; the reply's cells is the last plus one.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": None, "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes a list of cell indices",
+        ("Pass whole-number cell indices, counted from 0, as an array.",),
     ),
     # The hint half is the migration advice: `from_body` was advertised for two
     # releases and never worked, so losing the sentence that says so would ship green
@@ -544,6 +559,8 @@ PARAMETER_REFUSALS = [
         "trim_keep_cells_not_a_list",
         "trim_keep_cells_fractional",
         "trim_keep_cells_bool",
+        "trim_keep_cells_negative",
+        "trim_keep_cells_null",
     ],
 )
 def test_the_validator_and_mock_agree(

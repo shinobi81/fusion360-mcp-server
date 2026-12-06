@@ -499,9 +499,10 @@ class FakeBody(FakeDeletable):
         #: Fusion's own type string, which a trim cell's ``sourceTools`` is filtered
         #: by: the owning body among a cell's sources is the one this names.
         self.objectType = "adsk::fusion::BRepBody"
-        #: ``BRepBody.isSolid``: a trim tool has to be a surface, and Fusion answers a
-        #: solid with ``!body->isSolid_raw()`` - a sentence the handler now refuses
-        #: before Fusion is asked.
+        #: ``BRepBody.isSolid``: both halves of a trim have to be surfaces.  Fusion
+        #: answers a solid tool with ``!body->isSolid_raw()`` and fails a solid
+        #: target's cell compute with ``InternalValidationError``; the handler refuses
+        #: either before Fusion is asked.
         self.isSolid = False
 
     def getPhysicalProperties(self, accuracy) -> FakePhysicalProperties:

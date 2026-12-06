@@ -1283,15 +1283,15 @@ def surface_tool_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     )
 
 
-def _cell_index(value: Any) -> int | None:
+def cell_index(value: Any) -> int | None:
     """The cell index *value* names, or None when it names none.
 
-    A whole number, or a string of digits, is an index.  A bool is not - it is an
-    ``int`` in Python, so ``True`` would reach Fusion as cell 1 - and a fractional
-    float is not either: truncating 1.9 would pick a cell nobody asked for, the reason
-    ``handler_base._body_or_index`` refuses one too.  ``addon/`` is exempt from
-    ``ruff format`` because Fusion's interpreter is older than ``requires-python``,
-    so this stays a plain function of one value, not a cast with a fallback.
+    A whole number, or a string of digits, is an index; a signed string is not, and
+    neither is a negative number - ``keep_cells_refusal`` refuses those as below zero,
+    so a sign here would only move the mistake downstream.  A bool is not an index
+    either, though it is an ``int`` in Python: ``True`` would reach Fusion as cell 1.
+    A fractional float is out for the reason ``handler_base._body_or_index`` refuses
+    one - truncating 1.9 would pick a cell nobody asked for.
     """
     if isinstance(value, bool):
         return None
@@ -1301,8 +1301,7 @@ def _cell_index(value: Any) -> int | None:
         return int(value) if value.is_integer() else None
     if isinstance(value, str):
         text = value.strip()
-        digits = text[1:] if text[:1] in ("-", "+") else text
-        return int(text) if digits.isdigit() else None
+        return int(text) if text.isdigit() else None
     return None
 
 
@@ -1315,14 +1314,18 @@ def keep_cells_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     is accepted.  Whether an index is in range needs the cells Fusion computes.
     The schema types each entry as an integer with a minimum of 0, so the gate
     refuses those first for MCP callers; this sentence is the direct-wire answer.
-    An empty list is refused here too: removing every cell cannot build a feature,
-    so no design can make that call work, and mock mode answers it the same way.  A
-    *missing* ``keep_cells`` is not this rule's: the schema requires it, and what a
-    caller that omitted it gets is the missing argument, not a sentence about cells.
+    An empty list is refused here too, and a negative index with it: the caller asked
+    to keep no cell, or one that cannot exist, and no design makes either work - so
+    mock mode answers the same sentence instead of rehearsing ``ok: true``.  Before
+    this rule the empty list reached Fusion and came back ``2 :
+    InternalValidationError``, which names nothing.  A *missing* ``keep_cells`` is not
+    this rule's: the schema requires it, and what a caller that omitted it gets is the
+    missing argument, not a sentence about cells.  An explicit ``null`` is not missing
+    - it is a value that is not a list, and it is refused as one.
     """
-    cells = params.get("keep_cells")
-    if cells is None:
+    if "keep_cells" not in params:
         return None
+    cells = params["keep_cells"]
     if not isinstance(cells, (list, tuple)):
         # A string is iterable, so ``keep_cells: "12"`` would otherwise be read as
         # cells 1 and 2 - two indices nobody sent.
@@ -1338,11 +1341,18 @@ def keep_cells_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
             hints=("A trim has to leave a cell behind; name the cells that survive.",),
         )
     for index in cells:
-        if _cell_index(index) is None:
+        value = cell_index(index)
+        if value is None:
             return _hints.Refusal(
                 "INVALID_INPUT",
                 f"keep_cells takes cell indices, not {index!r}",
                 hints=("Pass whole-number cell indices, counted from 0.",),
+            )
+        if value < 0:
+            return _hints.Refusal(
+                "INVALID_INPUT",
+                "keep_cells counts from 0, so a cell index is 0 or more",
+                hints=("Cell 0 is the first; the reply's cells is the last plus one.",),
             )
     return None
 
