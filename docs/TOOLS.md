@@ -477,16 +477,16 @@ asking for 0.2 cm: `body_count` 1 -> 2 (the volume was not read, so the wall it 
 unrecorded)
 
 **`thicken_surface`** — 2026-12-06, `2707.1.23`, #219: a 3×3 patch, `thickness` 0.2 in
-both directions. `symmetric` built a slab `get_scene_info` read as `volume 1.800` over
-the sheet's `area 9.0` (a 3×3×0.2 one) in a box from `z 4.899` to `5.101`, centred on
-the sheet at 5; `positive` answered the same `volume 1.800` and `mass_g Δ+14.130` in a
-box from `z 4.999` to `5.201`, and `negative` answered the same `volume 1.800` in the
-same box. Those boxes are the deltas' - `get_bounding_box` reads `4.900`–`5.100` and
-`5.000`–`5.200`, the geometry itself. At the schema's floor, `thickness` 0.001 in symmetric
-mode built `volume 0.009`
-— 9.0 × 0.001 — so the quarter does not put that floor out of Fusion's reach. Before the
-fix `symmetric` built 0.80 cm of slab — `volume 7.200` — four times the argument, because
-Fusion's `isSymmetric` multiplies by four and the handler now hands it a quarter.
+both directions. `symmetric` built a slab `get_scene_info` read as `volume 1.800` over the
+sheet's `area 9.0` (a 3×3×0.2 one), centred on the sheet at 5; `positive` answered the
+same `volume 1.800` and `mass_g Δ+14.130`, and `negative` the same again. Those are the
+deltas' boxes — `z 4.899`–`5.101`, `4.999`–`5.201`, `4.999`–`5.201` — and
+`get_bounding_box` answered the geometry for each: `4.900`–`5.100`, `5.000`–`5.200`,
+`5.000`–`5.200`. At the schema's floor, `thickness` 0.001 in symmetric mode built
+`volume 0.009` — 9.0 × 0.001 — so the quarter does not put that floor out of Fusion's
+reach. Before the fix `symmetric` built 0.80 cm of slab — `volume 7.200` — four times the
+argument, because Fusion's `isSymmetric` multiplies by four and the handler now hands it
+a quarter.
 
 **`ruled_surface`** — 2026-11-28, `2706.1.17`, #164: ruled 1 cm off a patch's edge:
 `body_count` 1 -> 2

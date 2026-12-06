@@ -239,9 +239,9 @@ Fusion 2707.1.23  (document verify-checks)
 rectangular_pattern OK  x_count: 2  y_count: 1
   deltas: body_count 1 → 2 (Δ+1)
           mass_g 53.368 → 106.736 (Δ+53.368)
-          bbox_after max x: 2.001 → 7.002   (the copy's box reads 0.001 past the 5 cm
-                                            spacing, as every box here reads 0.001
-                                            past its geometry)
+          bbox_after max x: 2.001 → 7.002   (0.002 past a 7.000 geometry: the design's
+                                            box does not pad by a constant - see the
+                                            surface family's note)
 get_scene_info → bodies_count 2, each volume 6.798  area 70.47  …
 ```
 

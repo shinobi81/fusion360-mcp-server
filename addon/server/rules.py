@@ -45,8 +45,8 @@ EXPORT_FORMATS = ("stl", "step", "stp", "f3d")
 
 #: The directions ``thicken_surface`` accepts, in the order ``tools.py`` advertises
 #: them.  ``test_schema_gate`` pins the schema enum to this tuple and
-#: ``thicken_direction_refusal`` tests membership against it, so a value added to one is
-#: added to the other or that row fails - the set is one object, not two copies.
+#: ``thicken_direction_refusal`` tests membership against it, so the gate and the
+#: refusal hold one set, not two - the enum is a JSON literal that cannot import this.
 THICKEN_DIRECTIONS = ("positive", "negative", "symmetric")
 
 #: The joint types both joint tools accept: ``add_joint`` defaults an omitted one to

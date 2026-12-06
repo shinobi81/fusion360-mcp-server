@@ -3,11 +3,11 @@
 Mock mode has no Fusion to refuse anything, so it applies the add-in's own parameter
 checks.  These tests compare the two *answers* — the envelope mock mode returns and the
 exception the handler raises — instead of trusting both to call the same function: the
-same ``error_kind`` and the same ``error_message``.  Every parameter set below is one
-the add-in refuses before it looks at a body, which is why the body these calls pass is
-a sentinel that any read of would fail on.  Two cases resolve a body first -
-``ruled_surface``'s ``rule_type`` and ``thicken_surface``'s ``direction`` - so those
-take a real body, and the two sides are compared on kind and message as the rest are.
+same ``error_kind`` and the same ``error_message``.  Most parameter sets below are
+refused before any body is read, which is why the body many of these calls pass is a
+sentinel that any read of would fail on; the cases whose command resolves a body or a
+face first - ``ruled_surface``'s ``rule_type``, ``thicken_surface``'s ``direction`` and
+others - pass a real one.  Either way the two sides are compared on kind and message.
 """
 
 from __future__ import annotations
