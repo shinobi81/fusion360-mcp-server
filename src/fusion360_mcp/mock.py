@@ -33,6 +33,7 @@ from ._rules import (
     cam_strategy_refusal,
     cam_target_refusal,
     cam_tool_refusal,
+    cell_index,
     components_differ_refusal,
     construction_axis_name_refusal,
     construction_plane_angle_refusal,
@@ -60,6 +61,7 @@ from ._rules import (
     thicken_direction_refusal,
     timeline_position_refusal,
     timeline_selector_refusal,
+    trim_self_refusal,
 )
 from .hints import Refusal
 from .hints import classify as _classify
@@ -1895,11 +1897,33 @@ def _trim_surface(p: dict) -> dict:
         {"tool_name": p.get("tool_name"), "tool_plane": p.get("tool_plane")}
     ):
         return _refusal_error(tool_refusal)
-    if cells_refusal := keep_cells_refusal({"keep_cells": p.get("keep_cells")}):
+    if self_refusal := trim_self_refusal(
+        {"body_name": p.get("body_name"), "tool_name": p.get("tool_name")}
+    ):
+        return _refusal_error(self_refusal)
+    # ``p``, not a rebuilt dict: an absent ``keep_cells`` is not a ``null`` one.
+    if cells_refusal := keep_cells_refusal(p):
         return _refusal_error(cells_refusal)
+    # The rule above admitted these, so ``cell_index`` cannot answer None here.  The
+    # set and the sort are the add-in's: it replies ``sorted(kept)``, where ``kept``
+    # is a set, so a repeated or reversed index answers once and in order on both
+    # sides.  The conversion is what makes mock's reply carry ints as the add-in's does.
+    # ``keep_cells_refusal`` refused every value ``cell_index`` cannot read, so the
+    # filter only narrows the type.
+    kept = sorted(
+        {
+            index
+            for index in map(cell_index, p.get("keep_cells") or [0])
+            if index is not None
+        }
+    )
     return {
+        "feature_name": "SurfaceTrim1",
         "body_name": p.get("body_name", "Surface1"),
-        "kept_cells": p.get("keep_cells", [0]),
+        # Mock has no geometry to split, so the count is a shape, not a claim: one
+        # cell survives per index plus the one a trim has to remove.
+        "cells": len(kept) + 1,
+        "kept_cells": kept,
         "tool_name": p.get("tool_name"),
         "tool_plane": p.get("tool_plane"),
         "trimmed": True,

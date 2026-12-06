@@ -364,18 +364,40 @@ and `list_faces` can. Thickening is where a surface becomes solid mass.
 | `stitch_surfaces` | yes | `get_scene_info` | two sheets become one | `body_count_delta` −1 |
 | `ruled_surface` | yes | `get_scene_info` | one more sheet body | `body_count_delta` 1 |
 | `thicken_surface` | yes | `get_scene_info`, `get_physical_properties` | a solid appears whose `volume` is the sheet's `area` × the thickness asked for, exact for a planar sheet — `symmetric` centres it on the sheet, `positive`/`negative` grow it on one side | `volume` on the new body; its `area` is the solid's, not the sheet's |
-| `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not | `area` on the sheet |
+| `trim_surface` | yes | `get_scene_info`, `list_faces` | a smaller sheet: `area` falls, count and mass do not, and any other sheet the tool crossed keeps its `area` | `area` on the sheet |
 
 `trim_surface` is the one row in this family whose `yes` needs explaining. Keeping a
 single cell leaves count, mass and box identical — #218's probe did exactly that and
 carried the `nothing changed` warning — while a trim that removes a cell usually shrinks
-the box. `cells` and `kept_cells` are counted from the *input* before the feature is
-added, so they say what was trimmed, not that anything was: a tool that missed the sheet
-would report the same pair. The sheet's `area` is the measurement.
+the box. `cells` and `kept_cells` count the **named body's** cells, read from the input
+before the feature is added: the input also lists every other sheet the tool crosses, and
+only the named body's cells may be selected for removal. The sheet's `area` is the
+measurement, and the other sheets' areas are what says the call stayed inside the body it
+named.
 
-`trim_surface` is not re-probed here: on 2707.1.23 it refused every configuration
-tried — all three planes, a crossing sheet tool, a direct design — while #218's run on
-the same build answered. Filed as #225; the row above is that earlier run's.
+A tool that crosses nothing, misses the named body, or touches it without splitting it
+is refused — `GEOMETRY_UNSUPPORTED` — rather than answered with a count, so a `cells` pair
+in a reply is a trim that ran on that body.
+
+**Trim, on two fresh sheets — one plane crossing both.** Two 3×3 patches on `xy` at
+`z_offset` 5 and 5.5, each drawn from `origin_x` −1.5 so the `yz` plane crosses both.
+
+```text
+Fusion 2707.1.23
+trim_surface  body_name Body1  keep_cells [0]  tool_plane "yz"
+  reply       ok: true, cells 2, kept_cells [0]
+  scene       Body1 area 9.0 -> 4.5, Body2 area 9.0  (untouched)
+trim_surface  body_name Body3  keep_cells [0]  tool_plane "yz"   (a sheet at x 5)
+  reply       GEOMETRY_UNSUPPORTED: the trim tool does not cross 'Body3';
+              this one crosses Body1, Body2
+trim_surface  body_name Body1  keep_cells [0, 1]  tool_plane "yz"
+  reply       INVALID_INPUT: keep_cells [0, 1] keeps every cell of 'Body1',
+              so the trim would remove nothing
+```
+
+Before #225 that first call removed three of the input's four cells — half of `Body1` and
+all of `Body2`, a body the caller never named — and reported `cells: 1` for a two-cell
+trim.
 
 ### Worked example — patch, thicken in both directions, rule, stitch
 

@@ -1343,25 +1343,64 @@ class FakeBRepCell:
 
     ``Features/BRepCell.h``: ``isSelected`` is settable, and for a **trim** a
     selected cell is *removed* - the opposite of a boundary fill.
+
+    ``sourceTools`` carries the tool and the body the cell belongs to, measured on
+    2707.1.23: a trim's cell lists exactly ``[the trim tool, the body it came from]``.
+    The owning body is what ``trim_surface`` resolves its target against - Fusion's
+    ``cellBody`` is transient and its ``name`` reads ``""`` (measured), so it cannot
+    name one.  The fixture body is kept here so a test can tell cells apart; one is
+    never named after the target, so a handler that resolved ownership by
+    ``cellBody.name`` fails these tests rather than passing them.
     """
 
-    def __init__(self, cell_body):
+    def __init__(self, cell_body, owner=None):
         self.cellBody = cell_body
         self.isSelected = False
+        self.sourceTools = [owner] if owner is not None else []
 
 
 class FakeBRepCells:
-    """``BRepCells``: ``count`` and ``item(i)`` over the cells Fusion computed."""
+    """``BRepCells``: ``count`` and ``item(i)`` over the cells Fusion computed.
 
-    def __init__(self, cell_bodies=()):
-        self._cells = [FakeBRepCell(body) for body in cell_bodies]
+    The same ``FakeBRepCell`` objects serve every input ``createInput`` makes - the
+    fixture's list is shared - so a selection a test reads is the latest call's, and the
+    tool prepend is guarded against a second pass.
+
+    ``count`` reports the **stale** 1 after ``add`` has invalidated the collection,
+    which is what an input's ``bRepCells`` answered on 2707.1.23 for both a 2-cell
+    and a 4-cell trim.  A reply that reads the count after the add therefore prints
+    1, and ``cells`` (the pre-add list) is what a test asserts against.
+    """
+
+    def __init__(self, cells=(), tool=None):
+        self.cells = [
+            cell if isinstance(cell, FakeBRepCell) else FakeBRepCell(cell)
+            for cell in cells
+        ]
+        # The tool leads every cell's ``sourceTools`` (measured on 2707.1.23), and a
+        # body used as the tool is a ``BRepBody`` too - so a fixture that leaves the
+        # tool out hides the one case where the tool can be mistaken for the target.
+        if tool is not None and getattr(tool, "objectType", None):
+            for cell in self.cells:
+                if not any(source is tool for source in cell.sourceTools):
+                    cell.sourceTools = [tool, *cell.sourceTools]
+        self._added = False
+        #: A tool that crosses no body raises here rather than answering 0: measured
+        #: ``2 : InternalValidationError : this->executeStep(editingFeature_.target(),
+        #: false)`` on 2707.1.23.  ``None`` until a test asks for that shape.
+        self.count_error: str | None = None
 
     @property
     def count(self) -> int:
-        return len(self._cells)
+        if self.count_error is not None:
+            raise RuntimeError(self.count_error)
+        return 1 if self._added else len(self.cells)
+
+    def mark_added(self) -> None:
+        self._added = True
 
     def item(self, index: int) -> FakeBRepCell:
-        return self._cells[index]
+        return self.cells[index]
 
 
 class FakeTrimFeatureInput:
@@ -1373,13 +1412,18 @@ class FakeTrimFeatureInput:
     was called.
     """
 
-    def __init__(self, trim_tool, cell_bodies=()):
+    def __init__(self, trim_tool, cells=()):
         self.trimTool = trim_tool
-        self.bRepCells = FakeBRepCells(cell_bodies)
+        self.bRepCells = FakeBRepCells(cells, tool=trim_tool)
         self.cancelled = False
+        #: A cancel that raises, for the test that proves a failed cancel cannot
+        #: replace the refusal it was tidying up after.  ``None`` by default.
+        self.cancel_error: str | None = None
 
     def cancel(self) -> None:
         self.cancelled = True
+        if self.cancel_error is not None:
+            raise RuntimeError(self.cancel_error)
 
 
 class FakeTrimFeatures:
@@ -1391,14 +1435,17 @@ class FakeTrimFeatures:
     surface splits is geometry this fake does not carry.
     """
 
-    def __init__(self, cell_bodies=()):
+    def __init__(self, cell_bodies=(), count_error=None, cancel_error=None):
         self._cell_bodies = list(cell_bodies)
+        self.count_error = count_error
+        #: Copied onto each input ``createInput`` makes; see ``FakeTrimFeatureInput``.
+        self.cancel_error = cancel_error
         self.inputs: list[FakeTrimFeatureInput] = []
         self.created: list[FakeFeature] = []
 
     @property
     def cell_bodies(self) -> list:
-        """The transient bodies ``createInput`` splits the target into.
+        """The cells ``createInput`` computes, as ``FakeBRepCell`` objects.
 
         A test sets this before calling: how a surface splits is geometry the
         fake does not carry, so the cells are the fixture's claim about the
@@ -1416,16 +1463,20 @@ class FakeTrimFeatures:
 
     def createInput(self, trim_tool) -> FakeTrimFeatureInput:
         made = FakeTrimFeatureInput(trim_tool, self._cell_bodies)
+        made.bRepCells.count_error = self.count_error
+        made.cancel_error = self.cancel_error
         self.inputs.append(made)
         return made
 
     def add(self, inp: FakeTrimFeatureInput) -> FakeFeature:
         if not isinstance(inp, FakeTrimFeatureInput):
             raise TypeError("trimFeatures.add takes the input createInput made")
-        if not any(cell.isSelected for cell in inp.bRepCells._cells):
-            # Fusion trims nothing when no cell is selected; say so rather than
-            # reporting a feature that removed nothing.
-            raise RuntimeError("3 : no cells were selected to remove")
+        if not any(cell.isSelected for cell in inp.bRepCells.cells):
+            # Fusion's own sentence, measured on 2707.1.23; the handler now refuses
+            # this shape before the add, so nothing reaches this guard today.
+            raise RuntimeError("3 : No cells are selected.")
         feature = FakeFeature(f"Trim{len(self.created) + 1}")
         self.created.append(feature)
+        # The add invalidates the input's cell collection (measured on 2707.1.23).
+        inp.bRepCells.mark_added()
         return feature

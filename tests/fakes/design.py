@@ -412,6 +412,10 @@ class FakeConstructionPlane(FakeDeletable):
     def __init__(self, name: str, normal=(0.0, 0.0, 1.0)):
         super().__init__(name)
         self.geometry = FakePlane((0.0, 0.0, 0.0), normal)
+        # Fusion's own type string, which a trim cell's ``sourceTools`` is filtered
+        # by: a plane is one of a cell's sources and is not the body it came from.
+        self.objectType = "adsk::fusion::ConstructionPlane"
+        self.entityToken = f"plane-token-{name}"
 
 
 class FakePlanes:

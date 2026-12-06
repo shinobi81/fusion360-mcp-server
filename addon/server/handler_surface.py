@@ -9,6 +9,7 @@ from ``command_handler``.  Mixed into ``command_handler.CommandHandler``.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from . import fusion_api as adsk
@@ -23,6 +24,29 @@ if TYPE_CHECKING:  # pragma: no cover - the mixin's contract, for type checkers 
     from .handler_base import HandlerBase as _Contract
 else:  # pragma: no cover - unchanged runtime hierarchy: ``object``
     _Contract = object
+
+
+#: Fusion's ``objectType`` for a B-Rep body.  A trim cell's ``sourceTools`` lists the
+#: tool and then the body the cell came from - measured on 2707.1.23 as
+#: ``[ConstructionPlane, BRepBody]`` - which is what lets the handler tell the named
+#: body's cells from the other bodies' the same tool crosses.  ``cellBody`` cannot:
+#: it is a transient body whose ``name`` reads ``""``.
+_BREP_BODY = "adsk::fusion::BRepBody"
+
+
+def _cell_owner(cell, tool_token):
+    """The B-Rep body a trim cell came from, or None when its sources name none.
+
+    A **body** used as the trim tool is a ``BRepBody`` too and leads the list -
+    measured on 2707.1.23 as ``[the tool body, the target body]`` - so the body the
+    cell came from is the one whose token is not the tool's.  A plane's token never
+    equals a body's, so the same test covers both kinds of tool.
+    """
+    for source in cell.sourceTools:
+        if source.objectType != _BREP_BODY or source.entityToken == tool_token:
+            continue
+        return source
+    return None
 
 
 class SurfaceCommands(_Contract):
@@ -174,59 +198,193 @@ class SurfaceCommands(_Contract):
         (``Features/TrimFeatures.h:63``); the cells it computed are in
         ``bRepCells``, and for a trim a **selected** cell is *removed*
         (``Features/BRepCell.h:40-45``).  So ``keep_cells`` names the cells that
-        survive and every other one is selected for removal.
+        survive and every other cell of the named body is selected for removal.
+
+        What the input holds is not the named body's cells alone: ``createInput``
+        computes cells for every surface body its tool crosses, so ``body_name`` is
+        what picks the target out of that collection (see ``_trim_target_cells``).
 
         Why indices rather than a side: measured on 2706.1.17, both cells of a
         trimmed patch report ``cellBody.physicalProperties.centerOfMass`` as
-        ``(0, 0, 0)``, so there is no geometry to test a side with, and a solid
-        tool - the only kind with an interior - is refused for a surface target
-        (``!body->isSolid_raw()``).  Fusion's own interface asks the user to tick
-        cells, and ``isSelected`` is that tick.
+        ``(0, 0, 0)``, so there is no geometry to test a side with.  Fusion's own
+        interface asks the user to tick cells, and ``isSelected`` is that tick.
+
+        A solid body is refused as either half: ``createInput``'s compute fails on a
+        solid target with the same ``InternalValidationError`` a tool that crosses
+        nothing gives (measured on 2707.1.23), and Fusion answers a solid tool with
+        ``!body->isSolid_raw()``.
 
         ``createInput`` opens a transaction that ``add`` closes; the header says
         leaving it open leaves Fusion in a bad state and can crash it, so every
-        failure path cancels first.
+        failure path cancels before it re-raises.
         """
         root = self._root()
         target = self._body_by_name(body_name)
+        # Measured on 2707.1.23: a solid target fails ``createInput``'s partial compute
+        # with the same ``InternalValidationError`` a tool that crosses nothing gives,
+        # so the caller would be told the tool missed when the target is the problem.
+        if target.isSolid:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"trim_surface takes a surface target - '{body_name}' is a solid body",
+                hints=("Pass body_name naming a surface body.",),
+            )
         if tool_refusal := _rules.surface_tool_refusal(
             {"tool_name": tool_name, "tool_plane": tool_plane}
         ):
             raise tool_refusal
+        if self_refusal := _rules.trim_self_refusal(
+            {"body_name": body_name, "tool_name": tool_name}
+        ):
+            raise self_refusal
         if cells_refusal := _rules.keep_cells_refusal({"keep_cells": keep_cells}):
             raise cells_refusal
-        kept = {int(index) for index in keep_cells}
+        # ``keep_cells_refusal`` refused every value ``cell_index`` cannot read, so
+        # the filter only narrows the type: the set is whole numbers by here.
+        kept = {
+            index
+            for index in map(_rules.cell_index, keep_cells)
+            if index is not None
+        }
 
         trims = root.features.trimFeatures
         tool = self._body_by_name(tool_name) if tool_name else None
         if tool is None:
             tool = self._construction_plane(tool_plane)
+        # Fusion's own refusal for this is ``!body->isSolid_raw()``, which says
+        # nothing a caller can act on; a trim tool has to be a surface.
+        if tool_name and tool.isSolid:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"trim_surface takes a surface tool - '{tool_name}' is a solid body",
+                hints=("Pass tool_name naming a surface body, or tool_plane.",),
+            )
+        # The rule catches two identical names; this catches one body under two
+        # spellings (``Component/Body1`` and a bare ``Body1``), which then leaves no
+        # cell attributable to the target.
+        if tool.entityToken == target.entityToken:
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                "trim_surface cannot trim a body with itself",
+                hints=("Pass a plane or a different body.",),
+            )
 
         inp = trims.createInput(tool)
         try:
             cells = inp.bRepCells
-            if kept and (min(kept) < 0 or max(kept) >= cells.count):
-                raise _hints.Refusal(
-                    "INVALID_INPUT",
-                    f"keep_cells {sorted(kept)} is out of range - this trim "
-                    f"produced {cells.count} cell(s), indexed from 0",
-                    hints=(
-                        f"keep_cells counts from 0; {cells.count} cells were "
-                        "produced.",
-                    ),
-                )
-            for index in range(cells.count):
-                cells.item(index).isSelected = index not in kept
+            count = self._trim_target_cells(
+                cells, target, body_name, kept, tool.entityToken
+            )
             feat = trims.add(inp)
         except Exception:
-            inp.cancel()
+            # The refusal is the answer; a failed cancel must not replace it.
+            with suppress(Exception):
+                inp.cancel()
             raise
         return {
             "feature_name": feat.name,
             "body_name": target.name,
             "kept_cells": sorted(kept),
-            "cells": cells.count,
+            "cells": count,
         }
+
+    def _trim_target_cells(self, cells, target, body_name, kept, tool_token) -> int:
+        """Validate and select the named body's cells; return how many there are.
+
+        ``createInput`` computes cells for **every** surface body the trim tool
+        crosses, and a selected cell is *removed*, so the collection is not the
+        named body's cells alone: measured on 2707.1.23, a tool crossing two sheets
+        returned four cells, and selecting across the whole collection deleted a
+        body the caller never named.  A cell names its body in ``sourceTools``.
+
+        ``add`` invalidates the collection - 2- and 4-cell inputs both answered 1
+        afterwards, measured - so every count the caller is told is read here,
+        before the add, and never from the invalidated collection.
+        """
+        try:
+            total = cells.count
+        except RuntimeError as exc:
+            # Measured: ``2 : InternalValidationError : this->executeStep(
+            # editingFeature_.target(), false)`` when the tool crosses nothing.  A
+            # solid body is refused before this point, so the tool is what is left -
+            # and Fusion's own text stays in the message rather than a guess.
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"Fusion could not compute this trim's cells: {exc}",
+                hints=(
+                    f"Check that the tool crosses '{body_name}' away from its edge.",
+                ),
+            ) from None
+        mine, crossed = [], []
+        for index in range(total):
+            owner = _cell_owner(cells.item(index), tool_token)
+            if owner is None:
+                # No measured call reaches this: every cell of a trim names its body.
+                # Refusing rather than skipping keeps the reply's count true - a
+                # skipped cell could be one the caller asked to remove.
+                raise _hints.Refusal(
+                    "GEOMETRY_UNSUPPORTED",
+                    (
+                        f"Fusion did not say which body cell {index} of {total} "
+                        "came from"
+                    ),
+                    hints=("Pass a tool that crosses the sheet away from its edge.",),
+                )
+            if owner.entityToken == target.entityToken:
+                mine.append(index)
+            else:
+                crossed.append(owner.name)
+        if not mine:
+            others = sorted(set(crossed))
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"the trim tool does not cross '{body_name}'",
+                hints=(
+                    f"Pass a tool that crosses '{body_name}'"
+                    + (f"; this one crosses {', '.join(others)}" if others else "")
+                    + ".",
+                ),
+            )
+        if len(mine) == 1:
+            # One cell means the tool touches the sheet without crossing it, so a
+            # trim has nothing to remove - the shape Fusion answered with
+            # ``3 : No cells are selected.`` on 2707.1.23.
+            raise _hints.Refusal(
+                "GEOMETRY_UNSUPPORTED",
+                f"the trim tool leaves '{body_name}' in one cell, so the trim "
+                "would remove nothing",
+                hints=(
+                    "The tool touches the sheet without crossing it; pass a tool "
+                    "that crosses it.",
+                ),
+            )
+        if max(kept) >= len(mine):
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"keep_cells {sorted(kept)} is out of range - this trim produced "
+                f"{len(mine)} cell(s) of '{body_name}', indexed from 0",
+                hints=(
+                    f"keep_cells counts from 0; '{body_name}' was split into "
+                    f"{len(mine)} cells.",
+                ),
+            )
+        if kept == set(range(len(mine))):
+            raise _hints.Refusal(
+                "INVALID_INPUT",
+                f"keep_cells {sorted(kept)} keeps every cell of '{body_name}', "
+                "so the trim would remove nothing",
+                hints=(
+                    f"Name fewer cells: this trim produced {len(mine)} cells, and "
+                    "at least one has to go.",
+                ),
+            )
+        positions = {index: position for position, index in enumerate(mine)}
+        for index in range(total):
+            # Every other body's cell stays unselected: isSelected means removed,
+            # so selecting one there would trim a body nobody named.
+            position = positions.get(index)
+            cells.item(index).isSelected = position is not None and position not in kept
+        return len(mine)
 
     def create_flange(
         self,

@@ -457,6 +457,73 @@ PARAMETER_REFUSALS = [
         "keep_cells takes cell indices, not 'left'",
         ("Pass whole-number cell indices, counted from 0.",),
     ),
+    # An empty list is judged from the parameters alone: mock mode and the add-in
+    # answer the same sentence.  Before this rule the call reached Fusion, which
+    # answered ``2 : InternalValidationError`` - measured on 2707.1.23, and a sentence
+    # that names nothing a caller can act on.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells must name at least one cell to keep",
+        ("A trim has to leave a cell behind; name the cells that survive.",),
+    ),
+    # A direct-wire caller is not the schema: a string is iterable, so "0" would be
+    # read as cell 0 and "12" as cells 1 and 2; a bool is an int; a fractional float
+    # would truncate to a cell nobody asked for.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": "0", "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes a list of cell indices",
+        ("Pass whole-number cell indices, counted from 0, as an array.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [1.9], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not 1.9",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [True], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not True",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [-1], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells counts from 0, so a cell index is 0 or more",
+        ("Cell 0 is the first; the reply's cells is the last plus one.",),
+    ),
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": None, "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes a list of cell indices",
+        ("Pass whole-number cell indices, counted from 0, as an array.",),
+    ),
+    # ``"²".isdigit()`` is True and ``int("²")`` raises: the converter reads with
+    # ``isdecimal`` so this is a refusal rather than an internal error.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": ["²"], "tool_name": "Cutter"},
+        "INVALID_INPUT",
+        "keep_cells takes cell indices, not '²'",
+        ("Pass whole-number cell indices, counted from 0.",),
+    ),
+    # One body named as both target and tool: judged from the two names, the way a
+    # joint between one component and itself is, so mock mode answers it too.
+    (
+        "trim_surface",
+        {"body_name": "Surf1", "keep_cells": [0], "tool_name": "Surf1"},
+        "INVALID_INPUT",
+        "trim_surface cannot trim a body with itself",
+        ("Pass a plane or a different body.",),
+    ),
     # The hint half is the migration advice: `from_body` was advertised for two
     # releases and never worked, so losing the sentence that says so would ship green
     # without this row (the parity test compares one `_rules` function to itself).
@@ -506,6 +573,14 @@ PARAMETER_REFUSALS = [
         "trim_tool",
         "cam_stock_mode",
         "trim_keep_cells",
+        "trim_keep_cells_empty",
+        "trim_keep_cells_not_a_list",
+        "trim_keep_cells_fractional",
+        "trim_keep_cells_bool",
+        "trim_keep_cells_negative",
+        "trim_keep_cells_null",
+        "trim_keep_cells_superscript",
+        "trim_self",
     ],
 )
 def test_the_validator_and_mock_agree(
@@ -550,6 +625,8 @@ def test_a_usable_trim_target_is_refused_by_neither_side():
     assert rules.surface_tool_refusal({"tool_name": "Cutter"}) is None
     assert rules.surface_tool_refusal({"tool_plane": "xy"}) is None
     assert rules.keep_cells_refusal({"keep_cells": [0, 2]}) is None
+    # No ``keep_cells`` at all is a different mistake - the schema requires it - and a
+    # rule about cell indices has nothing to say about a missing argument.
     assert rules.keep_cells_refusal({}) is None
 
 
@@ -1014,6 +1091,7 @@ _DIVERGENCES = {
     "no_design_model",
     "parameters_failed",
     "save_document_state",
+    "trim_keep_cells_default",
 }
 
 
