@@ -321,11 +321,15 @@ class SceneCommands(_Contract):
     def get_bounding_box(self, name: str):
         """Axis-aligned bounding box for a body or component. Values in cm."""
 
-        def _payload(obj_type, mn, mx):
+        def _payload(obj_type, mn, mx, component=None, occurrence=None):
             return {
                 "found": True,
                 "type": obj_type,
                 "name": name,
+                # The keys every other resolving read carries.  Both are None when the
+                # answer is the component itself, which is what ``type`` already says.
+                "component": component,
+                "occurrence": occurrence,
                 "min": mn,
                 "max": mx,
                 "size": [mx[i] - mn[i] for i in range(3)],
@@ -351,6 +355,8 @@ class SceneCommands(_Contract):
                 "body",
                 [bb.minPoint.x, bb.minPoint.y, bb.minPoint.z],
                 [bb.maxPoint.x, bb.maxPoint.y, bb.maxPoint.z],
+                _component,
+                _occurrence,
             )
 
         # Fall back to component: union bbox of all contained bodies
@@ -389,13 +395,14 @@ class SceneCommands(_Contract):
             # name was NAME_NOT_FOUND - and it refuses a name two components share
             # rather than answering for one of them.
             try:
-                # ``shorthand=False``: the component-name convenience would answer a
-                # component holding several bodies with BODY_NOT_FOUND, which the
-                # fall-through below would restyle as "Entity not found" - a statement
-                # about the design that would be untrue.
-                return self._resolve_body(name, shorthand=False)[0]
+                return self._resolve_body(name)[0]
             except _hints.Refusal as refused:
                 if refused.error_kind not in ("BODY_NOT_FOUND", "NAME_NOT_FOUND"):
+                    raise
+                if self._component_entries(name) is not None:
+                    # A component is not a measurable entity, and its own sentence
+                    # names the bodies it holds; restyling it as "not found" would deny
+                    # one that is right there.
                     raise
             # Then a point (x,y,z): the other thing this command measures.
             if "," in name:
@@ -432,9 +439,11 @@ class SceneCommands(_Contract):
             # inside an occurrence, which this walk used to miss entirely.  An
             # ambiguous name is refused rather than measured against a guess.
             try:
-                return self._resolve_body(name, shorthand=False)[0].faces.item(0)
+                return self._resolve_body(name)[0].faces.item(0)
             except _hints.Refusal as refused:
                 if refused.error_kind != "BODY_NOT_FOUND":
+                    raise
+                if self._component_entries(name) is not None:
                     raise
                 raise _hints.Refusal(
                     "NAME_NOT_FOUND",
@@ -702,7 +711,9 @@ class SceneCommands(_Contract):
 
         body.appearance = appearance
         return {
-            "body": body_name,
+            # Which body: a component name resolves to its single body, so echoing the
+            # argument would not say which body was painted.
+            "body": body.name,
             "color": [red, green, blue],
             "opacity": alpha / 255.0,
             "appearance": color_name,

@@ -417,9 +417,8 @@ class HandlerBase:
         exact = [entry for entry in area if entry[0].name == name]
         if exact:
             return self._one_body(name, exact)
-        qualifier, separator, wanted = name.partition("/")
-        if separator:
-            return self._qualified_body(qualifier.strip(), wanted.strip(), name, area)
+        if "/" in name:
+            return self._qualified_body(name, area)
         entries = self._component_entries(name, area) if shorthand else None
         if entries is not None and len(entries) == 1:
             return entries[0]
@@ -442,18 +441,37 @@ class HandlerBase:
             ),
         )
 
-    def _qualified_body(self, qualifier: str, wanted: str, name: str, area=None):
-        """The body *wanted* inside the component or occurrence named *qualifier*."""
-        entries = self._component_entries(qualifier, area)
-        if entries is None:
-            raise _hints.Refusal(
-                "NAME_NOT_FOUND",
-                f"Component '{qualifier}' not found",
-                hints=(
-                    "list_components names every component and occurrence.",
-                    "A component placed twice is qualified by its occurrence name.",
-                ),
-            )
+    def _qualified_body(self, name: str, area=None):
+        """The body named after the qualifier in *name*, trying each separator.
+
+        A name has no single sensible split: Fusion names a nested occurrence by path
+        (``Parent:1/Child:1``), so a qualifier may itself contain ``/``.  The longest
+        qualifier that names a component wins, and the shortest is what an
+        unknown-component refusal quotes - the caller's typo is in the leftmost half.
+        """
+        missing = None
+        for index in range(len(name) - 1, -1, -1):
+            if name[index] != "/":
+                continue
+            qualifier, wanted = name[:index].strip(), name[index + 1 :].strip()
+            if not qualifier or not wanted:
+                continue
+            entries = self._component_entries(qualifier, area)
+            if entries is None:
+                missing = missing or qualifier
+                continue
+            return self._held_body(entries, qualifier, wanted, name)
+        raise _hints.Refusal(
+            "NAME_NOT_FOUND",
+            f"Component '{missing}' not found",
+            hints=(
+                "list_components names every component and occurrence.",
+                "A component placed twice is qualified by its occurrence name.",
+            ),
+        )
+
+    def _held_body(self, entries, qualifier: str, wanted: str, name: str):
+        """The body *wanted* among *entries*, the bodies a qualifier reached."""
         matches = [entry for entry in entries if entry[0].name == wanted]
         if matches:
             return self._one_body(name, matches)

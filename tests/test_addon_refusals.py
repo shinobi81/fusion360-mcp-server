@@ -410,22 +410,22 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_base.py",
-            629,
+            647,
             "raise refusal: kind comes from _rules.construction_plane_name_refusal",
         ),
         (
             "handler_base.py",
-            644,
+            662,
             "raise refusal: kind comes from _rules.construction_axis_name_refusal",
         ),
         (
             "handler_base.py",
-            917,
+            935,
             "message is not a literal",
         ),
         (
             "handler_base.py",
-            958,
+            976,
             "message is not a literal",
         ),
         (
@@ -520,7 +520,7 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            841,
+            852,
             "message is not a literal",
         ),
         (

@@ -225,9 +225,10 @@ MOCK_DIVERGENCES: dict[str, str] = {
     ),
     "mock_object_info_shape": (
         "mock answers counts as faces/edges/vertices where the add-in answers "
-        "faces_count/edges_count/vertices_count with volume, area and material too - "
-        "mock has no body to measure, so it reports the shape of a mock body rather "
-        "than invent numbers for keys it cannot fill"
+        "faces_count/edges_count/vertices_count with volume, area and material too, "
+        "it sends no is_visible, and it answers type 'BRepBody' where the add-in "
+        "answers 'body' or 'sketch' - mock has no body to measure, so it reports the "
+        "shape of a mock body rather than invent numbers for keys it cannot fill"
     ),
     "no_design_model": (
         "mock has no design, body, face or setup, so a name it is handed is echoed "

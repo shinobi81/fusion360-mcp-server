@@ -68,7 +68,7 @@ The tables are not column-padded, so a row can be edited without touching its ne
 | `list_edges` | ✅ answered a box's twelve edges with index and midpoint<br>✅ resolved `body_name="Sopra"` to the component's single body and reported `component: Sopra` with its 12 edges (#212) | 2707.1.23 | A body's edges: index, endpoints, midpoint, length, curve type, and the `component`/`occurrence` the name resolved to; `body_name` takes `Component/Body` |
 | `list_faces` | ✅ answered a box's six faces with index<br>✅ resolved `body_name="Sopra"` (6 faces) and `"Base/Body1"` (6 faces), reporting `component` in each (#212) | 2707.1.23 | A body's faces: index, surface type, planarity, area, centroid, normal when planar, and the `component`/`occurrence` the name resolved to; `body_name` takes `Component/Body` |
 | `get_bounding_box` | ✅ answered a box's min/max/size/center<br>✅ refused a bare `Body1` two components share as `BODY_AMBIGUOUS` instead of `found: false`, and still answered `Sopra` as `type: component` (#212) | 2707.1.23 | Axis-aligned bbox (min/max/size/center) for body or component; a body name takes `Component/Body`, and a component answers with the union of its bodies |
-| `list_components` | ✅ answered `Component1` with `count`<br>✅ reported each occurrence's own `occurrence` name beside the component's, the qualifier a twice-placed component needs (#212 — reported on 2707.1.23) | 2707.1.23 | List all components in the design, each with its `occurrence` name |
+| `list_components` | ✅ answered `Component1` with `count`<br>✅ reported each occurrence's own `occurrence` name beside the component's, the qualifier a twice-placed component needs (#212 — reported on 2707.1.23) | 2707.1.23 | List all components in the design; every occurrence row carries its `occurrence` name, the root row carries `null` |
 
 <details><summary>Record</summary>
 
@@ -87,6 +87,9 @@ bodies of a 62-entry timeline, each row naming the component that holds it, with
 `bodies_count: 5` derived from the rows listed — all five live in occurrences, which a
 root-only walk counts as 0. `sketches_count` and `features_count` are the *root's*
 counts: the entries live in occurrences, so read 0 as "the root holds none", not "none".
+2026-12-06, `2707.1.23`, #212: each body row carries the `occurrence` it sits in beside
+its `component` — `Body1 (component: Base, occurrence: Base:1)` — the label the
+`BODY_AMBIGUOUS` refusal sends a caller here to read.
 
 **`get_object_info`** — 2026-11-26, `2706.1.17`, #158: answered a body's counts, volume
 and box. 2026-11-29, `2706.1.17`, #205: the same call on a body inside a component

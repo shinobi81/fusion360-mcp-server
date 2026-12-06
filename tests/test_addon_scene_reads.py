@@ -149,6 +149,10 @@ def test_get_bounding_box_reports_the_body_it_was_asked_for(bound_handler):
         "found": True,
         "type": "body",
         "name": "Plate",
+        # The keys every other resolving read carries; both are None for a body that
+        # lives nowhere but the root.
+        "component": None,
+        "occurrence": None,
         "min": [0.0, 0.0, 0.0],
         "max": [10.0, 4.0, 1.0],
         "size": [10.0, 4.0, 1.0],
@@ -662,6 +666,60 @@ def test_get_bounding_box_keeps_name_not_found_for_an_unknown_component(bound_ha
         bound_handler(_nested_body_design()).get_bounding_box("Nope/Nested")
 
     assert raised.value.error_kind == "NAME_NOT_FOUND"
+
+
+def _twice_placed():
+    """``Housing`` placed twice: the state a component name cannot address."""
+    design = FakeDesign(features=2, bodies=[])
+    component = FakeComponent("Housing", bodies=[FakeBody("Body1")])
+    for occurrence_name in ("Housing:1", "Housing:2"):
+        occurrence = FakeOccurrence(component)
+        occurrence.name = occurrence_name
+        design.rootComponent.occurrences.add(occurrence)
+    return design
+
+
+def test_get_scene_info_names_the_occurrence_a_body_sits_in(bound_handler):
+    """The refusals send a caller here for a label it can pass back in."""
+    rows = bound_handler(_twice_placed()).get_scene_info()["bodies"]
+
+    assert [(row["component"], row["occurrence"]) for row in rows] == [
+        ("Housing", "Housing:1"),
+        ("Housing", "Housing:2"),
+    ]
+
+
+def test_measure_distance_takes_a_component_name_holding_one_body(bound_handler):
+    """The shorthand the other body tools get, this one gets too.
+
+    It resolved before the resolver existed, and briefly stopped while the measure
+    helpers briefly opted out of the shorthand - a regression a live call would not
+    have caught, because a refusal is still an answer.
+    """
+    manager = FakeMeasureManager(value=2.5)
+    design = _nested_body_design()
+
+    out = bound_handler(design, _measuring_app(manager)).measure_distance(
+        "Housing", "0,0,0"
+    )
+
+    assert out["distance"] == 2.5
+
+
+def test_measure_angle_keeps_a_component_refusal_that_names_its_bodies(bound_handler):
+    """A component holding two bodies must not answer "Entity not found"."""
+    design = _nested_body_design()
+    design.rootComponent.allOccurrences.item(0).component.bRepBodies.add(
+        FakeBody("Second")
+    )
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        bound_handler(design, _measuring_app(FakeMeasureManager())).measure_angle(
+            "Housing", "Housing"
+        )
+
+    assert raised.value.error_kind == "BODY_NOT_FOUND"
+    assert "holding 2 bodies" in str(raised.value)
 
 
 def test_a_reply_names_the_occurrence_when_the_component_is_placed_twice(

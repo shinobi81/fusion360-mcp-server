@@ -161,6 +161,28 @@ def test_two_instances_of_one_component_are_refused_and_occurrence_names_reach_t
     assert handler._body_by_name("Housing:2/Body1").name == "Body1"
 
 
+def test_a_nested_occurrence_path_is_the_qualifier(bound_handler):
+    """Fusion names a nested occurrence by path, so the qualifier contains '/'.
+
+    The fake models the *name*, not the depth (``allOccurrences`` is one level), which
+    is what the resolver matches on: the longest left-hand side that names a component
+    wins, so ``Parent:1/Child:1/Body1`` reaches the body rather than reading
+    ``Parent:1`` as the component and ``Child:1/Body1`` as the body.
+    """
+    design = FakeDesign(features=2, bodies=[])
+    component = FakeComponent("Child", bodies=[FakeBody("Body1")])
+    occurrence = FakeOccurrence(component)
+    occurrence.name = "Parent:1/Child:1"
+    design.rootComponent.occurrences.add(occurrence)
+
+    body, component_name, occurrence_name = bound_handler(design)._resolve_body(
+        "Parent:1/Child:1/Body1"
+    )
+
+    assert body.name == "Body1"
+    assert (component_name, occurrence_name) == ("Child", "Parent:1/Child:1")
+
+
 def test_body_index_counts_across_components_in_walk_order(bound_handler):
     """A body index that read the root collection was unreachable in an assembly."""
     design = FakeDesign(features=2, bodies=[FakeBody("Plate")])
