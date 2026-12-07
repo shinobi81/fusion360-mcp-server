@@ -148,7 +148,7 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
 
 
 @pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
-def test_a_usable_thicken_direction_is_refused_by_neither_side(direction):
+def test_a_usable_direction_passes_the_shared_rule(direction):
     assert rules.direction_refusal(direction) is None
 
 
@@ -172,12 +172,19 @@ def test_an_unknown_extrude_direction_is_one_sentence_on_both_sides(bound_handle
 
 
 @pytest.mark.parametrize("direction", [None, 5, ["negative"], {"side": "negative"}])
-def test_a_non_string_extrude_direction_is_a_refusal_not_a_crash(direction):
+def test_a_non_string_extrude_direction_is_a_refusal_not_a_crash(
+    bound_handler, direction
+):
     """A socket caller is not the schema: membership compares, it does not hash."""
+    handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.extrude(height=1.0, direction=direction)
+
     refused = mock._extrude({"height": 1.0, "direction": direction})
 
-    assert refused["error_kind"] == "INVALID_INPUT"
-    assert "symmetric" in refused["error_message"]
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
 
 
 def test_a_target_body_conflict_does_not_mask_a_mistyped_direction(bound_handler):
@@ -1138,6 +1145,7 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
 _DIVERGENCES = {
     "mock_object_info_shape",
     "no_design_model",
+    "operation_not_judged",
     "parameters_failed",
     "save_document_state",
     "trim_keep_cells_default",

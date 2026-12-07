@@ -28,13 +28,18 @@ def extrudable(bound_handler):
 
 @pytest.mark.parametrize(
     ("direction", "expected"),
-    [("positive", "positive"), ("negative", "negative")],
+    [
+        ("positive", "PositiveExtentDirection"),
+        ("negative", "NegativeExtentDirection"),
+    ],
 )
 def test_extrude_asks_for_the_side_it_was_given(extrudable, direction, expected):
     extrudable.extrude(height=1.0, direction=direction)
 
     extent = extrudable._root().features.extrudeFeatures.added[0]
     assert extent.one_side is not None, "the one-sided extent was never asked for"
+    # The enum member, not the string the handler compared: Fusion refuses a bare
+    # string here, and a fake whose members spell the direction would not notice.
     assert extent.one_side[0] == expected
     assert extent.one_side[1].distance.value == 1.0
 
@@ -44,15 +49,18 @@ def test_extrude_without_a_direction_still_builds_positive(extrudable):
     extrudable.extrude(height=1.0)
 
     extent = extrudable._root().features.extrudeFeatures.added[0]
-    assert extent.one_side[0] == "positive"
+    assert extent.one_side[0] == "PositiveExtentDirection"
 
 
 def test_symmetric_still_uses_the_symmetric_extent(extrudable):
+    """Full length, one call: the boolean ``setSymmetricExtent`` takes means it."""
     extrudable.extrude(height=1.0, direction="symmetric")
 
     extent = extrudable._root().features.extrudeFeatures.added[0]
     assert extent.one_side is None
     assert extent.symmetric is not None
+    assert extent.symmetric[1] is True
+    assert extent.symmetric[0].value == 1.0
 
 
 def test_a_negative_cut_removes_one_side_and_keeps_its_target(bound_handler):
@@ -73,6 +81,6 @@ def test_a_negative_cut_removes_one_side_and_keeps_its_target(bound_handler):
     )
 
     extent = handler._root().features.extrudeFeatures.added[0]
-    assert extent.one_side[0] == "negative"
+    assert extent.one_side[0] == "NegativeExtentDirection"
     assert extent.operation == "cut"
     assert [body.name for body in extent.participantBodies] == ["Block"]

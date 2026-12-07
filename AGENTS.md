@@ -264,7 +264,7 @@ Seven of these say what the caller's next move is:
 - `SCRIPT_ERROR` — fix the script `execute_code` was handed.
 - `INTERNAL_ERROR` — a bug in the add-in; report it.
 
-Five measured behaviours, worth reading instead of guessing:
+Six measured behaviours, worth reading instead of guessing:
 
 - **A CAM operation needs a tool before it can generate, and a tool is a JSON object
   whose shape must be complete.** Measured on Fusion 2706.1.17: an operation with no tool

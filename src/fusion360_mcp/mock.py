@@ -454,6 +454,7 @@ def _extrude(p: dict) -> dict:
         "sketch": p.get("sketch_name") or "Sketch_mock_xy",
         "height": p.get("height", 1),
         "operation": p.get("operation", "new_body"),
+        "direction": direction,
         "target_body": p.get("target_body"),
     }
 

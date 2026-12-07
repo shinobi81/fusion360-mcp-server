@@ -187,6 +187,7 @@ class TestMockFeatures:
         result = mock_command("extrude", {"height": 3, "operation": "cut"})
         assert result["height"] == 3
         assert result["operation"] == "cut"
+        assert result["direction"] == "positive", "the side the caller asked for"
         assert "body_name" in result
 
     def test_an_unknown_extrude_direction_is_refused(self):

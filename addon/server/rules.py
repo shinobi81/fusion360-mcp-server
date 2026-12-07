@@ -222,6 +222,11 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
+    "operation_not_judged": (
+        "mock answers ok for an `operation` outside the four that extrude, revolve, "
+        "sweep and loft accept, where the add-in refuses it before it reads anything - "
+        "the operation name has no rule on either side yet (#231)"
+    ),
     "parameters_failed": (
         "mock applies every parameter it is given; Fusion refuses some names, and only "
         "Fusion can say which, so mock never answers that key"

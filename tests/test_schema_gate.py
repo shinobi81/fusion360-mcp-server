@@ -254,8 +254,9 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
         ("fillet", "edge_selection", EDGE_SELECTIONS),
         ("chamfer", "edge_selection", EDGE_SELECTIONS),
         ("export", "format", EXPORT_FORMATS),
-        # ``thicken_surface``'s enum and its refusal are one tuple, imported here, so a
-        # value added to one is added to the other or this row fails - not a caller.
+        # ``extrude``'s and ``thicken_surface``'s enums and their one refusal are the
+        # same tuple, imported here, so a value added to one is added to both or this
+        # row fails - not a caller.
         ("extrude", "direction", DIRECTION_NAMES),
         ("thicken_surface", "direction", DIRECTION_NAMES),
         # The guards restored for a direct-wire caller: the add-in refuses these

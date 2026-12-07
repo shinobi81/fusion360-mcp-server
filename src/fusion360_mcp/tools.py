@@ -391,6 +391,12 @@ TOOLS: list[dict] = [
             "type": "string",
             "enum": ["positive", "negative", "symmetric"],
             "default": "positive",
+            "description": (
+                "Which side to build on: positive grows 0 -> +height, negative "
+                "-height -> 0, symmetric centres -height/2 -> +height/2. A value "
+                "outside these three is refused as INVALID_INPUT rather than "
+                "built on one side"
+            ),
         },
         sketch_name=_PROFILE_SKETCH,
         target_body=_target_body("profile"),

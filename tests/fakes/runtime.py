@@ -404,16 +404,18 @@ def _feature_operations() -> types.SimpleNamespace:
 
 
 def _extent_directions() -> types.SimpleNamespace:
-    """``ExtentDirections``: the three members ``setOneSideExtent`` accepts.
+    """``ExtentDirections``: the members Fusion ships, values spelling those members.
 
-    Fusion's member names are the handler's own; their values here are those names,
-    lowercased the way ``_feature_operations`` spells its members, so a recorded
-    extent reads as the side it was asked for.
+    Fusion's enum has all three; ``setOneSideExtent`` accepts the two one-sided ones and
+    ``setSymmetricExtent`` covers the third.  The values are the member names, the style
+    ``_calculation_accuracy`` uses below, so a handler that handed the bare direction
+    string to ``setOneSideExtent`` fails a test instead of passing one - Fusion refuses
+    that string, because the type it wants is the enum.
     """
     return types.SimpleNamespace(
-        PositiveExtentDirection="positive",
-        NegativeExtentDirection="negative",
-        SymmetricExtentDirection="symmetric",
+        PositiveExtentDirection="PositiveExtentDirection",
+        NegativeExtentDirection="NegativeExtentDirection",
+        SymmetricExtentDirection="SymmetricExtentDirection",
     )
 
 

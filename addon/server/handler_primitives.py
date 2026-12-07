@@ -745,6 +745,10 @@ class PrimitiveCommands(_Contract):
             h_vi = adsk.core.ValueInput.createByReal(payload)
         else:
             h_vi = adsk.core.ValueInput.createByString(payload)
+        # The retired call, and the only one ``extrude`` no longer makes: its first
+        # argument is ``isSymmetric``, not a sign, and ``False`` is the argument this
+        # builder means - measured on 2707.1.23 as one side, positive
+        # (tests/test_addon_feature_edits.py pins it).
         ext_input.setDistanceExtent(False, h_vi)
         feat = ext_feats.add(ext_input)
 

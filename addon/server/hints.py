@@ -337,8 +337,9 @@ _RULES: list[tuple[str, str, list[str]]] = [
         ],
     ),
     (
-        # ``thicken_surface``'s direction takes the shape ``ruled_surface``'s rule_type
-        # does: the message names all three accepted values, so the hints repeat them.
+        # ``extrude``'s and ``thicken_surface``'s direction takes the shape
+        # ``ruled_surface``'s rule_type does: the message names all three accepted
+        # values, so the hints repeat them.
         r"unknown direction",
         "INVALID_INPUT",
         [
