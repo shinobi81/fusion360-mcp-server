@@ -264,7 +264,7 @@ Seven of these say what the caller's next move is:
 - `SCRIPT_ERROR` — fix the script `execute_code` was handed.
 - `INTERNAL_ERROR` — a bug in the add-in; report it.
 
-Five measured behaviours, worth reading instead of guessing:
+Six measured behaviours, worth reading instead of guessing:
 
 - **A CAM operation needs a tool before it can generate, and a tool is a JSON object
   whose shape must be complete.** Measured on Fusion 2706.1.17: an operation with no tool
@@ -298,6 +298,13 @@ Five measured behaviours, worth reading instead of guessing:
   sketch plane is refused as `AXIS_OUT_OF_PLANE`. Read
   `axis_model_start`/`axis_model_end` to confirm where it ran; an origin off the plane
   also carries `axis_snapped_to_sketch_plane: true`.
+- **`extrude`'s `direction` is judged before anything is built, and `negative` builds one
+  side.** Measured on 2707.1.23: a value the tool cannot read (`"both"`, a capitalised
+  spelling) is refused `INVALID_INPUT` rather than extruded positive with `ok: true`;
+  `positive` spans 0 → +h, `negative` −h → 0, `symmetric` −h/2 → +h/2. The side comes from
+  `ExtentDirections` through `setOneSideExtent`, because `setDistanceExtent` is retired
+  and its first argument is `isSymmetric` - passing `direction == "negative"` there built
+  twice the height, centred (`#227`).
 - **On `extrude`/`revolve`/`sweep`/`loft`, a `cut`, `join` or `intersect` hits every body
   the profile reaches — name `target_body` unless that is what you want.** Left out, the
   choice is Fusion's own inference (`participantBodies` empty); `target_body` sets that

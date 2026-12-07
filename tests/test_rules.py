@@ -6,8 +6,9 @@ exception the handler raises — instead of trusting both to call the same funct
 same ``error_kind`` and the same ``error_message``.  Most parameter sets below are
 refused before any body is read, which is why the body many of these calls pass is a
 sentinel that any read of would fail on; the cases whose command resolves a body or a
-face first - ``ruled_surface``'s ``rule_type``, ``thicken_surface``'s ``direction`` and
-others - pass a real one.  Either way the two sides are compared on kind and message.
+face first - ``ruled_surface``'s ``rule_type``, ``thicken_surface``'s ``direction``,
+``extrude``'s ``direction`` and others - pass a real one.  Either way the two sides are
+compared on kind and message.
 """
 
 from __future__ import annotations
@@ -147,8 +148,72 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
 
 
 @pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
-def test_a_usable_thicken_direction_is_refused_by_neither_side(direction):
-    assert rules.thicken_direction_refusal(direction) is None
+def test_a_usable_direction_passes_the_shared_rule(direction):
+    """The rule's None reaches an answer through mock, not just the constant.
+
+    The handler half of this is pinned in tests/test_addon_extrude_extent.py.
+    """
+    assert rules.direction_refusal(direction) is None
+
+    answered = mock._extrude({"height": 1.0, "direction": direction})
+
+    assert "error_kind" not in answered
+    assert answered["direction"] == direction
+
+
+def test_an_unknown_extrude_direction_is_one_sentence_on_both_sides(bound_handler):
+    """Judged before the sketch lookup, so a design with no sketch still refuses it.
+
+    The caller learns the typo, not "No profiles in sketch" - which is the mistake a
+    refusal checked in the wrong order would report instead.  ``extrude`` used to read
+    its direction by equality, so an unread value built on the positive side and
+    answered ``ok: true``.
+    """
+    handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.extrude(height=1.0, direction="Negative")
+
+    refused = mock._extrude({"height": 1.0, "direction": "Negative"})
+
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+@pytest.mark.parametrize("direction", [None, 5, ["negative"], {"side": "negative"}])
+def test_a_non_string_extrude_direction_is_a_refusal_not_a_crash(
+    bound_handler, direction
+):
+    """A socket caller is not the schema: membership compares, it does not hash."""
+    handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.extrude(height=1.0, direction=direction)
+
+    refused = mock._extrude({"height": 1.0, "direction": direction})
+
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+def test_a_target_body_conflict_does_not_mask_a_mistyped_direction(bound_handler):
+    """Both sides judge the direction before the target: the two mistakes report alike.
+
+    ``extrude`` refuses from the parameters alone where the handler's order puts that
+    check - before the sketch and before ``target_body`` - and mock has to judge in the
+    same order or the two modes name different mistakes for one call.
+    """
+    handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.extrude(height=1.0, direction="both", target_body="Body1")
+
+    refused = mock._extrude(
+        {"height": 1.0, "direction": "both", "target_body": "Body1"}
+    )
+
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
 
 
 def test_the_sketch_plane_z_note_is_one_sentence_on_both_sides(bare_handler):
@@ -1089,6 +1154,7 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
 _DIVERGENCES = {
     "mock_object_info_shape",
     "no_design_model",
+    "operation_not_judged",
     "parameters_failed",
     "save_document_state",
     "trim_keep_cells_default",

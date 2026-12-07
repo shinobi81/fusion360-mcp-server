@@ -43,11 +43,11 @@ EDGE_SELECTIONS = ("all", "top", "bottom", "vertical")
 #: tuple, so the gate and the validator refuse one set, not two.
 EXPORT_FORMATS = ("stl", "step", "stp", "f3d")
 
-#: The directions ``thicken_surface`` accepts, in the order ``tools.py`` advertises
-#: them.  ``test_schema_gate`` pins the schema enum to this tuple and
-#: ``thicken_direction_refusal`` tests membership against it, so the gate and the
-#: refusal hold one set, not two - the enum is a JSON literal that cannot import this.
-THICKEN_DIRECTIONS = ("positive", "negative", "symmetric")
+#: The directions ``extrude`` and ``thicken_surface`` accept, in the order ``tools.py``
+#: advertises them.  ``test_schema_gate`` pins **both** schema enums to this one tuple
+#: and ``direction_refusal`` tests membership against it, so the gate and the refusal
+#: hold one set, not two - the enum is a JSON literal that cannot import this.
+DIRECTION_NAMES = ("positive", "negative", "symmetric")
 
 #: The joint types both joint tools accept: ``add_joint`` defaults an omitted one to
 #: ``rigid``, ``create_as_built_joint`` requires it.  ``tools.py`` advertises this tuple
@@ -217,11 +217,16 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: first kind and was not listed, which is why the table exists.  Deliberate
 #: divergences that live outside it say so in their own code: ``undo`` always answers
 #: the direct-design shape, ``execute_code`` reports zero deltas because mock runs
-#: nothing,
-#: and the two checkpoint tools answer ``saved_before: false`` with
+#: nothing, and the two checkpoint tools answer ``saved_before: false`` with
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
+    "operation_not_judged": (
+        "mock answers ok for an `operation` outside the four that extrude, revolve, "
+        "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
+        "from _operation_type, not a rules.py sentence, so mock has nothing shared to "
+        "answer with (#231)"
+    ),
     "parameters_failed": (
         "mock applies every parameter it is given; Fusion refuses some names, and only "
         "Fusion can say which, so mock never answers that key"
@@ -1153,18 +1158,23 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
     )
 
 
-def thicken_direction_refusal(direction: str) -> _hints.Refusal | None:
-    """The refusal a ``thicken_surface`` ``direction`` earns, or None when usable.
+def direction_refusal(direction: str) -> _hints.Refusal | None:
+    """The refusal an unknown ``direction`` earns, or None when it is one of the three.
+
+    Shared by ``extrude`` and ``thicken_surface``: their accepted sets are the same
+    three spellings, so one rule answers both rather than two functions drifting apart.
 
     Judged from the parameter alone, so mock mode refuses the same value instead of
     rehearsing a call the add-in refuses.  The schema's enum is advisory and a socket
-    caller is not the schema, which matters more here than for a name: the handler reads
-    ``symmetric`` by equality, so an unknown value - a capitalised one especially -
-    would build the solid on one side and answer ``ok: true``, which is the same silent
-    wrong geometry this tool's quarter exists to remove, off by a side instead of by a
-    factor.
+    caller is not the schema, which matters more here than for a name: a handler reads
+    the direction by equality, so an unknown value - a capitalised one especially -
+    would fall to a default side and answer ``ok: true``, which is silent wrong
+    geometry.
+
+    Membership against a tuple compares and does not hash, so a list or an object from a
+    socket caller reaches this refusal instead of raising ``TypeError`` out of the rule.
     """
-    if direction in THICKEN_DIRECTIONS:
+    if direction in DIRECTION_NAMES:
         return None
     return _hints.Refusal(
         "INVALID_INPUT",

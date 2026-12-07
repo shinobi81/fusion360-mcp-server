@@ -745,6 +745,12 @@ class PrimitiveCommands(_Contract):
             h_vi = adsk.core.ValueInput.createByReal(payload)
         else:
             h_vi = adsk.core.ValueInput.createByString(payload)
+        # The add-in's last use of ``ExtrudeFeatureInput.setDistanceExtent``;
+        # ``extrude`` no longer makes it.
+        # Its first argument is ``isSymmetric``, not a sign, and ``False`` is the
+        # argument this builder means - one side, positive, the extent the old extrude
+        # path measured on 2707.1.23 at ``z`` 0.0 -> 1.0.  The boolean is pinned by
+        # tests/test_addon_feature_edits.py.
         ext_input.setDistanceExtent(False, h_vi)
         feat = ext_feats.add(ext_input)
 

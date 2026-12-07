@@ -56,6 +56,11 @@ CASES = [
         {"body_name": "Surf1", "thickness": 0.2, "direction": "both"},
         "Unknown direction",
     ),
+    # ``extrude`` shares that tuple, and its enum is the only refusal an MCP caller
+    # sees; the asserted fragment is the opening of the sentence a socket caller gets
+    # in full.  ``test_every_declared_enum_matches_the_set_the_add_in_refuses`` pins
+    # both enums to the one tuple.
+    ("extrude", {"height": 1.0, "direction": "both"}, "Unknown direction"),
     # ``create_bend`` judged its own ``line_position`` until this task; the enum is
     # what refuses a position outside start/center/end now.
     (
@@ -248,15 +253,17 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
     subset - ``value_kind`` per joint type - moves to its domain task as a site
     ``Refusal`` instead.
     """
-    from addon.server.rules import EDGE_SELECTIONS, EXPORT_FORMATS, THICKEN_DIRECTIONS
+    from addon.server.rules import DIRECTION_NAMES, EDGE_SELECTIONS, EXPORT_FORMATS
 
     answered = [
         ("fillet", "edge_selection", EDGE_SELECTIONS),
         ("chamfer", "edge_selection", EDGE_SELECTIONS),
         ("export", "format", EXPORT_FORMATS),
-        # ``thicken_surface``'s enum and its refusal are one tuple, imported here, so a
-        # value added to one is added to the other or this row fails - not a caller.
-        ("thicken_surface", "direction", THICKEN_DIRECTIONS),
+        # ``extrude``'s and ``thicken_surface``'s enums and their one refusal are the
+        # same tuple, imported here, so a value added to one is added to both or this
+        # row fails - not a caller.
+        ("extrude", "direction", DIRECTION_NAMES),
+        ("thicken_surface", "direction", DIRECTION_NAMES),
         # The guards restored for a direct-wire caller: the add-in refuses these
         # too, so deleting the enum would reopen the hole rather than move it.
         ("draw_circles", "axis", ("x", "y")),

@@ -41,6 +41,7 @@ from ._rules import (
     construction_plane_tangent_refusal,
     delete_index_refusal,
     delete_selector_refusal,
+    direction_refusal,
     document_untitled_refusal,
     edge_selector_refusal,
     export_body_refusal,
@@ -58,7 +59,6 @@ from ._rules import (
     surface_tool_refusal,
     symmetry_line_refusal,
     target_body_refusal,
-    thicken_direction_refusal,
     timeline_position_refusal,
     timeline_selector_refusal,
     trim_self_refusal,
@@ -440,6 +440,12 @@ def _target_body_error(p: dict) -> dict | None:
 
 
 def _extrude(p: dict) -> dict:
+    # The direction first, the order the handler raises in: it refuses from the
+    # parameters alone before it looks the sketch up, and a direction read by equality
+    # used to build on the positive side and answer ok:true.
+    direction = p.get("direction", "positive")
+    if refusal := direction_refusal(direction):
+        return _refusal_error(refusal)
     refused = _target_body_error(p)
     if refused is not None:
         return refused
@@ -448,6 +454,7 @@ def _extrude(p: dict) -> dict:
         "sketch": p.get("sketch_name") or "Sketch_mock_xy",
         "height": p.get("height", 1),
         "operation": p.get("operation", "new_body"),
+        "direction": direction,
         "target_body": p.get("target_body"),
     }
 
@@ -1857,7 +1864,7 @@ def _thicken_surface(p: dict) -> dict:
     # it: a name the mock cannot answer for wins over the direction.  (Only the shape
     # is judged here - a name Fusion would refuse is `BODY_NOT_FOUND` in real mode.)
     direction = p.get("direction", "symmetric")
-    refusal = thicken_direction_refusal(direction)
+    refusal = direction_refusal(direction)
     if refusal is not None:
         return _refusal_error(refusal)
     return {

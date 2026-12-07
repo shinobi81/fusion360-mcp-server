@@ -534,6 +534,17 @@ class FakeCombineFeatures:
         return type("FakeFeature", (), {"name": f"Combine{len(self.inputs)}"})()
 
 
+class FakeDistanceExtentDefinition:
+    """``DistanceExtentDefinition.create(distance)``: the distance, and nothing else."""
+
+    def __init__(self, distance):
+        self.distance = distance
+
+    @staticmethod
+    def create(distance) -> FakeDistanceExtentDefinition:
+        return FakeDistanceExtentDefinition(distance)
+
+
 class FakeExtrudeInput:
     """``extrudeFeatures.createInput(profile, operation)`` and its two extents."""
 
@@ -541,14 +552,19 @@ class FakeExtrudeInput:
         self.profile = profile
         self.operation = operation
         self.symmetric = None
+        self.one_side = None
         self.distance = None
         # Empty means "let Fusion pick the bodies this operation touches".
         self.participantBodies: list = []
 
-    def setSymmetricExtent(self, distance, is_full_width) -> None:
-        self.symmetric = (distance, is_full_width)
+    def setSymmetricExtent(self, distance, is_full_length) -> None:
+        self.symmetric = (distance, is_full_length)
+
+    def setOneSideExtent(self, extent, direction) -> None:
+        self.one_side = (direction, extent)
 
     def setDistanceExtent(self, is_symmetric, distance) -> None:
+        """The retired call: ``create_box_parametric`` still asks through it."""
         self.distance = (is_symmetric, distance)
 
 

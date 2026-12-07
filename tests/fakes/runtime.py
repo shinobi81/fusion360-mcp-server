@@ -403,6 +403,22 @@ def _feature_operations() -> types.SimpleNamespace:
     )
 
 
+def _extent_directions() -> types.SimpleNamespace:
+    """``ExtentDirections``: the members Fusion ships, values spelling those members.
+
+    Fusion's enum has all three; ``setOneSideExtent`` accepts the two one-sided ones and
+    ``setSymmetricExtent`` covers the third.  The values are the member names, the style
+    ``_calculation_accuracy`` uses below, so a handler that handed the bare direction
+    string to ``setOneSideExtent`` fails a test instead of passing one - Fusion refuses
+    that string, because the type it wants is the enum.
+    """
+    return types.SimpleNamespace(
+        PositiveExtentDirection="PositiveExtentDirection",
+        NegativeExtentDirection="NegativeExtentDirection",
+        SymmetricExtentDirection="SymmetricExtentDirection",
+    )
+
+
 def _calculation_accuracy() -> types.SimpleNamespace:
     """``CalculationAccuracy``: the four levels ``get_physical_properties`` maps to.
 
@@ -571,6 +587,10 @@ def install() -> None:
         DesignTypes=_design_types(),
         CalculationAccuracy=_calculation_accuracy(),
         FeatureOperations=_feature_operations(),
+        ExtentDirections=_extent_directions(),
+        DistanceExtentDefinition=(
+            importlib.import_module("tests.fakes.design").FakeDistanceExtentDefinition
+        ),
         AutoConstrainResultTypes=_auto_constrain_result_types(),
         UserCoordinateSystemGeometry_createByPoint=(
             FakeUserCoordinateSystemGeometry.createByPoint
