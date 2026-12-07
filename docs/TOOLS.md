@@ -253,7 +253,7 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `extrude` | ✅ cut a 15.7 g void from a box | 2706.1.17 | Extrude a sketch profile; `target_body` limits a cut/join/intersect |
+| `extrude` | ✅ cut a 15.7 g void from a box<br>✅ extruded a 3x3 rectangle 1 cm three ways: `positive` z 0.0 → 1.0, `negative` z −1.0 → 0.0, `symmetric` z −0.5 → 0.5, each volume 9.0 (2707.1.23) (#232)<br>✅ cut 0.5 cm³ = 3.925 g on the negative side from a 24 cm³ box (2707.1.23) (#232)<br>❌ `direction` `"both"` or `"Negative"` — refused as `INVALID_INPUT`: the value was unreadable, so it used to build on the positive side and answer `ok: true` (2707.1.23) (#232) | 2707.1.23 | Extrude a sketch profile; `direction` (`positive`/`negative`/`symmetric`) picks the side, and `target_body` limits a cut/join/intersect |
 | `revolve` | ✅ revolved a 2x4 cm rectangle 360 deg<br>❌ axis out of the sketch plane — refused as `AXIS_OUT_OF_PLANE`: the axis left the profile's sketch plane, so Fusion never saw the call (2706.1.17) | 2706.1.17 | Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect |
 | `sweep` | ✅ swept a circle on xz along a line on xy | 2706.1.17 | Sweep a profile along a path; `target_body` limits a cut/join/intersect |
 | `loft` | ✅ lofted a square at z=0 to a circle at z=10 | 2706.1.17 | Loft between two or more profiles; `target_body` limits a cut/join/intersect |
@@ -278,6 +278,13 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 **`extrude`** — 2026-11-26, `2706.1.17`, #158: cut a 15.7 g void from a box; a cut whose
 profile reached nothing was refused by Fusion (`3 : No target body found to cut or
 intersect!`)
+
+**`extrude` direction** — 2026-12-07, `2707.1.23`, #232: a 3x3 rectangle extruded 1 cm
+three ways answered `positive` `z` 0.0 → 1.0, `negative` `z` −1.0 → 0.0 and `symmetric`
+`z` −0.5 → 0.5, each volume 9.0 and `mass_g_delta` 70.65 — `negative` was `z` −1.0 → 1.0
+at volume 18.0 before, because the extent call was retired and its boolean is
+`isSymmetric`. `both` and `Negative` were refused `INVALID_INPUT` with no `deltas`, and
+a 1x1 cut 0.5 cm deep on the negative side removed 3.925 g from a 24 cm³ box.
 
 **`revolve`** — 2026-11-28, `2706.1.17`, #164: revolved a 2x4 cm rectangle 360 deg about
 the vertical model axis at x=10: `body_count` 1 -> 2, `axis_model_start` (10,0,0),
