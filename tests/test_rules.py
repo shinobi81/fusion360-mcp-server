@@ -149,16 +149,22 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
 
 @pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
 def test_a_usable_direction_passes_the_shared_rule(direction):
+    """The refusal's None reaches a real answer on both sides, not just the constant."""
     assert rules.direction_refusal(direction) is None
+
+    answered = mock._extrude({"height": 1.0, "direction": direction})
+
+    assert "error_kind" not in answered
+    assert answered["direction"] == direction
 
 
 def test_an_unknown_extrude_direction_is_one_sentence_on_both_sides(bound_handler):
     """Judged before the sketch lookup, so a design with no sketch still refuses it.
 
     The caller learns the typo, not "No profiles in sketch" - which is the mistake a
-    refusal checked in the wrong order would report instead.  ``extrude`` reads its
-    direction by equality, so an unread value used to build on the positive side and
-    answer ``ok: true``.
+    refusal checked in the wrong order would report instead.  ``extrude`` used to read
+    its direction by equality, so an unread value built on the positive side and
+    answered ``ok: true``.
     """
     handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
 

@@ -53,7 +53,7 @@ def test_extrude_without_a_direction_still_builds_positive(extrudable):
 
 
 def test_symmetric_still_uses_the_symmetric_extent(extrudable):
-    """Full length, one call: the boolean ``setSymmetricExtent`` takes means it."""
+    """``True`` is ``isFullLength``: the height is the total, spanning ±h/2."""
     extrudable.extrude(height=1.0, direction="symmetric")
 
     extent = extrudable._root().features.extrudeFeatures.added[0]

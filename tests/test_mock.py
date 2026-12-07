@@ -187,8 +187,15 @@ class TestMockFeatures:
         result = mock_command("extrude", {"height": 3, "operation": "cut"})
         assert result["height"] == 3
         assert result["operation"] == "cut"
-        assert result["direction"] == "positive", "the side the caller asked for"
+        assert result["direction"] == "positive", "the handler's own default"
         assert "body_name" in result
+
+    def test_extrude_echoes_the_direction_it_judged(self):
+        """An agent rehearsing needs to read back which side it asked for."""
+        result = mock_command("extrude", {"height": 1.0, "direction": "negative"})
+
+        assert result["ok"] is True
+        assert result["direction"] == "negative"
 
     def test_an_unknown_extrude_direction_is_refused(self):
         """Mock mode must not rehearse the positive extrude the add-in refuses."""
