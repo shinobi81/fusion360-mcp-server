@@ -403,6 +403,20 @@ def _feature_operations() -> types.SimpleNamespace:
     )
 
 
+def _extent_directions() -> types.SimpleNamespace:
+    """``ExtentDirections``: the three members ``setOneSideExtent`` accepts.
+
+    Fusion's member names are the handler's own; their values here are those names,
+    lowercased the way ``_feature_operations`` spells its members, so a recorded
+    extent reads as the side it was asked for.
+    """
+    return types.SimpleNamespace(
+        PositiveExtentDirection="positive",
+        NegativeExtentDirection="negative",
+        SymmetricExtentDirection="symmetric",
+    )
+
+
 def _calculation_accuracy() -> types.SimpleNamespace:
     """``CalculationAccuracy``: the four levels ``get_physical_properties`` maps to.
 
@@ -571,6 +585,10 @@ def install() -> None:
         DesignTypes=_design_types(),
         CalculationAccuracy=_calculation_accuracy(),
         FeatureOperations=_feature_operations(),
+        ExtentDirections=_extent_directions(),
+        DistanceExtentDefinition=(
+            importlib.import_module("tests.fakes.design").FakeDistanceExtentDefinition
+        ),
         AutoConstrainResultTypes=_auto_constrain_result_types(),
         UserCoordinateSystemGeometry_createByPoint=(
             FakeUserCoordinateSystemGeometry.createByPoint

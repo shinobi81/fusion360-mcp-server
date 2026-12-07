@@ -404,6 +404,12 @@ class FeatureCommands(_Contract):
 
         ``target_body`` names the body a cut/join/intersect applies to; without
         it Fusion applies the operation to every body the profile reaches.
+
+        The side comes from ``ExtentDirections`` through ``setOneSideExtent``:
+        ``setDistanceExtent`` is retired on 2707.1.23 and its first argument is
+        ``isSymmetric``, not a sign, so passing the negative direction there built a
+        symmetric extent - twice the height, centred (measured: volume 18.0 for
+        ``height: 1.0``, ``z`` -1.0 -> 1.0).
         """
         root = self._root()
         # The operation first: a mistyped one invalidates everything after it,
@@ -422,11 +428,17 @@ class FeatureCommands(_Contract):
 
         ext_feats = root.features.extrudeFeatures
         ext_input = ext_feats.createInput(profile, feature_operation)
-        dist = adsk.core.ValueInput.createByReal(height)
+        distance = adsk.core.ValueInput.createByReal(height)
         if direction == "symmetric":
-            ext_input.setSymmetricExtent(dist, True)
+            ext_input.setSymmetricExtent(distance, True)
         else:
-            ext_input.setDistanceExtent(direction == "negative", dist)
+            extent = adsk.fusion.DistanceExtentDefinition.create(distance)
+            side = (
+                adsk.fusion.ExtentDirections.NegativeExtentDirection
+                if direction == "negative"
+                else adsk.fusion.ExtentDirections.PositiveExtentDirection
+            )
+            ext_input.setOneSideExtent(extent, side)
         if target is not None:
             ext_input.participantBodies = [target]
 

@@ -495,12 +495,12 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_features.py",
-            416,
+            422,
             "raise refusal: kind comes from _rules.direction_refusal",
         ),
         (
             "handler_features.py",
-            998,
+            1010,
             "message is not a literal",
         ),
         (
