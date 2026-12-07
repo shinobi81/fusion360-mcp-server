@@ -217,8 +217,7 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: first kind and was not listed, which is why the table exists.  Deliberate
 #: divergences that live outside it say so in their own code: ``undo`` always answers
 #: the direct-design shape, ``execute_code`` reports zero deltas because mock runs
-#: nothing,
-#: and the two checkpoint tools answer ``saved_before: false`` with
+#: nothing, and the two checkpoint tools answer ``saved_before: false`` with
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {

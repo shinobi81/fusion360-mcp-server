@@ -57,8 +57,9 @@ CASES = [
         "Unknown direction",
     ),
     # ``extrude`` shares that tuple, and its enum is the only refusal an MCP caller
-    # sees; the fragment is the opening of the sentence a socket caller gets in full.
-    # test_every_declared_enum_matches_the_set_the_add_in_refuses pins both enums.
+    # sees; the asserted fragment is the opening of the sentence a socket caller gets
+    # in full.  ``test_every_declared_enum_matches_the_set_the_add_in_refuses`` pins
+    # both enums to the one tuple.
     ("extrude", {"height": 1.0, "direction": "both"}, "Unknown direction"),
     # ``create_bend`` judged its own ``line_position`` until this task; the enum is
     # what refuses a position outside start/center/end now.
