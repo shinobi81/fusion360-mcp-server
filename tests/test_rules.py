@@ -149,7 +149,10 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
 
 @pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
 def test_a_usable_direction_passes_the_shared_rule(direction):
-    """The refusal's None reaches a real answer on both sides, not just the constant."""
+    """The rule's None reaches an answer through mock, not just the constant.
+
+    The handler half of this is pinned in tests/test_addon_extrude_extent.py.
+    """
     assert rules.direction_refusal(direction) is None
 
     answered = mock._extrude({"height": 1.0, "direction": direction})

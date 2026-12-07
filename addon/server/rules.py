@@ -224,8 +224,8 @@ def document_untitled_refusal() -> _hints.Refusal:
 MOCK_DIVERGENCES: dict[str, str] = {
     "operation_not_judged": (
         "mock answers ok for an `operation` outside the four that extrude, revolve, "
-        "sweep and loft accept, where the add-in refuses it before it reads anything - "
-        "neither side judges the name in rules.py yet, so mock has no sentence to "
+        "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
+        "from _operation_type, not a rules.py sentence, so mock has nothing shared to "
         "answer with (#231)"
     ),
     "parameters_failed": (

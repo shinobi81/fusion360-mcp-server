@@ -557,8 +557,8 @@ class FakeExtrudeInput:
         # Empty means "let Fusion pick the bodies this operation touches".
         self.participantBodies: list = []
 
-    def setSymmetricExtent(self, distance, is_full_width) -> None:
-        self.symmetric = (distance, is_full_width)
+    def setSymmetricExtent(self, distance, is_full_length) -> None:
+        self.symmetric = (distance, is_full_length)
 
     def setOneSideExtent(self, extent, direction) -> None:
         self.one_side = (direction, extent)
