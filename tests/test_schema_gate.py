@@ -248,7 +248,7 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
     subset - ``value_kind`` per joint type - moves to its domain task as a site
     ``Refusal`` instead.
     """
-    from addon.server.rules import EDGE_SELECTIONS, EXPORT_FORMATS, THICKEN_DIRECTIONS
+    from addon.server.rules import DIRECTION_NAMES, EDGE_SELECTIONS, EXPORT_FORMATS
 
     answered = [
         ("fillet", "edge_selection", EDGE_SELECTIONS),
@@ -256,7 +256,8 @@ def test_every_declared_enum_matches_the_set_the_add_in_refuses():
         ("export", "format", EXPORT_FORMATS),
         # ``thicken_surface``'s enum and its refusal are one tuple, imported here, so a
         # value added to one is added to the other or this row fails - not a caller.
-        ("thicken_surface", "direction", THICKEN_DIRECTIONS),
+        ("extrude", "direction", DIRECTION_NAMES),
+        ("thicken_surface", "direction", DIRECTION_NAMES),
         # The guards restored for a direct-wire caller: the add-in refuses these
         # too, so deleting the enum would reopen the hole rather than move it.
         ("draw_circles", "axis", ("x", "y")),

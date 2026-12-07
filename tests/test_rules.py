@@ -148,7 +148,7 @@ def test_the_handler_and_the_mock_refuse_an_unknown_direction_alike(bound_handle
 
 @pytest.mark.parametrize("direction", ["symmetric", "positive", "negative"])
 def test_a_usable_thicken_direction_is_refused_by_neither_side(direction):
-    assert rules.thicken_direction_refusal(direction) is None
+    assert rules.direction_refusal(direction) is None
 
 
 def test_the_sketch_plane_z_note_is_one_sentence_on_both_sides(bare_handler):

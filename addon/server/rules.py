@@ -43,11 +43,11 @@ EDGE_SELECTIONS = ("all", "top", "bottom", "vertical")
 #: tuple, so the gate and the validator refuse one set, not two.
 EXPORT_FORMATS = ("stl", "step", "stp", "f3d")
 
-#: The directions ``thicken_surface`` accepts, in the order ``tools.py`` advertises
-#: them.  ``test_schema_gate`` pins the schema enum to this tuple and
-#: ``thicken_direction_refusal`` tests membership against it, so the gate and the
-#: refusal hold one set, not two - the enum is a JSON literal that cannot import this.
-THICKEN_DIRECTIONS = ("positive", "negative", "symmetric")
+#: The directions ``extrude`` and ``thicken_surface`` accept, in the order ``tools.py``
+#: advertises them.  ``test_schema_gate`` pins **both** schema enums to this one tuple
+#: and ``direction_refusal`` tests membership against it, so the gate and the refusal
+#: hold one set, not two - the enum is a JSON literal that cannot import this.
+DIRECTION_NAMES = ("positive", "negative", "symmetric")
 
 #: The joint types both joint tools accept: ``add_joint`` defaults an omitted one to
 #: ``rigid``, ``create_as_built_joint`` requires it.  ``tools.py`` advertises this tuple
@@ -1153,18 +1153,23 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
     )
 
 
-def thicken_direction_refusal(direction: str) -> _hints.Refusal | None:
-    """The refusal a ``thicken_surface`` ``direction`` earns, or None when usable.
+def direction_refusal(direction: str) -> _hints.Refusal | None:
+    """The refusal an unknown ``direction`` earns, or None when it is one of the three.
+
+    Shared by ``extrude`` and ``thicken_surface``: their accepted sets are the same
+    three spellings, so one rule answers both rather than two functions drifting apart.
 
     Judged from the parameter alone, so mock mode refuses the same value instead of
     rehearsing a call the add-in refuses.  The schema's enum is advisory and a socket
-    caller is not the schema, which matters more here than for a name: the handler reads
-    ``symmetric`` by equality, so an unknown value - a capitalised one especially -
-    would build the solid on one side and answer ``ok: true``, which is the same silent
-    wrong geometry this tool's quarter exists to remove, off by a side instead of by a
-    factor.
+    caller is not the schema, which matters more here than for a name: a handler reads
+    the direction by equality, so an unknown value - a capitalised one especially -
+    would fall to a default side and answer ``ok: true``, which is silent wrong
+    geometry.
+
+    Membership against a tuple compares and does not hash, so a list or an object from a
+    socket caller reaches this refusal instead of raising ``TypeError`` out of the rule.
     """
-    if direction in THICKEN_DIRECTIONS:
+    if direction in DIRECTION_NAMES:
         return None
     return _hints.Refusal(
         "INVALID_INPUT",

@@ -119,7 +119,7 @@ class SurfaceCommands(_Contract):
         """
         root = self._root()
         body = self._body_by_name(body_name)
-        if refusal := _rules.thicken_direction_refusal(direction):
+        if refusal := _rules.direction_refusal(direction):
             raise refusal
 
         faces = adsk.core.ObjectCollection.create()
