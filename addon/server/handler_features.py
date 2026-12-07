@@ -408,8 +408,12 @@ class FeatureCommands(_Contract):
         root = self._root()
         # The operation first: a mistyped one invalidates everything after it,
         # and a caller sent looking for a body or a sketch would fix that and be
-        # refused again.
+        # refused again.  The direction is second because it too is judged from the
+        # parameters alone: reading it by equality meant an unread value built on the
+        # positive side and answered ``ok: true`` (measured on 2707.1.23).
         feature_operation = self._operation_type(operation)
+        if refusal := _rules.direction_refusal(direction):
+            raise refusal
         sketch = self._sketch(sketch_name)
         if sketch.profiles.count == 0:
             raise RuntimeError("No profiles in sketch")

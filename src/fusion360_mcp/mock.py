@@ -440,6 +440,12 @@ def _target_body_error(p: dict) -> dict | None:
 
 
 def _extrude(p: dict) -> dict:
+    # The direction first, the order the handler raises in: it refuses from the
+    # parameters alone before it looks the sketch up, and a direction read by equality
+    # used to build on the positive side and answer ok:true.
+    direction = p.get("direction", "positive")
+    if refusal := direction_refusal(direction):
+        return _refusal_error(refusal)
     refused = _target_body_error(p)
     if refused is not None:
         return refused

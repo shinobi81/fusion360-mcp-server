@@ -189,6 +189,14 @@ class TestMockFeatures:
         assert result["operation"] == "cut"
         assert "body_name" in result
 
+    def test_an_unknown_extrude_direction_is_refused(self):
+        """Mock mode must not rehearse the positive extrude the add-in refuses."""
+        result = mock_command("extrude", {"height": 1.0, "direction": "both"})
+
+        assert result["ok"] is False
+        assert result["error_kind"] == "INVALID_INPUT"
+        assert "symmetric" in result["error_message"]
+
     def test_revolve(self):
         result = mock_command("revolve", {"angle": 180})
         assert result["angle"] == 180
