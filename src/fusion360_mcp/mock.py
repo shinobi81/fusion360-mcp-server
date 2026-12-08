@@ -83,29 +83,37 @@ _NO_SYNTHETIC_DELTAS: frozenset[str] = frozenset(
 #: deltas below sit on it.
 _MOCK_BOX = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
 
+#: What mock's one body weighs, in grams: a centimetre of steel, which is the volume and
+#: the density ``get_physical_properties`` answers for it.  The synthetic deltas below
+#: carry it from the same constant so the two replies cannot drift apart again - they
+#: said 10 g here and 0.785 kg there until #222, neither of them consistent with the
+#: other's density.
+_MOCK_BODY_MASS_G = 7.85
+
 _MOCK_DELTAS = {
     "body_count_before": 0,
     "body_count_after": 1,
     "body_count_delta": 1,
     "mass_g_before": 0.0,
-    "mass_g_after": 10.0,
-    "mass_g_delta": 10.0,
+    "mass_g_after": _MOCK_BODY_MASS_G,
+    "mass_g_delta": _MOCK_BODY_MASS_G,
     "bbox_before": None,
     "bbox_after": _MOCK_BOX,
 }
 
 #: The deltas for a mutation mock *ran nothing* for.  ``execute_code`` is the one: mock
 #: executes no Python, so claiming the synthetic "a body appeared" would report a build
-#: that never happened.  The numbers are mock's own scene - one body, 10 g, that box -
-#: unchanged, which is why the judgement adds its warning, as the add-in does for a
-#: script that touched nothing.  What mock cannot know is what the script *would* have
-#: built; that is a divergence no reply can close, and not one this table can fix.
+#: that never happened.  The numbers are mock's own scene - one body of
+#: ``_MOCK_BODY_MASS_G``, that box - unchanged, which is why the judgement adds its
+#: warning, as the add-in does for a script that touched nothing.  What mock cannot know
+#: is what the script *would* have built; that is a divergence no reply can close, and
+#: not one this table can fix.
 _NO_CHANGE_DELTAS = {
     "body_count_before": 1,
     "body_count_after": 1,
     "body_count_delta": 0,
-    "mass_g_before": 10.0,
-    "mass_g_after": 10.0,
+    "mass_g_before": _MOCK_BODY_MASS_G,
+    "mass_g_after": _MOCK_BODY_MASS_G,
     "mass_g_delta": 0.0,
     "bbox_before": _MOCK_BOX,
     "bbox_after": _MOCK_BOX,
@@ -629,9 +637,9 @@ def _delete_all(_p: dict) -> dict:
             "body_count_before": 1,
             "body_count_after": 0,
             "body_count_delta": -1,
-            "mass_g_before": 10.0,
+            "mass_g_before": _MOCK_BODY_MASS_G,
             "mass_g_after": 0.0,
-            "mass_g_delta": -10.0,
+            "mass_g_delta": -_MOCK_BODY_MASS_G,
             "bbox_before": _MOCK_BOX,
             "bbox_after": None,
         },
@@ -1522,12 +1530,14 @@ def _get_physical_properties(p: dict) -> dict:
         "body_name": p.get("body_name", "Body1"),
         "component": None,
         "occurrence": None,
-        # 1 cm^3 of steel: mass is kilograms, as Fusion reports it, so this is the
-        # density times the volume (0.00785 x 1) - it read 0.785 until #222.
-        "mass": 0.00785,
+        # Mock's scene is one 1 cm^3 steel body, so its mass is
+        # ``_MOCK_BODY_MASS_G`` in kilograms - the unit Fusion reports - and the
+        # density is what that mass over that volume comes to.  This reply said
+        # 0.785 beside the same density until #222.
+        "mass": _MOCK_BODY_MASS_G / 1000.0,
         "volume": 1.0,
         "area": 6.0,
-        "density": 0.00785,
+        "density": _MOCK_BODY_MASS_G / 1000.0,
         "center_of_mass": [0.5, 0.5, 0.5],
     }
 

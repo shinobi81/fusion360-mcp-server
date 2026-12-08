@@ -431,8 +431,9 @@ class FakePhysicalProperties:
 
     The numbers are the **fixture's**: Fusion derives them from the solid and its
     material, and nothing here models a solid's density.  The defaults are
-    placeholders - 1.0 in whatever each field is measured in, not a material - and
-    they cannot tell mass from volume because both are 1, so a test that reads them
+    placeholders - 1.0 in whatever each field is measured in, 6.0 for the area of a
+    unit cube, not a material - and they cannot tell mass from volume because both
+    are 1, so a test that reads them
     passes its own.  The ``accuracy`` argument does not change them either: Fusion
     re-meshes per accuracy, while this fake records which one was asked for and
     answers the same object.

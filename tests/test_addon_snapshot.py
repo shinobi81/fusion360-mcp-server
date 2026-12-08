@@ -127,6 +127,37 @@ def test_a_body_added_inside_a_component_moves_the_mass_by_its_own_weight(
     assert deltas["mass_g_delta"] == pytest.approx(7.85)
 
 
+def test_a_nested_component_body_is_in_the_mass_and_the_count_once(handler_module):
+    """Nested: ``allOccurrences`` is flat, so both measures reach the bottom.
+
+    Measured on 2707.1.23 (#222): with ``Sub`` placed inside ``Probe``, a read of
+    ``root.allOccurrences`` listed both occurrences, and creating a 7.850 g body in
+    ``Sub`` moved the design by 7.850 (188.400 -> 196.250) with ``body_count`` 1 -> 2.
+    The old walk added ``Probe:1``'s total *and* ``Sub``'s body to a root total that
+    carried both - 447.450 g for this 243.350 g fixture - which is why the fakes list
+    occurrences flatly too.
+    """
+    design = _component_body_design()
+    parent = design.rootComponent.allOccurrences.item(0)
+    nested = parent.component.occurrences.addNewComponent(FakeMatrix3D())
+    nested.component.name = "Sub"
+    nested.name = "Sub"
+    nested.component.bRepBodies.add_existing(
+        FakeBody("Deep", physical_properties=FakePhysicalProperties(0.00785))
+    )
+
+    occurrences = design.rootComponent.allOccurrences
+    assert [occurrences.item(i).name for i in range(occurrences.count)] == [
+        "Probe",
+        "Sub",
+    ]
+
+    snapshot = _handler(handler_module, design)._snapshot()
+
+    assert snapshot["body_count"] == 3
+    assert snapshot["mass_g"] == pytest.approx(243.35)
+
+
 def test_a_section_analysis_reports_the_name_it_created(bound_handler):
     """The analysis is built where Fusion builds it: on the **design**.
 

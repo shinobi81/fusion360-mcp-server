@@ -21,7 +21,7 @@ took the first one it found - answers with the decoy and the test goes red.
 Three numbers here are the **fake's**, not Fusion's, and are marked where they are
 asserted: the appearances' colour (nothing models a material), the physical
 properties (nothing weighs a solid), and the library names (no measurement of a
-Fusion install).  The *units* are Fusion's: grams, cm^3, cm^2, g/cm^3.
+Fusion install).  The *units* are Fusion's: kilograms, cm^3, cm^2, kg/cm^3.
 """
 
 from __future__ import annotations
