@@ -308,7 +308,7 @@ Two measured behaviours in this family, one of them a trap:
 - **`offset_faces` edits the body it names.** It calls `Offset Faces`
   (`offsetFacesFeatures`), which takes the faces and a distance and no operation at all:
   a box's top face pushed 0.2 cm out reads `body_count_delta` 0, `mass_g_delta` 18.84
-  and a `z` max that moved 0.2. Until #233 it called the *surface* offset with
+  and a `z` max of 1.001 → 1.201. Until #233 it called the *surface* offset with
   `NewBodyFeatureOperation`, whose only supported operations build a body, so the reading
   was a zero-volume sheet beside an untouched solid (`body_count_delta` 1,
   `mass_g_delta` 0.000) — a defect the guide had documented as though it were the rule.

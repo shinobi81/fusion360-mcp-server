@@ -221,6 +221,11 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
+    "offset_distance_zero": (
+        "the add-in hands a zero distance to Fusion, which refuses it ('3 : Invalid "
+        "distance input'), while mock answers ok - a distance of 0 can never build "
+        "anything, so it belongs in this file on both sides (#234)"
+    ),
     "operation_not_judged": (
         "mock answers ok for an `operation` outside the four that extrude, revolve, "
         "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "

@@ -1154,6 +1154,7 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
 _DIVERGENCES = {
     "mock_object_info_shape",
     "no_design_model",
+    "offset_distance_zero",
     "operation_not_judged",
     "parameters_failed",
     "save_document_state",
