@@ -1155,6 +1155,7 @@ _DIVERGENCES = {
     "mock_object_info_shape",
     "no_design_model",
     "offset_distance_zero",
+    "offset_faces_reply_shape",
     "operation_not_judged",
     "parameters_failed",
     "save_document_state",
@@ -1169,6 +1170,18 @@ def test_the_mock_divergences_are_exactly_these():
 def test_every_divergence_carries_a_reason():
     for name, reason in rules.MOCK_DIVERGENCES.items():
         assert reason.strip(), f"{name} is listed with no reason"
+
+
+def test_mock_answers_an_offset_distance_of_zero():
+    """The gap is recorded, not rehearsed: #234 moves this refusal into rules.py.
+
+    The assertion that fails when it lands is the table's, not this one — but this is
+    what makes the entry real: mock answers ok for a call Fusion refuses.
+    """
+    reply = mock.mock_command("offset_faces", {"body_name": "Body1", "distance": 0})
+
+    assert reply["ok"] is True
+    assert "offset_distance_zero" in rules.MOCK_DIVERGENCES
 
 
 def test_mock_cannot_answer_the_parameters_failed_divergence():

@@ -265,8 +265,8 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
     result = plate.offset_faces("Bracket", distance=0.25)
 
     inp = root.features.offsetFacesFeatures.added[0]
-    # The fake raises Fusion's TypeError for anything but a list, so this comparison is
-    # what pins the flattening: a collection is not equal to a list of its faces.
+    # The fake raises Fusion's TypeError for anything but a sequence, so this pins
+    # which face was passed - and that it was a list of one, not a tuple of one.
     assert inp.faces == [root.bRepBodies.item(1).faces.item(0)]
     assert isinstance(inp.distance, FakeValueInput)
     assert (inp.distance.value, inp.distance.kind) == (0.25, "real")

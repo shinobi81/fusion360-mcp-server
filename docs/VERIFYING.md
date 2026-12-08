@@ -329,10 +329,11 @@ draft_faces OK  angle: 2  face_count: 4
   deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7  ← body 7 is the sheet
 ```
 
-The transcript above is #181's, taken before #233: it printed `offset_faces OK` with
-`body_count 6 → 7 (Δ+1)` and its mass unchanged, which is the sheet body this call used
-to make — and the `draft_faces` line's `body_count 7 → 7` counts that sheet. The call now
-edits the body, and the family bullet above carries the measured `deltas`.
+The transcript above is #181's, taken before #233: its `offset_faces` line printed
+`body_count 6 → 7 (Δ+1)` with the mass unchanged, which is the sheet body this call used
+to make — that line is left out above because it would read as the expected answer, and
+the `draft_faces` line's `body_count 7 → 7` counts that sheet. The call now edits the
+body, and the family bullet above carries the measured `deltas`.
 
 ## Family: transform
 
