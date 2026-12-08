@@ -11,14 +11,47 @@ tells to read exactly those numbers.
 ``analyses.add()`` returned and reported ``created: True`` with no name, so the
 analysis it just made could not be referenced — unlike every other builder, which
 reports ``feature_name``.
+
+The three #222 tests pin the other measure: ``mass_g`` is the whole design's mass, so
+a body held by a component is in it once, not once per occurrence above it - the old
+snapshot added each occurrence's mass to a root total that already carried it, twice at
+one level and three times nested.
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.fakes.bodies import FakeBody
+import pytest
+
+from tests.fakes.bodies import FakeBody, FakePhysicalProperties
 from tests.fakes.design import FakeDesign
+from tests.fakes.runtime import FakeMatrix3D
+
+#: The two masses #222 measured on 2707.1.23, in Fusion's kilograms: a 6 cm^3 root
+#: body and a 24 cm^3 body inside a component.  ``_snapshot`` reports grams.
+ROOT_MASS_KG = 0.0471
+COMPONENT_MASS_KG = 0.1884
+
+
+def _component_body_design() -> FakeDesign:
+    """A root body plus a heavier one held by a component placed once.
+
+    The shape #222 measured: ``root.physicalProperties.mass`` answers both bodies
+    (``0.2355`` kg) while ``root.bRepBodies`` holds only the root's own.
+    """
+    design = FakeDesign(
+        bodies=[
+            FakeBody("Root1", physical_properties=FakePhysicalProperties(ROOT_MASS_KG))
+        ]
+    )
+    occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+    occurrence.component.name = "Probe"
+    occurrence.name = "Probe"
+    occurrence.component.bRepBodies.add_existing(
+        FakeBody("Block", physical_properties=FakePhysicalProperties(COMPONENT_MASS_KG))
+    )
+    return design
 
 
 def _handler(handler_module, design, active_product=None):
@@ -52,6 +85,78 @@ def test_the_snapshot_still_returns_nothing_when_there_is_no_design(handler_modu
     handler = _handler(handler_module, design=None, active_product=None)
 
     assert handler._snapshot() is None
+
+
+def test_the_snapshot_counts_a_component_body_once(handler_module):
+    """#222: the root's mass already covers its occurrences, so adding them doubles it.
+
+    Measured on 2707.1.23 on a design whose root held ``Root1`` (47.100 g) and whose
+    component held ``Block`` (188.400 g): the snapshot answered **423.900** g because
+    ``root.physicalProperties.mass`` was added to each occurrence's mass, while the
+    design itself weighs 235.500 g (``get_physical_properties`` on each body).
+    """
+    snapshot = _handler(handler_module, _component_body_design())._snapshot()
+
+    assert snapshot["body_count"] == 2
+    assert snapshot["mass_g"] == pytest.approx(235.5)
+
+
+def test_a_body_added_inside_a_component_moves_the_mass_by_its_own_weight(
+    handler_module,
+):
+    """The delta, not just the total: a component body adds its mass once.
+
+    #222's probe, with a smaller body than the one that exposed it: there, creating a
+    24 cm^3 body inside a component reported ``mass_g_delta: +376.800`` for a body
+    weighing 188.400 g - twice its weight.  The fixture here adds 7.850 g, so the old
+    walk answers +15.700 and a green test means it is gone.
+
+    ``add`` rather than ``add_existing``: this one is the mutation.  The fake accepts it
+    without a base feature because ``FakeComponent`` builds its ``bRepBodies`` with no
+    design attached, which is the fake's limit, not a claim about Fusion.
+    """
+    design = _component_body_design()
+    handler = _handler(handler_module, design)
+    before = handler._snapshot()
+
+    design.rootComponent.allOccurrences.item(0).component.bRepBodies.add(
+        FakeBody("Block2", physical_properties=FakePhysicalProperties(0.00785))
+    )
+    deltas = handler._compute_deltas(before, handler._snapshot())
+
+    assert deltas["body_count_delta"] == 1
+    assert deltas["mass_g_delta"] == pytest.approx(7.85)
+
+
+def test_a_nested_component_body_is_in_the_mass_and_the_count_once(handler_module):
+    """Nested: ``allOccurrences`` is flat, so both measures reach the bottom.
+
+    Measured on 2707.1.23 (#222): with ``Sub`` placed inside ``Probe``, a read of
+    ``root.allOccurrences`` listed both occurrences, and creating a 7.850 g body in
+    ``Sub`` moved the design by 7.850 (188.400 -> 196.250) with ``body_count`` 1 -> 2.
+    The old walk added ``Probe:1``'s total *and* ``Sub``'s body to a root total that
+    carried both - 447.450 g for this 243.350 g fixture - which is why the fakes list
+    occurrences flatly too.
+    """
+    design = _component_body_design()
+    parent = design.rootComponent.allOccurrences.item(0)
+    nested = parent.component.occurrences.addNewComponent(FakeMatrix3D())
+    nested.component.name = "Sub"
+    nested.name = "Sub"
+    nested.component.bRepBodies.add_existing(
+        FakeBody("Deep", physical_properties=FakePhysicalProperties(0.00785))
+    )
+
+    occurrences = design.rootComponent.allOccurrences
+    assert [occurrences.item(i).name for i in range(occurrences.count)] == [
+        "Probe",
+        "Sub",
+    ]
+
+    snapshot = _handler(handler_module, design)._snapshot()
+
+    assert snapshot["body_count"] == 3
+    assert snapshot["mass_g"] == pytest.approx(243.35)
 
 
 def test_a_section_analysis_reports_the_name_it_created(bound_handler):

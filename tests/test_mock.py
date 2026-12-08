@@ -291,7 +291,7 @@ class TestMockSceneControl:
         result = mock_command("delete_all")
 
         assert result["deltas"]["body_count_delta"] == -1
-        assert result["deltas"]["mass_g_delta"] == -10.0
+        assert result["deltas"]["mass_g_delta"] == -7.85
         assert result["deltas"]["bbox_after"] is None
 
     def test_undo(self):
@@ -957,6 +957,11 @@ class TestMockInspection:
         assert "volume" in result
         assert "area" in result
         assert "center_of_mass" in result
+        # One scene, one body: the reply has to be the mass mock's synthetic deltas
+        # move, and the density has to be that mass over that volume.  Key presence
+        # alone let `mass: 0.785` sit beside `density: 0.00785` until #222.
+        assert result["mass"] == pytest.approx(0.00785)
+        assert result["mass"] == pytest.approx(result["density"] * result["volume"])
 
     def test_create_section_analysis(self):
         result = mock_command(

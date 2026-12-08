@@ -338,12 +338,13 @@ def _result(handler, command: str, **params):
 
 
 class _MeasuredRoot(FakeRoot):
-    """``FakeRoot`` plus the two shapes ``_snapshot`` reads.
+    """``FakeRoot`` plus the two shapes ``_snapshot`` reads, with the numbers pinned.
 
-    The fake root carries neither ``physicalProperties`` nor ``boundingBox``, so a
-    snapshot taken through it answers ``_snapshot``'s fallbacks instead of measuring -
+    ``FakeRoot`` answers a ``physicalProperties`` derived from its fixture bodies and
+    carries no ``boundingBox``, so a snapshot taken through it reports an unread box -
     and a design nothing was read from is exactly what must *not* be judged.  This root
-    measures, so "unchanged" in these tests means measured twice.
+    pins the mass and the box instead, so "unchanged" in these tests means measured
+    twice, on numbers the test chose.
     """
 
     def __init__(self, design, mass_kg: float, box: FakeBoundingBox | None):

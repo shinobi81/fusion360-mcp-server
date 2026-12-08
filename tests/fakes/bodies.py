@@ -421,15 +421,19 @@ class FakeFace:
 class FakePhysicalProperties:
     """``Body.getPhysicalProperties(accuracy)``: Fusion's five answers.
 
-    Fusion reports its **internal** units here - mass in grams, volume in cm^3,
-    area in cm^2, density in g/cm^3, and ``centerOfMass`` a point in centimetres -
-    so the fake does too, and a handler that converted any of them to SI would be
-    caught by the reply.
+    Fusion reports its **internal** units here - mass in kilograms, volume in cm^3,
+    area in cm^2, density in kg/cm^3 (steel reads ``0.00785``), and ``centerOfMass``
+    a point in centimetres - so the fake does too, and a handler that converted any
+    of them to SI would be caught by the reply.  Measured on 2707.1.23: a 24 cm^3
+    steel body answered ``0.1884`` here while ``get_physical_properties`` reported
+    ``188.400`` g for the same body (#222).  This class said grams until then, and
+    the fakes disagreed with the handler about the unit it multiplies by 1000.
 
     The numbers are the **fixture's**: Fusion derives them from the solid and its
     material, and nothing here models a solid's density.  The defaults are
-    placeholders consistent with ``FakeBody``'s own (volume 1, area 6) and they
-    cannot tell mass from volume because both are 1 - so a test that reads them
+    placeholders - 1.0 in whatever each field is measured in, 6.0 for the area of a
+    unit cube, not a material - and they cannot tell mass from volume because both
+    are 1, so a test that reads them
     passes its own.  The ``accuracy`` argument does not change them either: Fusion
     re-meshes per accuracy, while this fake records which one was asked for and
     answers the same object.

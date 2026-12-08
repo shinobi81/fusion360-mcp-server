@@ -57,7 +57,8 @@ def _script_read_only(params: Mapping[str, Any]) -> bool:
 
     ``True`` when the script does not parse: it never runs, so it cannot write, and the
     handler refuses it with ``SCRIPT_ERROR`` - the snapshot a "may write" answer would
-    take (it totals every body's mass) buys nothing on a call about to fail.
+    take (it asks Fusion for the whole design's mass) buys nothing on a call about to
+    fail.
     ``ValueError`` covers the strings ``ast.parse`` refuses for a reason that is not
     syntax, a lone NUL among them: uncaught, it would escape the dispatch envelope.
     """
@@ -265,8 +266,8 @@ class HandlerBase:
         is_mutation = cmd_type in self._MUTATION_COMMANDS
         if is_mutation and cmd_type == "execute_code" and _script_read_only(params):
             # A script that cannot write earns neither the snapshot nor the warning: the
-            # snapshot is the expensive half (it totals every body's mass), and a read's
-            # identical delta is the noise issue #209 is about.
+            # snapshot is the expensive half (Fusion computes the mass of every body to
+            # answer it), and a read's identical delta is the noise issue #209 is about.
             is_mutation = False
         snap_before = self._snapshot() if is_mutation else None
 
@@ -1099,7 +1100,9 @@ class HandlerBase:
         """Capture body_count, overall bbox, and total mass of the design.
 
         Best-effort — returns None if the design isn't readable yet.  Mass
-        is reported in grams; bbox in cm (Fusion's internal unit).
+        is reported in grams; bbox in cm (Fusion's internal unit).  ``mass_g`` is the
+        **whole** design: a body held by a component is in it, counted once, because
+        ``root.physicalProperties.mass`` answers for occurrences too (#222).
         """
         try:
             # The Design product, through _design()'s own preference: activeProduct
@@ -1108,8 +1111,8 @@ class HandlerBase:
             design = self._design()
             root = design.rootComponent
 
-            # Count bodies recursively (root + occurrences), the same way
-            # ``_body_count`` does and for the same reason.
+            # A component's bodies are not in ``root.bRepBodies``; _body_count walks
+            # the occurrences for them, and says what it measured.
             body_count = self._body_count()
 
             bbox_dict = None
@@ -1124,14 +1127,14 @@ class HandlerBase:
             mass_g: float | None = 0.0
             if body_count > 0:
                 try:
-                    # physicalProperties.mass is in kg.  Sum occurrence
-                    # bodies explicitly so mass_g stays consistent with
-                    # body_count (which includes occurrence bodies).
-                    mass_kg = float(root.physicalProperties.mass)
-                    for occ in root.allOccurrences:
-                        with suppress(Exception):
-                            mass_kg += float(occ.physicalProperties.mass)
-                    mass_g = mass_kg * 1000.0
+                    # physicalProperties.mass is in kg, and it is the whole design:
+                    # measured on 2707.1.23 (#222), a root holding a 47.100 g body and
+                    # a component holding a 188.400 g one read 0.2355 kg, with
+                    # ``bRepBodies`` holding only the root's own.  So no occurrence
+                    # walk goes on top - one did, and it reported 0.4239 kg.
+                    # ``_body_count`` needs that walk because a collection of bodies
+                    # excludes the bodies of components; a mass does not.
+                    mass_g = float(root.physicalProperties.mass) * 1000.0
                 except Exception:
                     # None, not 0.0: a design with bodies whose mass could not be read
                     # is unknown, and a zero would let ``no_op_warning`` claim the mass
