@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from typing import ClassVar, cast
 
 from .appearance import FakeAppearances
-from .bodies import FakeBody, FakeFace
+from .bodies import FakeBody, FakeFace, FakePhysicalProperties
 from .collection import FakeCollection, FakeDeletable, FakeItemCollection
 from .features import (
     FakeAnalyses,
@@ -196,6 +196,28 @@ class FakeUserParameters:
         return iter(self._parameters.values())
 
 
+def _component_mass(component) -> float:
+    """A component's mass as Fusion answers it: its own bodies **and** the ones below.
+
+    Measured on 2707.1.23 (#222): a design holding a 47.100 g body on the root and a
+    188.400 g body inside an occurrence answered ``root.physicalProperties.mass``
+    ``0.2355`` kg - **both** - while ``root.bRepBodies`` held only the root's own.
+    So a caller that walks ``allOccurrences`` and adds each one's mass on top reports
+    the component's bodies twice, and this fake is what makes that visible: before
+    #222 it had no ``physicalProperties`` at all, so ``_snapshot`` answered ``None``
+    and the double add could not move a number in any test.
+
+    The unit is the fixture's: ``FakeBody.physicalProperties.mass`` is whatever the
+    test set (Fusion's own here is kilograms), and nothing is converted.
+    """
+    mass = 0.0
+    for body in component.bRepBodies:
+        mass += float(body.physicalProperties.mass)
+    for occurrence in component.occurrences:
+        mass += _component_mass(occurrence.component)
+    return mass
+
+
 class FakeComponent:
     def __init__(self, name: str, bodies=()):
         self.name = name
@@ -228,6 +250,16 @@ class FakeComponent:
         a depth nothing has measured.
         """
         return self.occurrences
+
+    @property
+    def physicalProperties(self) -> FakePhysicalProperties:
+        """``Component.physicalProperties``: everything the component holds.
+
+        The same total ``Occurrence.physicalProperties`` answered live for a component
+        holding a child occurrence (``Probe:1`` read ``0.19625`` kg for its own body
+        plus ``Sub``'s), one level up.
+        """
+        return FakePhysicalProperties(mass=_component_mass(self))
 
 
 class FakeBaseFeature(FakeDeletable):
@@ -369,6 +401,16 @@ class FakeOccurrence:
     def bRepBodies(self) -> FakeCollection:
         """An occurrence reaches its component's bodies, as Fusion does."""
         return self.component.bRepBodies
+
+    @property
+    def physicalProperties(self) -> FakePhysicalProperties:
+        """``Occurrence.physicalProperties``: the placed component's own mass.
+
+        Measured on 2707.1.23: ``Probe:1`` answered ``0.1884`` kg for the 24 cm^3 body
+        its component holds.  ``_snapshot`` used to add this to a root total that
+        already carried it (#222), which is why the fake answers it at all.
+        """
+        return FakePhysicalProperties(mass=_component_mass(self.component))
 
 
 class FakeOccurrences(FakeCollection):
@@ -1513,6 +1555,15 @@ class FakeRoot:
     def allOccurrences(self) -> FakeCollection:
         """``check_interference`` walks every occurrence in the design."""
         return self.occurrences
+
+    @property
+    def physicalProperties(self) -> FakePhysicalProperties:
+        """``Component.physicalProperties`` on the root: the whole design's mass.
+
+        Not the sum of ``bRepBodies``, which excludes every body inside an
+        occurrence - that difference is #222, measured on 2707.1.23.
+        """
+        return FakePhysicalProperties(mass=_component_mass(self))
 
 
 def _default_bodies(design: FakeDesign | None) -> list[FakeBody]:

@@ -21,6 +21,12 @@ Three facts about the reply that every row here assumes, each measured on **2707
   design's mass by 212.214 g — seven times the body's own 30.3 g, because the body
   *became* eight times as heavy, not eight times heavier than before. `mass_g_delta` is
   a root snapshot; read `get_physical_properties` when the body's own figure matters.
+  "The whole design" means every body a **component** holds too, counted once: on
+  2707.1.23 (#222) a 47.100 g root body beside a 188.400 g body inside a component read
+  235.500 g, and creating a 7.850 g body in that component moved it by 7.850. Nothing
+  in the reply is per component — summing `get_physical_properties` over the bodies is
+  what reconciles with the snapshot, and until #222 the snapshot added each
+  component's mass a second time (a 196.250 g design read 400.350 g once nested).
 - **`get_physical_properties` answers in kilograms**, `volume` in cm³, `area` in cm² and
   `density` in kg/cm³ (steel reads `0.00785`). The new-body example below moves the
   design by `188.400` g and the body reads `mass: 0.1884` — the same 188.4, a thousand

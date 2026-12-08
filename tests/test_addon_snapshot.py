@@ -17,8 +17,36 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.fakes.bodies import FakeBody
+import pytest
+
+from tests.fakes.bodies import FakeBody, FakePhysicalProperties
 from tests.fakes.design import FakeDesign
+from tests.fakes.runtime import FakeMatrix3D
+
+#: The two masses #222 measured on 2707.1.23, in Fusion's kilograms: a 6 cm3 root
+#: body and a 24 cm3 body inside a component.  ``_snapshot`` reports grams.
+ROOT_MASS_KG = 0.0471
+COMPONENT_MASS_KG = 0.1884
+
+
+def _component_body_design() -> FakeDesign:
+    """A root body plus a heavier one held by a component placed once.
+
+    The shape #222 measured: ``root.physicalProperties.mass`` answers both bodies
+    (``0.2355`` kg) while ``root.bRepBodies`` holds only the root's own.
+    """
+    design = FakeDesign(
+        bodies=[
+            FakeBody("Root1", physical_properties=FakePhysicalProperties(ROOT_MASS_KG))
+        ]
+    )
+    occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
+    occurrence.component.name = "Probe"
+    occurrence.name = "Probe"
+    occurrence.component.bRepBodies.add(
+        FakeBody("Block", physical_properties=FakePhysicalProperties(COMPONENT_MASS_KG))
+    )
+    return design
 
 
 def _handler(handler_module, design, active_product=None):
@@ -52,6 +80,41 @@ def test_the_snapshot_still_returns_nothing_when_there_is_no_design(handler_modu
     handler = _handler(handler_module, design=None, active_product=None)
 
     assert handler._snapshot() is None
+
+
+def test_the_snapshot_counts_a_component_body_once(handler_module):
+    """#222: the root's mass already covers its occurrences, so adding them doubles it.
+
+    Measured on 2707.1.23 on a design whose root held ``Root1`` (47.100 g) and whose
+    component held ``Block`` (188.400 g): the snapshot answered **423.900** g because
+    ``root.physicalProperties.mass`` was added to each occurrence's mass, while the
+    design itself weighs 235.500 g (``get_physical_properties`` on each body).
+    """
+    snapshot = _handler(handler_module, _component_body_design())._snapshot()
+
+    assert snapshot["body_count"] == 2
+    assert snapshot["mass_g"] == pytest.approx(235.5)
+
+
+def test_a_body_added_inside_a_component_moves_the_mass_by_its_own_weight(
+    handler_module,
+):
+    """The delta, not just the total: a component body adds its mass once.
+
+    Measured on 2707.1.23: creating a 24 cm3 body inside a component reported
+    ``mass_g_delta: +376.800`` for a body weighing 188.400 g.
+    """
+    design = _component_body_design()
+    handler = _handler(handler_module, design)
+    before = handler._snapshot()
+
+    design.rootComponent.allOccurrences.item(0).component.bRepBodies.add(
+        FakeBody("Block2", physical_properties=FakePhysicalProperties(0.00785))
+    )
+    deltas = handler._compute_deltas(before, handler._snapshot())
+
+    assert deltas["body_count_delta"] == 1
+    assert deltas["mass_g_delta"] == pytest.approx(7.85)
 
 
 def test_a_section_analysis_reports_the_name_it_created(bound_handler):

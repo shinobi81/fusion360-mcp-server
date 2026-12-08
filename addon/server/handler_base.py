@@ -1124,14 +1124,14 @@ class HandlerBase:
             mass_g: float | None = 0.0
             if body_count > 0:
                 try:
-                    # physicalProperties.mass is in kg.  Sum occurrence
-                    # bodies explicitly so mass_g stays consistent with
-                    # body_count (which includes occurrence bodies).
-                    mass_kg = float(root.physicalProperties.mass)
-                    for occ in root.allOccurrences:
-                        with suppress(Exception):
-                            mass_kg += float(occ.physicalProperties.mass)
-                    mass_g = mass_kg * 1000.0
+                    # physicalProperties.mass is in kg, and it is the whole design:
+                    # measured on 2707.1.23 (#222) on a root holding a 47.100 g body
+                    # and a component holding a 188.400 g one, this read 0.2355 kg
+                    # with ``bRepBodies`` holding only the root's own.  So no
+                    # occurrence walk goes on top - one did, and it reported 0.4239
+                    # kg.  ``_body_count`` needs that walk because a collection of
+                    # bodies excludes the bodies of components; a mass does not.
+                    mass_g = float(root.physicalProperties.mass) * 1000.0
                 except Exception:
                     # None, not 0.0: a design with bodies whose mass could not be read
                     # is unknown, and a zero would let ``no_op_warning`` claim the mass
