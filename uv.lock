@@ -337,7 +337,7 @@ wheels = [
 
 [[package]]
 name = "fusion360-mcp-server"
-version = "0.13.3"
+version = "0.13.4"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
