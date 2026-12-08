@@ -7,6 +7,32 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.13.3] - 2026-12-08
+
+`extrude` builds the side its `direction` names, and `offset_faces` pushes the face it is
+given instead of copying it.
+
+### Fixed
+
+- **`extrude` read its `direction` by equality, so every value it could not read built on
+  the positive side and answered `ok: true`** - echoing the value it ignored. Measured on
+  2707.1.23: `"both"` and `"Negative"` each extruded `z` 0.0 → 1.0 with `ok: true`. It is
+  now refused `INVALID_INPUT` from the parameters alone, through the same
+  `rules.direction_refusal` that `thicken_surface` uses.
+- **`direction: "negative"` built twice the height, centred.** The extent call it used,
+  `ExtrudeFeatureInput.setDistanceExtent`, is retired on 2707.1.23 and its first argument
+  is `isSymmetric`, not a sign - so `negative` asked for a symmetric extent: volume 18.0
+  for `height: 1.0`, `z` -1.0 → 1.0. Positive and negative now go through
+  `setOneSideExtent` with an `ExtentDirections` member: `z` -1.0 → 0.0, volume 9.0. **A
+  caller who relied on the doubled solid now gets the one-sided one the argument always
+  promised.**
+- **`offset_faces` created a new sheet body instead of pushing the named face.** It called
+  the *surface* offset, whose `createInput` documents `NewBody`/`NewComponent` as its only
+  operations, with `NewBodyFeatureOperation` - so the named body was untouched
+  (`body_count_delta` 1, `mass_g_delta` 0.000). It now calls `Offset Faces`
+  (`offsetFacesFeatures`), which edits the body: a 4x3x2 box's top face 0.2 cm out reads
+  `body_count_delta` 0, `mass_g_delta` 18.84, volume 26.4.
+
 ## [0.13.2] - 2026-12-06
 
 `trim_surface` trims the sheet it names, and refuses what it cannot trim.
@@ -1402,6 +1428,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.13.3]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.12.1...v0.13.0
