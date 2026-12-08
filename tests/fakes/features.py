@@ -822,26 +822,28 @@ class FakeSplitFaceFeatures:
 
 
 class FakeOffsetFacesInput:
-    """``offsetFeatures.createInput(faces, distance, operation)``.
+    """``offsetFacesFeatures.createInput(faces, distance)``: which faces, how far.
 
-    ``distance`` stays the ``ValueInput`` Fusion was handed, so a test reads
-    whether the call site passed a real or an expression; ``operation`` is the
-    ``FeatureOperations`` member.  The handler sets no property afterwards, so
-    the names are the ``createInput`` arguments.
+    Two arguments, Fusion's arity: ``Offset Faces`` always edits the body it was given,
+    so there is no operation to record.  ``distance`` stays the ``ValueInput`` Fusion
+    was handed, so a test reads whether the call site passed a real or an expression;
+    ``faces`` is a **list** because Fusion's ``createInput`` rejects the
+    ``ObjectCollection`` every other feature call in the handler builds (measured:
+    ``argument 2 of type std::vector<BRepFace> const &``).
     """
 
-    def __init__(self, faces, distance, operation):
+    def __init__(self, faces, distance):
         self.faces = faces
         self.distance = distance
-        self.operation = operation
 
 
 class FakeOffsetFacesFeatures:
-    """``root.features.offsetFeatures``: which faces, by how much.
+    """``root.features.offsetFacesFeatures``: which faces, by how much.
 
-    Three arguments, Fusion's arity.  The offset surface is not modelled - how
-    far a face moves depends on its geometry, which this fake does not carry -
-    so only the request is recorded, and a test asserts on that.
+    The surface offset is not modelled - how far a face moves depends on its geometry,
+    which this fake does not carry - so only the request is recorded, and a test asserts
+    on that.  ``root.features.offsetFeatures`` is a different feature (it builds a new
+    surface body); the add-in does not call it.
     """
 
     def __init__(self):
@@ -849,14 +851,14 @@ class FakeOffsetFacesFeatures:
         self.added: list[FakeOffsetFacesInput] = []
         self.created: list[FakeFeature] = []
 
-    def createInput(self, faces, distance, operation) -> FakeOffsetFacesInput:
-        created = FakeOffsetFacesInput(faces, distance, operation)
+    def createInput(self, faces, distance) -> FakeOffsetFacesInput:
+        created = FakeOffsetFacesInput(faces, distance)
         self.inputs.append(created)
         return created
 
     def add(self, inp: FakeOffsetFacesInput) -> FakeFeature:
         if not isinstance(inp, FakeOffsetFacesInput):
-            raise TypeError("offsetFeatures.add takes the input createInput made")
+            raise TypeError("offsetFacesFeatures.add takes the input createInput made")
         self.added.append(inp)
         feature = FakeFeature(f"Offset{len(self.added)}")
         self.created.append(feature)
