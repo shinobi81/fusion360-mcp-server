@@ -257,8 +257,8 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
 
     ``offsetFacesFeatures.createInput(faces, distance)`` takes no operation - the
     feature always edits the body it was given - and it refuses an ``ObjectCollection``
-    (measured: ``argument 2 of type std::vector<BRepFace> const &``), which is what the
-    face selectors here build.
+    (measured: ``argument 2 of type std::vector<Ptr<BRepFace>> const &``), which is what
+    the face selectors here build.
     """
     root = plate._root()
 
@@ -275,9 +275,12 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
 
 
 def test_offset_faces_forwards_a_zero_distance_to_fusion(plate):
-    """Zero is Fusion's to refuse, and it does - measured on 2707.1.23:
-    ``3 : Invalid distance input``, the body untouched.  The handler forwards it as the
-    real it was given rather than inventing a rule, so the answer is data either way."""
+    """Zero is Fusion's to refuse, and it does.
+
+    Measured on 2707.1.23: ``3 : Invalid distance input``, the body untouched.  The
+    handler forwards it as the real it was given rather than inventing a rule, so the
+    answer is data either way.
+    """
     root = plate._root()
 
     plate.offset_faces("Bracket", distance=0)

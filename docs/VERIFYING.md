@@ -282,15 +282,15 @@ is why the mass, not the warning, is the thing to read.
 
 ## Family: topology
 
-Body and face structure changes, and two that do move material: a split adds bodies, a
-face split adds faces, a draft moves material without moving the box, and an offset moves
-the box itself, along the face normals.
+Body and face structure changes - a split adds bodies, a face split adds faces, a draft
+moves material without moving the box, and an offset moves the box itself, along its face
+normals.
 
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
 | `split_body` | yes | `get_scene_info`, `get_physical_properties` | one more body, mass unchanged | `body_count_delta` 1, `mass_g_delta` 0.000 |
 | `split_face` | no | `list_faces` | more faces on the same body | `list_faces` `count` |
-| `offset_faces` | yes | `get_physical_properties`, `get_bounding_box` | the named body's mass moves and its count does not; the box grows or shrinks by the offset | `mass_g_delta` |
+| `offset_faces` | yes | `get_physical_properties`, `get_bounding_box` | the named body's mass moves and its count does not; the box grows or shrinks by the offset | `mass_g_delta`, `body_count_delta` |
 | `draft_faces` | yes | `get_physical_properties` | mass down or up by the drafted wedge | `mass_g_delta` |
 
 Two measured behaviours in this family, one of them a trap:
@@ -326,13 +326,13 @@ split_face OK  feature_name: SplitFace1
   deltas: body_count 6 → 6, mass_g 197.171 → 197.171    (exempt: no warning either way)
 list_faces Body5 → count 10 (a half-box reads 10 after its face split)  …
 draft_faces OK  angle: 2  face_count: 4
-  deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7
+  deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7  ← body 7 is the sheet
 ```
 
 The transcript above is #181's, taken before #233: it printed `offset_faces OK` with
 `body_count 6 → 7 (Δ+1)` and its mass unchanged, which is the sheet body this call used
 to make — and the `draft_faces` line's `body_count 7 → 7` counts that sheet. The call now
-edits the body, and the family bullet above carries the measured envelope.
+edits the body, and the family bullet above carries the measured `deltas`.
 
 ## Family: transform
 

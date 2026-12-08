@@ -829,7 +829,7 @@ class FakeOffsetFacesInput:
     was handed, so a test reads whether the call site passed a real or an expression;
     ``faces`` is a **list** because Fusion's ``createInput`` rejects the
     ``ObjectCollection`` the handler's face selectors build (measured: ``argument 2 of
-    type std::vector<BRepFace> const &``).
+    type std::vector<Ptr<BRepFace>> const &``).
     """
 
     def __init__(self, faces, distance):
@@ -840,10 +840,10 @@ class FakeOffsetFacesInput:
 class FakeOffsetFacesFeatures:
     """``root.features.offsetFacesFeatures``: which faces, by how much.
 
-    The surface offset is not modelled - how far a face moves depends on its geometry,
-    which this fake does not carry - so only the request is recorded, and a test asserts
-    on that.  ``root.features.offsetFeatures`` is a different feature (it builds a new
-    surface body); the add-in does not call it.
+    How far a face moves is not modelled - it depends on the face's geometry, which this
+    fake does not carry - so only the request is recorded, and a test asserts on that.
+    ``root.features.offsetFeatures`` is a different feature (it builds a new surface
+    body); the add-in does not call it.
     """
 
     def __init__(self):
@@ -856,8 +856,8 @@ class FakeOffsetFacesFeatures:
         # mistake fails here rather than passing a signature Fusion rejects.
         if not isinstance(faces, (list, tuple)):
             raise TypeError(
-                "Wrong number or type of arguments for overloaded function "
-                "'OffsetFacesFeatures_createInput'"
+                "in method 'OffsetFacesFeatures_createInput', argument 2 of "
+                "type 'std::vector<Ptr<BRepFace>> const &'"
             )
         created = FakeOffsetFacesInput(faces, distance)
         self.inputs.append(created)
