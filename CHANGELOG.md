@@ -7,6 +7,39 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.13.4] - 2026-12-08
+
+Every `mass_g_*` figure counts a body held by a component once, not once per
+occurrence above it.
+
+### Fixed
+
+- **`mass_g_*` counted every component-held body twice, and three times when
+  nested.** The `deltas` snapshot read `root.physicalProperties.mass` and then added
+  every occurrence's mass on top, on the assumption that the root's figure covered
+  only the root's own bodies - the way `root.bRepBodies` does, which is why
+  `body_count` needs the occurrence walk and mass does not. Measured on 2707.1.23: a
+  root holding a 47.100 g body and a component holding a 188.400 g one answered
+  `0.2355` kg for the root and reported `423.900` g for a 235.500 g design, so
+  creating a 24 cm³ body inside a component read `mass_g_delta: +376.800` for a body
+  weighing 188.400. A nested `Sub` was added at both levels of the occurrence list,
+  which read 400.350 g for 196.250 g of geometry. The snapshot now reports the
+  design's mass once, and the numbers reconcile with `get_physical_properties`
+  summed over the bodies.
+- **Mock mode's `get_physical_properties` disagreed with itself and with its own
+  deltas.** It answered `mass: 0.785` beside `volume: 1.0` and `density: 0.00785` -
+  100x out under any reading - while the synthetic deltas weighed the same one-body
+  scene at 10 g. Both now come from one constant: a 1 cm³ steel body, 0.00785 kg
+  and 7.85 g.
+
+### Changed
+
+- **`docs/VERIFYING.md` and `AGENTS.md`, *Response shape*, state what `mass_g_*`
+  is**: the whole design's mass, every component's bodies included and counted once.
+  The fakes (`tests/fakes/`) report Fusion's unit - kilograms - and list occurrences
+  flat and recursively as measured, so a snapshot taken through them would catch the
+  double add.
+
 ## [0.13.3] - 2026-12-08
 
 `extrude` builds the side its `direction` names, and `offset_faces` pushes the face it is
@@ -1428,6 +1461,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.13.4]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.0...v0.13.1
