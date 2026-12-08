@@ -1111,8 +1111,8 @@ class HandlerBase:
             design = self._design()
             root = design.rootComponent
 
-            # A component's bodies are not in ``root.bRepBodies``: measured on
-            # 2706.1.17, a design whose five bodies all sat in occurrences read 0.
+            # A component's bodies are not in ``root.bRepBodies``; _body_count walks
+            # the occurrences for them, and says what it measured.
             body_count = self._body_count()
 
             bbox_dict = None

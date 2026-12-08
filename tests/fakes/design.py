@@ -203,7 +203,8 @@ def _component_mass(component) -> float:
     188.400 g body inside an occurrence answered ``root.physicalProperties.mass``
     ``0.2355`` kg - **both** - while ``root.bRepBodies`` held only the root's own.
     So a caller that walks ``allOccurrences`` and adds each one's mass on top reports
-    the component's bodies twice, and this fake is what makes that visible: before
+    a component's bodies once per ancestor occurrence - twice at one level, three times
+    nested - and this fake is what makes that visible: before
     #222 it had no ``physicalProperties`` at all, so the snapshot reported
     ``mass_g: null`` and the double add could not move a number in any test.
 
@@ -412,12 +413,13 @@ class FakeOccurrence:
 
     @property
     def physicalProperties(self) -> FakePhysicalProperties:
-        """``Occurrence.physicalProperties``: the placed component's own mass.
+        """``Occurrence.physicalProperties``: the placed component's mass.
 
         Measured on 2707.1.23: in the flat probe, ``Probe:1`` answered ``0.1884`` kg for
-        the 24 cm^3 body its component holds.  ``_snapshot`` used to add this to a root
-        total that already carried it (#222), which is why the fake answers it at all -
-        a loop that comes back has something to read again.
+        the 24 cm^3 body its component holds; in the nested one it answered ``0.19625``
+        kg, its own body and ``Sub``'s.  ``_snapshot`` used to add this to a root total
+        that already carried it (#222), which is why the fake answers it at all - a loop
+        that comes back has something to read again.
         """
         return FakePhysicalProperties(mass=_component_mass(self.component))
 

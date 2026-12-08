@@ -12,9 +12,10 @@ tells to read exactly those numbers.
 analysis it just made could not be referenced — unlike every other builder, which
 reports ``feature_name``.
 
-The two #222 tests pin the other measure: ``mass_g`` is the whole design's mass, so a
-body held by a component is in it once, not twice (``_snapshot`` added every
-occurrence's mass to a root total that already carried it).
+The three #222 tests pin the other measure: ``mass_g`` is the whole design's mass, so
+a body held by a component is in it once, not once per occurrence above it - the old
+snapshot added each occurrence's mass to a root total that already carried it, twice at
+one level and three times nested.
 """
 
 from __future__ import annotations
