@@ -383,19 +383,21 @@ def test_set_appearance_on_a_component_inside_an_occurrence(bound_handler):
 
 
 def test_get_physical_properties_reports_fusion_units_not_si(bound_handler):
-    """Grams, cm^3, cm^2, g/cm^3 - passed straight through, never converted.
+    """Kilograms, cm^3, cm^2, kg/cm^3 - passed straight through, never converted.
 
-    The values are the **fixture's**: this fake weighs nothing, and Fusion's own
-    answer would come from the solid's material.  What the test pins is the absence
-    of a conversion: the same 8 cm^3 solid is 8e-6 m^3 in SI, and 2.7 g/cm^3 is
+    The values are the **fixture's** - an 8 cm^3 aluminium-ish part - and Fusion's own
+    answer would come from the solid's material.  What the test pins is the absence of
+    a conversion: the same 8 cm^3 solid is 8e-6 m^3 in SI, and 0.0027 kg/cm^3 is
     2700 kg/m^3, so any handler that unit-converted would report different numbers.
+    Mass was written in grams until #222, which is why the fixture used to weigh 21.6:
+    a fake that disagrees with Fusion about the unit is a fake that hides a 1000x bug.
     All four differ from each other, so a swapped pair of fields also fails.
     """
     properties = FakePhysicalProperties(
-        mass=21.6,
+        mass=0.0216,
         volume=8.0,
         area=24.0,
-        density=2.7,
+        density=0.0027,
         center_of_mass=(1.0, 1.0, 1.0),
     )
     design = FakeDesign(
@@ -408,10 +410,10 @@ def test_get_physical_properties_reports_fusion_units_not_si(bound_handler):
 
     assert out == {
         "body_name": "Plate",
-        "mass": 21.6,
+        "mass": 0.0216,
         "volume": 8.0,
         "area": 24.0,
-        "density": 2.7,
+        "density": 0.0027,
         "center_of_mass": [1.0, 1.0, 1.0],
         # Which component holds it, and the occurrence it sits in: a body name is not
         # an identity, and the occurrence is the label that always addresses it.

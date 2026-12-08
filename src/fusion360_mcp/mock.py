@@ -1522,7 +1522,9 @@ def _get_physical_properties(p: dict) -> dict:
         "body_name": p.get("body_name", "Body1"),
         "component": None,
         "occurrence": None,
-        "mass": 0.785,
+        # 1 cm^3 of steel: mass is kilograms, as Fusion reports it, so this is the
+        # density times the volume (0.00785 x 1) - it read 0.785 until #222.
+        "mass": 0.00785,
         "volume": 1.0,
         "area": 6.0,
         "density": 0.00785,

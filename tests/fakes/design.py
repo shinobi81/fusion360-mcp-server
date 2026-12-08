@@ -204,11 +204,15 @@ def _component_mass(component) -> float:
     ``0.2355`` kg - **both** - while ``root.bRepBodies`` held only the root's own.
     So a caller that walks ``allOccurrences`` and adds each one's mass on top reports
     the component's bodies twice, and this fake is what makes that visible: before
-    #222 it had no ``physicalProperties`` at all, so ``_snapshot`` answered ``None``
-    and the double add could not move a number in any test.
+    #222 it had no ``physicalProperties`` at all, so the snapshot reported
+    ``mass_g: null`` and the double add could not move a number in any test.
 
-    The unit is the fixture's: ``FakeBody.physicalProperties.mass`` is whatever the
-    test set (Fusion's own here is kilograms), and nothing is converted.
+    It recurses, and so does the fake's ``allOccurrences``: in that same probe Fusion
+    listed both ``Probe:1`` and ``Probe:1+Sub:1``, so a nested design's root mass
+    carries a grandchild's body and its occurrence list does too.
+
+    The arithmetic is in kilograms, the unit Fusion reports: each term is whatever the
+    fixture set on ``FakeBody.physicalProperties``, and nothing is converted.
     """
     mass = 0.0
     for body in component.bRepBodies:
@@ -216,6 +220,19 @@ def _component_mass(component) -> float:
     for occurrence in component.occurrences:
         mass += _component_mass(occurrence.component)
     return mass
+
+
+def _all_occurrences(component) -> list:
+    """Every occurrence at or below *component*, parent before child, flat.
+
+    The shape ``Component.allOccurrences`` measured on 2707.1.23 (#222): a ``Sub``
+    placed inside ``Probe`` answers both ``Probe:1`` and ``Probe:1+Sub:1``.
+    """
+    found = []
+    for occurrence in component.occurrences:
+        found.append(occurrence)
+        found.extend(_all_occurrences(occurrence.component))
+    return found
 
 
 class FakeComponent:
@@ -242,24 +259,15 @@ class FakeComponent:
         self.appearance = None
 
     @property
-    def allOccurrences(self) -> FakeCollection:
+    def allOccurrences(self) -> FakeItemCollection:
         """Fusion's flat list of every occurrence below this component.
 
-        Only the immediate children are modelled: no fixture here nests an
-        assembly inside an assembly, and a recursive walk would be fiction about
-        a depth nothing has measured.
+        Measured on 2707.1.23 (#222): a component called ``Probe`` holding a ``Sub``
+        listed both ``Probe:1`` and ``Probe:1+Sub:1`` here, so the list is flat and it
+        reaches the bottom, not one level.  A derived view, not ``occurrences``: reading
+        this must not reparent anything.
         """
-        return self.occurrences
-
-    @property
-    def physicalProperties(self) -> FakePhysicalProperties:
-        """``Component.physicalProperties``: everything the component holds.
-
-        The same total ``Occurrence.physicalProperties`` answered live for a component
-        holding a child occurrence (``Probe:1`` read ``0.19625`` kg for its own body
-        plus ``Sub``'s), one level up.
-        """
-        return FakePhysicalProperties(mass=_component_mass(self))
+        return FakeItemCollection(_all_occurrences(self))
 
 
 class FakeBaseFeature(FakeDeletable):
@@ -406,9 +414,10 @@ class FakeOccurrence:
     def physicalProperties(self) -> FakePhysicalProperties:
         """``Occurrence.physicalProperties``: the placed component's own mass.
 
-        Measured on 2707.1.23: ``Probe:1`` answered ``0.1884`` kg for the 24 cm^3 body
-        its component holds.  ``_snapshot`` used to add this to a root total that
-        already carried it (#222), which is why the fake answers it at all.
+        Measured on 2707.1.23: in the flat probe, ``Probe:1`` answered ``0.1884`` kg for
+        the 24 cm^3 body its component holds.  ``_snapshot`` used to add this to a root
+        total that already carried it (#222), which is why the fake answers it at all -
+        a loop that comes back has something to read again.
         """
         return FakePhysicalProperties(mass=_component_mass(self.component))
 
@@ -1552,9 +1561,13 @@ class FakeRoot:
         return FakeProfile(edges, chain_edges)
 
     @property
-    def allOccurrences(self) -> FakeCollection:
-        """``check_interference`` walks every occurrence in the design."""
-        return self.occurrences
+    def allOccurrences(self) -> FakeItemCollection:
+        """``check_interference`` walks every occurrence in the design.
+
+        Flat and recursive, as measured on 2707.1.23 (#222); see
+        ``FakeComponent.allOccurrences``.
+        """
+        return FakeItemCollection(_all_occurrences(self))
 
     @property
     def physicalProperties(self) -> FakePhysicalProperties:

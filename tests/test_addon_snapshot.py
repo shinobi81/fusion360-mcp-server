@@ -11,6 +11,10 @@ tells to read exactly those numbers.
 ``analyses.add()`` returned and reported ``created: True`` with no name, so the
 analysis it just made could not be referenced — unlike every other builder, which
 reports ``feature_name``.
+
+The two #222 tests pin the other measure: ``mass_g`` is the whole design's mass, so a
+body held by a component is in it once, not twice (``_snapshot`` added every
+occurrence's mass to a root total that already carried it).
 """
 
 from __future__ import annotations
@@ -23,8 +27,8 @@ from tests.fakes.bodies import FakeBody, FakePhysicalProperties
 from tests.fakes.design import FakeDesign
 from tests.fakes.runtime import FakeMatrix3D
 
-#: The two masses #222 measured on 2707.1.23, in Fusion's kilograms: a 6 cm3 root
-#: body and a 24 cm3 body inside a component.  ``_snapshot`` reports grams.
+#: The two masses #222 measured on 2707.1.23, in Fusion's kilograms: a 6 cm^3 root
+#: body and a 24 cm^3 body inside a component.  ``_snapshot`` reports grams.
 ROOT_MASS_KG = 0.0471
 COMPONENT_MASS_KG = 0.1884
 
@@ -43,7 +47,7 @@ def _component_body_design() -> FakeDesign:
     occurrence = design.rootComponent.occurrences.addNewComponent(FakeMatrix3D())
     occurrence.component.name = "Probe"
     occurrence.name = "Probe"
-    occurrence.component.bRepBodies.add(
+    occurrence.component.bRepBodies.add_existing(
         FakeBody("Block", physical_properties=FakePhysicalProperties(COMPONENT_MASS_KG))
     )
     return design
@@ -101,8 +105,14 @@ def test_a_body_added_inside_a_component_moves_the_mass_by_its_own_weight(
 ):
     """The delta, not just the total: a component body adds its mass once.
 
-    Measured on 2707.1.23: creating a 24 cm3 body inside a component reported
-    ``mass_g_delta: +376.800`` for a body weighing 188.400 g.
+    #222's probe, with a smaller body than the one that exposed it: there, creating a
+    24 cm^3 body inside a component reported ``mass_g_delta: +376.800`` for a body
+    weighing 188.400 g - twice its weight.  The fixture here adds 7.850 g, so the old
+    walk answers +15.700 and a green test means it is gone.
+
+    ``add`` rather than ``add_existing``: this one is the mutation.  The fake accepts it
+    without a base feature because ``FakeComponent`` builds its ``bRepBodies`` with no
+    design attached, which is the fake's limit, not a claim about Fusion.
     """
     design = _component_body_design()
     handler = _handler(handler_module, design)
