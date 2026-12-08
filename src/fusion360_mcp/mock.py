@@ -1409,6 +1409,9 @@ def _split_face(p: dict) -> dict:
 
 
 def _offset_faces(p: dict) -> dict:
+    # ``distance: 0`` is answered ok here and refused by Fusion ("3 : Invalid distance
+    # input") - recorded as ``MOCK_DIVERGENCES["offset_distance_zero"]`` until #234 puts
+    # the judgement in rules.py, where a parameter-only refusal belongs.
     if refused := _body_name_error(p):
         return refused
     return {

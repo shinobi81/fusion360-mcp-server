@@ -134,7 +134,7 @@ def test_circular_pattern_sets_the_quantity_and_a_degree_angle(handler):
 # --- the five edit features and the parametric box -------------------------
 #
 # None of these six commands could run under a test before: the fake ``features``
-# had no ``splitBodyFeatures``, ``splitFaceFeatures``, ``offsetFeatures``,
+# had no ``splitBodyFeatures``, ``splitFaceFeatures``, ``offsetFacesFeatures``,
 # ``scaleFeatures`` or ``moveFeatures``, and the sketch fake returned nothing from
 # ``addTwoPointRectangle``, which ``create_box_parametric`` indexes.  Each fixture
 # below therefore carries a decoy: two bodies, and for the face commands a body
@@ -248,25 +248,46 @@ def test_offset_faces_defaults_to_the_face_in_the_top_plane(plate):
 
     plate.offset_faces("Bracket", distance=0.5)
 
-    inp = root.features.offsetFeatures.added[0]
-    assert list(inp.faces) == [root.bRepBodies.item(1).faces.item(0)]
+    inp = root.features.offsetFacesFeatures.added[0]
+    assert inp.faces == [root.bRepBodies.item(1).faces.item(0)]
 
 
-def test_offset_faces_offsets_by_the_distance_as_a_new_body(plate):
-    """The distance is a real, the operation builds a body of its own."""
+def test_offset_faces_pushes_the_named_face_on_the_body(plate):
+    """The call that edits the body: two arguments, and the faces as a list.
+
+    ``offsetFacesFeatures.createInput(faces, distance)`` takes no operation - the
+    feature always edits the body it was given - and it refuses an ``ObjectCollection``
+    (measured: ``argument 2 of type std::vector<Ptr<BRepFace>> const &``), which is what
+    the face selectors here build.
+    """
     root = plate._root()
 
     result = plate.offset_faces("Bracket", distance=0.25)
 
-    inp = root.features.offsetFeatures.added[0]
+    inp = root.features.offsetFacesFeatures.added[0]
+    # The fake raises Fusion's TypeError for anything but a sequence, so this pins
+    # which face was passed - and that it was a list of one, not a tuple of one.
+    assert inp.faces == [root.bRepBodies.item(1).faces.item(0)]
     assert isinstance(inp.distance, FakeValueInput)
     assert (inp.distance.value, inp.distance.kind) == (0.25, "real")
-    # FeatureOperations.NewBodyFeatureOperation, the member this fake calls
-    # "new_body": an offset face never joins back into the body it came from.
-    assert inp.operation == "new_body"
     # The reply repeats the request; the name is the one Fusion returned.
     assert result["distance"] == 0.25
-    assert result["feature_name"] == root.features.offsetFeatures.created[0].name
+    assert result["feature_name"] == root.features.offsetFacesFeatures.created[0].name
+
+
+def test_offset_faces_forwards_a_zero_distance_to_fusion(plate):
+    """Zero is Fusion's to refuse, and it does.
+
+    Measured on 2707.1.23: ``3 : Invalid distance input``, the body untouched.  The
+    handler forwards it as the real it was given rather than inventing a rule, so the
+    answer is data either way.
+    """
+    root = plate._root()
+
+    plate.offset_faces("Bracket", distance=0)
+
+    inp = root.features.offsetFacesFeatures.added[0]
+    assert (inp.distance.value, inp.distance.kind) == (0, "real")
 
 
 def test_offset_faces_takes_the_indices_over_the_selection(plate):
@@ -277,9 +298,19 @@ def test_offset_faces_takes_the_indices_over_the_selection(plate):
         "Bracket", distance=0.5, face_selection="vertical", face_indices=[1]
     )
 
-    inp = root.features.offsetFeatures.added[0]
+    inp = root.features.offsetFacesFeatures.added[0]
     # "vertical" would have picked the four walls; the index picks the bottom.
-    assert list(inp.faces) == [root.bRepBodies.item(1).faces.item(1)]
+    assert inp.faces == [root.bRepBodies.item(1).faces.item(1)]
+
+
+def test_offset_faces_offsets_every_face_the_selection_names(plate):
+    """``all`` reaches the same call with every face, not with a collection of them."""
+    root = plate._root()
+
+    plate.offset_faces("Bracket", distance=0.5, face_selection="all")
+
+    inp = root.features.offsetFacesFeatures.added[0]
+    assert len(inp.faces) == len(box_faces())
 
 
 def test_offset_faces_with_no_face_in_the_top_plane_is_refused(bound_handler):
@@ -299,7 +330,7 @@ def test_offset_faces_with_no_face_in_the_top_plane_is_refused(bound_handler):
         handler.offset_faces("Bracket", distance=0.5, face_selection="top")
 
     assert classify(raised.value)[0] == "GEOMETRY_UNSUPPORTED"
-    assert handler._root().features.offsetFeatures.added == []
+    assert handler._root().features.offsetFacesFeatures.added == []
 
 
 def test_scale_body_anchors_on_a_sketch_point_not_a_bare_coordinate(plate):

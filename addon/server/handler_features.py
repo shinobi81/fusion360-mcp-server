@@ -1225,11 +1225,15 @@ class FeatureCommands(_Contract):
         else:
             faces = self._select_faces(body, face_selection)
 
-        offsets = root.features.offsetFeatures
+        # ``Offset Faces`` edits the body; the surface offset this used to call can
+        # only build a new body, which is why a pushed face came back as a sheet.
+        # ``createInput`` wants a BRepFace array, as ``draft_faces`` does above - an
+        # ``ObjectCollection`` is refused (measured: ``argument 2 of type
+        # std::vector<Ptr<BRepFace>> const &``) - and ``list()`` is that flatten, since
+        # an ``ObjectCollection`` iterates.
+        offsets = root.features.offsetFacesFeatures
         inp = offsets.createInput(
-            faces,
-            adsk.core.ValueInput.createByReal(distance),
-            adsk.fusion.FeatureOperations.NewBodyFeatureOperation,
+            list(faces), adsk.core.ValueInput.createByReal(distance)
         )
         feat = offsets.add(inp)
         return {"feature_name": feat.name, "distance": distance}

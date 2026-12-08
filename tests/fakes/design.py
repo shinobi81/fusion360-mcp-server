@@ -891,7 +891,7 @@ class FakeFeatures:
         self.flangeFeatures = FakeFlangeFeatures()
         self.foldFeatures = FakeFoldFeatures()
         self.trimFeatures = FakeTrimFeatures()
-        self.offsetFeatures = FakeOffsetFacesFeatures()
+        self.offsetFacesFeatures = FakeOffsetFacesFeatures()
         self.scaleFeatures = FakeScaleFeatures()
         self.moveFeatures = FakeMoveFeatures()
 

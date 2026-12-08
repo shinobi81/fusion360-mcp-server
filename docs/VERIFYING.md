@@ -282,17 +282,18 @@ is why the mass, not the warning, is the thing to read.
 
 ## Family: topology
 
-Body and face structure changes with no volume to speak of: a split adds bodies, a face
-split adds faces, a draft or an offset moves material without moving the box.
+Body and face structure changes - a split adds bodies, a face split adds faces, a draft
+moves material without moving the box, and an offset moves the box itself, along its face
+normals.
 
 | Command | Deltas can judge? | Check to run | Correct looks like | Reply to read |
 | --- | --- | --- | --- | --- |
 | `split_body` | yes | `get_scene_info`, `get_physical_properties` | one more body, mass unchanged | `body_count_delta` 1, `mass_g_delta` 0.000 |
 | `split_face` | no | `list_faces` | more faces on the same body | `list_faces` `count` |
-| `offset_faces` | yes | `get_scene_info`, `get_physical_properties` | a new sheet body, the solid unchanged | `body_count_delta` 1 |
+| `offset_faces` | yes | `get_physical_properties`, `get_bounding_box` | the named body's mass moves and its count does not; the box grows or shrinks by the offset | `mass_g_delta`, `body_count_delta` |
 | `draft_faces` | yes | `get_physical_properties` | mass down or up by the drafted wedge | `mass_g_delta` |
 
-Two measured traps in this family:
+Two measured behaviours in this family, one of them a trap:
 
 - **`split_body` needs a plane that passes *through* the body.** A body sitting on the
   origin's corner has every base plane coplanar with one of its faces, so all three
@@ -304,11 +305,16 @@ Two measured traps in this family:
   ```
 
   A body straddling the origin splits.
-- **`offset_faces` returns a new body, not a pushed face.** It builds the offset face
-  through `NewBodyFeatureOperation`, so the reading is a sheet body of zero volume
-  beside the original: `body_count_delta` 1, `mass_g_delta` 0.000, and the target's
-  own mass untouched. A caller expecting the solid to grow reads that as a failure
-  when it is not.
+- **`offset_faces` edits the body it names.** It calls `Offset Faces`
+  (`offsetFacesFeatures`), which takes the faces and a distance and no operation at all:
+  a box's top face pushed 0.2 cm out reads `body_count_delta` 0, `mass_g_delta` 18.84
+  and a `z` max of 1.001 → 1.201. Until #233 it called the *surface* offset with
+  `NewBodyFeatureOperation`, whose only supported operations build a body, so the reading
+  was a zero-volume sheet beside an untouched solid (`body_count_delta` 1,
+  `mass_g_delta` 0.000) — a defect the guide had documented as though it were the rule.
+  A curved face moves along its normal, so a cylinder grows radially; a translation would
+  leave its volume alone, which is how this differs from `move_body`. A `distance` of 0
+  is Fusion's own refusal (`3 : Invalid distance input`), not a no-op.
 
 ### Worked example — a 2×2×2 box straddling the origin
 
@@ -318,12 +324,16 @@ split_body OK  splitting_plane: xy
   deltas: body_count 5 → 6 (Δ+1), mass_g 197.171 → 197.171 (Δ+0.000)
 split_face OK  feature_name: SplitFace1
   deltas: body_count 6 → 6, mass_g 197.171 → 197.171    (exempt: no warning either way)
-offset_faces OK  distance: 0.2
-  deltas: body_count 6 → 7 (Δ+1), mass_g 197.171 → 197.171   ← a new sheet body
 list_faces Body5 → count 10 (a half-box reads 10 after its face split)  …
 draft_faces OK  angle: 2  face_count: 4
-  deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7
+  deltas: mass_g 197.171 → 196.087 (Δ-1.084), body_count 7 → 7  ← body 7 is the sheet
 ```
+
+The transcript above is #181's, taken before #233: its `offset_faces` line printed
+`body_count 6 → 7 (Δ+1)` with the mass unchanged, which is the sheet body this call used
+to make — that line is left out above because it would read as the expected answer, and
+the `draft_faces` line's `body_count 7 → 7` counts that sheet. The call now edits the
+body, and the family bullet above carries the measured `deltas`.
 
 ## Family: transform
 

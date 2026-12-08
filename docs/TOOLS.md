@@ -268,7 +268,7 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 | `draft_faces` | ✅ drafted a body's vertical faces by 2 deg | 2706.1.17 | Draft/taper faces for mold release |
 | `split_body` | ✅ split a body across xz | 2706.1.17 | Split a body using a plane |
 | `split_face` | ✅ split face 0 with the yz plane | 2706.1.17 | Split faces of a body |
-| `offset_faces` | ✅ ran with distance 0 and its `deltas` counted a surface body | 2706.1.17 | Push/pull faces by a distance |
+| `offset_faces` | ✅ pushed a 4x3x2 box's top face 0.2 cm out — `mass_g_delta` 18.84, `body_count_delta` 0 (2707.1.23) (#233)<br>✅ pushed the same face 0.2 cm in — `mass_g_delta` −18.84, volume 21.6 (2707.1.23) (#233)<br>✅ offset every face of that box 0.2 cm out — volume 24.0 → 35.904 (2707.1.23) (#233)<br>✅ a cylinder r=2 h=4 with every face 0.3 cm out — volume 50.265 → 76.448, radially (2707.1.23) (#233)<br>❌ `distance` 0 — refused as `FUSION_REFUSED`: Fusion answers `3 : Invalid distance input`, the body untouched (2707.1.23) (#233) | 2707.1.23 | Push/pull faces by a distance; the named body is edited, not copied |
 | `scale_body` | ✅ `Scale1` about (1,2,3) at 1.5x | 2706.1.17 | Scale uniformly or non-uniformly about `anchor_*`. The anchor is a *reference*: it becomes a sketch point in a hidden reference sketch (named in the reply), because Fusion refuses a bare coordinate with `3 : invalid ref point` |
 | `suppress_feature` | ✅ suppressed `Hole1` | 2706.1.17 | Suppress a timeline feature |
 | `unsuppress_feature` | ✅ restored `Hole1` | 2706.1.17 | Re-enable a suppressed feature |
@@ -330,8 +330,16 @@ deg, `face_count` reported
 **`split_face`** — 2026-11-28, `2706.1.17`, #164: split face 0 with the yz plane:
 `SplitFace1`
 
-**`offset_faces`** — 2026-11-26, `2706.1.17`, #158: ran with distance 0 and its `deltas`
-counted the surface body it created
+**`offset_faces` body edit** — 2026-12-07, `2707.1.23`, #233: pushed a 4x3x2 box's top
+face 0.2 cm out — `body_count_delta` 0, `mass_g_delta` 18.84, `z` max 1.001 → 1.201,
+volume 26.4 — and 0.2 cm in (`mass_g_delta` −18.84, volume 21.6); `face_selection all`
+took the same box to 4.4 x 3.4 x 2.4 at +93.4464 g; a cylinder r=2 h=4 with every face
+0.3 cm out grew 50.265 → 76.448 cm³ (`pi x 2.3^2 x 4.6`), and `distance` 0 was refused
+`3 : Invalid distance input`. Before this, the call counted a new zero-volume sheet body
+(#158's record, at `distance` 0), which was the defect.
+
+**`offset_faces` surface offset** — 2026-11-26, `2706.1.17`, #158: ran with distance 0
+and its `deltas` counted the surface body it created
 
 **`scale_body`** — 2026-11-28, `2706.1.17`, #164: `Scale1` about (1,2,3) at 1.5x: mass
 502.4 -> 1695.6 g with `reference_sketch` named; the anchor is a sketch point, because a

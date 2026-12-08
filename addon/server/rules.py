@@ -209,7 +209,8 @@ def document_untitled_refusal() -> _hints.Refusal:
     )
 
 
-#: The divergences that change a *refusal* or a reply key, and why each is deliberate.
+#: The divergences that change a *refusal* or a reply key, and why each is deliberate
+#: or the issue that removes it.
 #:
 #: A divergence belongs here when it is either a call mock answers *successfully* that
 #: the add-in refuses - what an unattended rehearsal would act on - or a reply key one
@@ -221,6 +222,16 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
+    "offset_faces_reply_shape": (
+        "mock answers body_name where the add-in answers feature_name, so a rehearsal "
+        "cannot read the name of the feature it just made - the same #234 puts the "
+        "zero-distance refusal on a proper rule and takes this with it"
+    ),
+    "offset_distance_zero": (
+        "the add-in hands a zero distance to Fusion, which refuses it ('3 : Invalid "
+        "distance input'), while mock answers ok - a distance of 0 can never build "
+        "anything, so it belongs in this file on both sides (#234)"
+    ),
     "operation_not_judged": (
         "mock answers ok for an `operation` outside the four that extrude, revolve, "
         "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
