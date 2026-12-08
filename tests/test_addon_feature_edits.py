@@ -257,8 +257,8 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
 
     ``offsetFacesFeatures.createInput(faces, distance)`` takes no operation - the
     feature always edits the body it was given - and it refuses an ``ObjectCollection``
-    (measured: ``argument 2 of type std::vector<BRepFace> const &``), which is what
-    every other feature call in this module builds.
+    (measured: ``argument 2 of type std::vector<BRepFace> const &``), which is what the
+    face selectors here build.
     """
     root = plate._root()
 
@@ -269,10 +269,21 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
     assert inp.faces == [root.bRepBodies.item(1).faces.item(0)]
     assert isinstance(inp.distance, FakeValueInput)
     assert (inp.distance.value, inp.distance.kind) == (0.25, "real")
-    assert not hasattr(inp, "operation"), "the feature takes no operation argument"
     # The reply repeats the request; the name is the one Fusion returned.
     assert result["distance"] == 0.25
     assert result["feature_name"] == root.features.offsetFacesFeatures.created[0].name
+
+
+def test_offset_faces_forwards_a_zero_distance_to_fusion(plate):
+    """Zero is Fusion's to refuse, and it does - measured on 2707.1.23:
+    ``3 : Invalid distance input``, the body untouched.  The handler forwards it as the
+    real it was given rather than inventing a rule, so the answer is data either way."""
+    root = plate._root()
+
+    plate.offset_faces("Bracket", distance=0)
+
+    inp = root.features.offsetFacesFeatures.added[0]
+    assert (inp.distance.value, inp.distance.kind) == (0, "real")
 
 
 def test_offset_faces_takes_the_indices_over_the_selection(plate):

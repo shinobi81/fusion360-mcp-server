@@ -828,8 +828,8 @@ class FakeOffsetFacesInput:
     so there is no operation to record.  ``distance`` stays the ``ValueInput`` Fusion
     was handed, so a test reads whether the call site passed a real or an expression;
     ``faces`` is a **list** because Fusion's ``createInput`` rejects the
-    ``ObjectCollection`` every other feature call in the handler builds (measured:
-    ``argument 2 of type std::vector<BRepFace> const &``).
+    ``ObjectCollection`` the handler's face selectors build (measured: ``argument 2 of
+    type std::vector<BRepFace> const &``).
     """
 
     def __init__(self, faces, distance):
@@ -852,6 +852,13 @@ class FakeOffsetFacesFeatures:
         self.created: list[FakeFeature] = []
 
     def createInput(self, faces, distance) -> FakeOffsetFacesInput:
+        # As FakeDraftFeatures: Fusion wants a BRepFace array, so a collection passed by
+        # mistake fails here rather than passing a signature Fusion rejects.
+        if not isinstance(faces, (list, tuple)):
+            raise TypeError(
+                "Wrong number or type of arguments for overloaded function "
+                "'OffsetFacesFeatures_createInput'"
+            )
         created = FakeOffsetFacesInput(faces, distance)
         self.inputs.append(created)
         return created
