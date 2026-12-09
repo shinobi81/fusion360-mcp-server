@@ -1965,15 +1965,44 @@ def test_a_runtime_refusal_names_the_line_and_the_seed_namespace():
         "The script raised this at its line 2: failed = 1 / 0",
         "The namespace is rebuilt on every call, so nothing local survives a retry.",
         "The namespace held: adsk, app, component, design, math, ui.",
-        "Whatever the script did before that line is already done - check with "
-        "get_scene_info.",
     )
+
+
+def test_a_script_that_could_have_written_earns_the_partial_write_advice():
+    """Local assignments are read-only by the gate's own definition, so this needs a
+    store the gate counts: an attribute write before the line that raised."""
+    code = (
+        "body = design.rootComponent.bRepBodies.item(0)\n"
+        "body.name = 'x'\n"
+        "fail = 1 / 0"
+    )
+
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert rules.script_may_write(code) is True
+    assert refusal.hints[-1] == (
+        "Whatever the script did before it failed is already done - check with "
+        "get_scene_info."
+    )
+
+
+def test_a_read_only_script_earns_no_advice_about_partial_writes():
+    """A probe cannot have written, so the hint would point at nothing."""
+    code = "'x'.no_such_attribute"
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert rules.script_may_write(code) is False
+    assert not any("already done" in hint for hint in refusal.hints)
 
 
 @pytest.mark.parametrize(
     ("code", "line"),
     [
-        # CRLF: without the normalisation the slice lands on a line carrying "\r".
+        # CRLF: pins the line count, not the normalisation - ``.strip()`` would absorb a
+        # stray "\r" either way, so only the lone-CR case below catches a missing
+        # ``\r`` replace.
         ("first = 1\r\nsecond = 2\r\nthird = 1 / 0\r\n", "third = 1 / 0"),
         # Lone CR: the tokenizer counts it as a line break, ``split("\n")`` does not, so
         # an unnormalised slice finds one line where there are three.

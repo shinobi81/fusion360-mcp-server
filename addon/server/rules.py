@@ -1116,10 +1116,13 @@ def script_runtime_refusal(
     ]
     if namespace:
         hints.append(f"The namespace held: {', '.join(namespace)}.")
-    hints.append(
-        "Whatever the script did before that line is already done - check with "
-        "get_scene_info."
-    )
+    if script_may_write(code):
+        # Only when the gate proves the script could have written: telling a read-only
+        # probe's caller to go and look at the scene points them at nothing.
+        hints.append(
+            "Whatever the script did before it failed is already done - check with "
+            "get_scene_info."
+        )
     return _hints.Refusal(
         "SCRIPT_ERROR",
         f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,

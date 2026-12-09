@@ -913,7 +913,10 @@ refusing from inside the script kept its own kind: `bRepBodies.item(999)` ->
 `FUSION_REFUSED`, `3 : Bad index parameter`; `extrudeFeatures.add(None)` ->
 `INVALID_INPUT`, `3 : invalid argument input`; and `Point3D.create("a","b","c")` ->
 `UNKNOWN`, its overload message matching no rule. Mock runs nothing, so that class is
-recorded rather than rehearsed: `MOCK_DIVERGENCES["execute_code_runs_nothing"]`.
+recorded rather than rehearsed: `MOCK_DIVERGENCES["execute_code_runs_nothing"]`. A script
+the gate proves could have written ends with "whatever the script did before it failed
+is already done" - `open(...); 1/0` answered it on line 3 - and a read-only probe does
+not, because there is nothing to go and look at.
 
 **`execute_code` read-only** — 2026-12-06, `2707.1.23`, #213 (issue #209): the issue's
 reproduction,
