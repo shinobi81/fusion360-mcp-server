@@ -120,10 +120,11 @@ compiles under - is `SCRIPT_ERROR`, carrying the offending line and the namespac
 advice, and anything raised from inside the add-in or `adsk` keeps the kind Fusion's own
 rules give it. `tests/test_addon_socket.py` holds both halves in one file: a `NameError`,
 a `ZeroDivisionError` and a bad attribute on a namespace name answer `SCRIPT_ERROR`,
-while a direct design's `design.timeline` still answers `FUSION_REFUSED` from its own
-frame. The test has to be that pair, because a message rule cannot make the
-distinction - `name 'x' is not defined` and `3 : invalid ref point` both arrive as bare
-strings - and the raising frame is the only evidence of whose fault the failure is.
+while a fake whose `design.timeline` raises the direct-design sentence still answers
+`FUSION_REFUSED` from its own frame. The test has to be that pair, because a message rule
+cannot make the distinction - `name 'x' is not defined` and `3 : invalid ref point` both
+arrive as bare strings - and the raising frame is the only evidence of whose fault the
+failure is.
 
 ## Checking the running add-in
 

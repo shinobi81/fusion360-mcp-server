@@ -900,11 +900,22 @@ and `Operation.tool` takes the result without the library count changing.
 
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
-| `execute_code` | ✅ ran a script<br>✅ `design.rootComponent.bRepBodies.count` answered `read_only: true` with no `deltas` and no warning (#213 — on 2707.1.23)<br>✅ the same call with a script that assigns an attribute kept the `deltas` block and the no-op warning<br>✅ a `print`/local-assignment probe answered `read_only: true` and still returned its `output` | 2707.1.23 | Run arbitrary Python in Fusion (REPL-style); a script that provably cannot write answers `read_only: true` and carries no `deltas`/warning; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
+| `execute_code` | ✅ ran a script<br>✅ `design.rootComponent.bRepBodies.count` answered `read_only: true` with no `deltas` and no warning (#213 — on 2707.1.23)<br>✅ the same call with a script that assigns an attribute kept the `deltas` block and the no-op warning<br>✅ a `print`/local-assignment probe answered `read_only: true` and still returned its `output`<br>❌ a `NameError` in the script — answered `SCRIPT_ERROR` naming line 1, where it answered `UNKNOWN` with no hints (2707.1.23) (#244)<br>❌ `bRepBodies.item(999)` inside the script — `FUSION_REFUSED`, `3 : Bad index parameter`, kept as Fusion's kind rather than relabelled (2707.1.23) (#244) | 2707.1.23 | Run arbitrary Python in Fusion (REPL-style); a script that provably cannot write answers `read_only: true` and carries no `deltas`/warning; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
 
 <details><summary>Record</summary>
 
-**`execute_code`** — 2026-12-06, `2707.1.23`, #213 (issue #209): the issue's reproduction,
+**`execute_code` script errors** — 2026-12-09, `2707.1.23`, #244:
+`answer = missing_name + 1` answered `SCRIPT_ERROR`, "NameError: name 'missing_name'
+is not defined", with "The script raised this at its line 1: answer = missing_name +
+1" and the seeded namespace as hints, where the same call answered `UNKNOWN` with no
+hints before the change; `x = 1 / 0` the same with `ZeroDivisionError`. Fusion
+refusing from inside the script kept its own kind: `bRepBodies.item(999)` ->
+`FUSION_REFUSED`, `3 : Bad index parameter`; `extrudeFeatures.add(None)` ->
+`INVALID_INPUT`, `3 : invalid argument input`; and `Point3D.create("a","b","c")` ->
+`UNKNOWN`, its overload message matching no rule. Mock runs nothing, so that class is
+recorded rather than rehearsed: `MOCK_DIVERGENCES["execute_code_runs_nothing"]`.
+
+**`execute_code` read-only** — 2026-12-06, `2707.1.23`, #213 (issue #209): the issue's reproduction,
 `design.rootComponent.bRepBodies.count`, answered `executed: true`, `result: 0`,
 `read_only: true` — with no `warning` and no `deltas`, where the call that measured the
 issue carried both. The same call with

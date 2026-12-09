@@ -640,15 +640,37 @@ def test_execute_code_does_not_claim_a_closed_document_when_it_is_alive(bound_ha
 
 
 @pytest.mark.parametrize(
-    ("code", "raises"),
+    ("code", "raises", "hint"),
     [
-        ("answer = missing_name + 1", "NameError"),
-        ("1 / 0", "ZeroDivisionError"),
-        ("answer = design.no_such_attribute", "AttributeError"),
+        (
+            "answer = missing_name + 1",
+            "NameError",
+            "The script raised this at its line 1: answer = missing_name + 1",
+        ),
+        (
+            "1 / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 1: 1 / 0",
+        ),
+        (
+            "answer = design.no_such_attribute",
+            "AttributeError",
+            "The script raised this at its line 1: answer = design.no_such_attribute",
+        ),
+        # The exec path with the failure on a later line. Every part of the advice is
+        # wrong in a different way if the line, the slice or the ``lineno - 1``
+        # indexing is wrong, and a one-line script cannot show any of them: an eval-path
+        # lineno that collapsed to 1, or a slice that always took line 0, passes the
+        # three cases above.
+        (
+            "x = 1\ny = 2\nz = x / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 3: z = x / 0",
+        ),
     ],
 )
 def test_execute_code_types_a_runtime_error_as_a_script_error(
-    bound_handler, code, raises
+    bound_handler, code, raises, hint
 ):
     """A script that raises is the script's fault: SCRIPT_ERROR, naming its own line.
 
@@ -664,11 +686,10 @@ def test_execute_code_types_a_runtime_error_as_a_script_error(
 
     assert raised.value.error_kind == "SCRIPT_ERROR"
     assert raises in str(raised.value)
-    assert addon_hints.classify(raised.value)[0] == "SCRIPT_ERROR"
-    # Advice the caller could not assemble itself: which line, and what ran there.
-    hints = " ".join(raised.value.hints)
-    assert "line 1" in hints, hints
-    assert code.split(" = ")[0] in hints or code in hints, hints
+    # The whole hint, not a token from it: the line number, the source slice and the
+    # colon are the three things an agent cannot rebuild from the error itself.
+    assert hint in raised.value.hints
+    assert any("The namespace is rebuilt" in h for h in raised.value.hints)
 
 
 def test_an_adsk_refusal_inside_the_script_keeps_its_own_kind(bound_handler):
@@ -694,7 +715,9 @@ def test_execute_code_does_not_chain_the_original_error(bound_handler, code):
 
     A chained cause would print the same failure a second time under "The above
     exception...", and the syntax path already had to suppress it by raising outside
-    the ``except``; the runtime path does the same rather than reopening that.
+    the ``except``; the runtime path does the same rather than reopening that. Only
+    ``__context__`` is asserted: nothing in the code writes ``__cause__``, so a second
+    assertion on it could not fail.
     """
     handler = bound_handler(FakeDesign())
 
@@ -702,7 +725,24 @@ def test_execute_code_does_not_chain_the_original_error(bound_handler, code):
         handler.execute_code(code)
 
     assert raised.value.__context__ is None
-    assert raised.value.__cause__ is None
+
+
+def test_the_runtime_refusal_reaches_a_caller_as_an_envelope(bound_handler):
+    """The reply is what the client reads, and it is what the PR claims.
+
+    The cases above raise the refusal from the handler; ``execute_command`` is where it
+    becomes ``ok: false``, ``error_kind`` and ``hints``, and that shape is the contract
+    a caller branches on.
+    """
+    handler = bound_handler(FakeDesign())
+
+    reply = handler.execute_command(
+        {"type": "execute_code", "params": {"code": "answer = missing_name + 1"}}
+    )["result"]
+
+    assert reply["ok"] is False
+    assert reply["error_kind"] == "SCRIPT_ERROR"
+    assert reply["hints"][0].startswith("The script raised this at its line 1")
 
 
 def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):

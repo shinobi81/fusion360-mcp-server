@@ -976,6 +976,10 @@ class SceneCommands(_Contract):
             "component": self._root(),
             "math": math,
         }
+        # The names the script starts with, for advice a failure can quote: the live
+        # namespace gains the script's own locals and ``__builtins__`` as it runs, and
+        # listing those would read as "these survive the retry".
+        seed_names = tuple(sorted(ns))
 
         buf = io.StringIO()
 
@@ -985,7 +989,7 @@ class SceneCommands(_Contract):
         # ``format_exception_only``.
         if syntax_refusal := _rules.script_syntax_refusal(code):
             raise syntax_refusal
-        tree = ast.parse(code)
+        tree = ast.parse(code, _rules.SCRIPT_FILENAME)
 
         last_expr_value = None
         last_expr = (
@@ -994,8 +998,10 @@ class SceneCommands(_Contract):
         # The failure is caught, judged outside the handler, and only then raised: a
         # ``raise`` from inside ``except`` would chain the original error into the
         # envelope, and the message is already the diagnostic.  Which failures are the
-        # script's own is ``rules.script_runtime_refusal``'s call - it reads the frame,
-        # so an ``adsk`` refusal raised from *inside* the script keeps its own kind.
+        # script's own is ``rules.script_runtime_refusal``'s call - it reads the
+        # innermost frame, so a refusal raised outside the script's own source keeps
+        # its own kind.  Re-raising the caught object puts this function's frame at the
+        # top of the traceback the envelope prints: one frame, not a second failure.
         failure: Exception | None = None
         try:
             if last_expr is not None:
@@ -1023,7 +1029,9 @@ class SceneCommands(_Contract):
         except Exception as exc:
             failure = exc
         if failure is not None:
-            if runtime_refusal := _rules.script_runtime_refusal(failure, ns, code):
+            if runtime_refusal := _rules.script_runtime_refusal(
+                failure, seed_names, code
+            ):
                 raise runtime_refusal
             raise failure
 

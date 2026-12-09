@@ -218,7 +218,8 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: first kind and was not listed, which is why the table exists.  Deliberate
 #: divergences that live outside it say so in their own code: ``undo`` always answers
 #: the direct-design shape, ``execute_code`` reports zero deltas because mock runs
-#: nothing, and the two checkpoint tools answer ``saved_before: false`` with
+#: nothing - the same root cause as ``execute_code_runs_nothing`` below - and the two
+#: checkpoint tools answer ``saved_before: false`` with
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
@@ -229,9 +230,10 @@ MOCK_DIVERGENCES: dict[str, str] = {
         "answer with (#231)"
     ),
     "execute_code_runs_nothing": (
-        "mock never runs the script, so a body that would raise answers executed: true "
-        "where the add-in answers SCRIPT_ERROR - it refuses the one class it can read "
-        "from the source alone, a syntax error, and cannot see the rest (#188)"
+        "mock never runs the script, so a script that would raise answers executed: "
+        "true where the add-in answers SCRIPT_ERROR - it refuses the one class it can "
+        "read from the source alone, a syntax error, and the rest is the class only a "
+        "traceback frame can type (#188)"
     ),
     "parameters_failed": (
         "mock applies every parameter it is given; Fusion refuses some names, and only "
@@ -1031,7 +1033,7 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
     try:
         # The same filename the handler compiles under, so the diagnostic's own
         # "File ..." line names the script rather than "<unknown>".
-        ast.parse(code, "<mcp>")
+        ast.parse(code, SCRIPT_FILENAME)
     except (SyntaxError, ValueError) as exc:
         detail = "".join(traceback.format_exception_only(exc)).rstrip()
         prefix = f"{type(exc).__name__}:"
@@ -1050,17 +1052,30 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
 
 def script_runtime_refusal(
     exc: BaseException,
-    namespace: Mapping[str, Any] | None = None,
+    namespace: Iterable[str] | None = None,
     code: str = "",
 ) -> _hints.Refusal | None:
     """The ``SCRIPT_ERROR`` a failure the *script* raised earns, or None.
 
     The discriminator is the innermost frame, not the message.  ``<mcp>`` is the name
-    the script was compiled under, so a traceback whose last frame carries it was raised
-    *by the script* - a ``NameError``, a ``ZeroDivisionError``, a bad attribute on a
-    namespace name - and is the caller's to fix.  One whose last frame is anywhere else
-    was raised inside the add-in or ``adsk``, and the caller is not at fault: it keeps
-    the kind Fusion's own rules give it, whatever those are.
+    the script is compiled under, so a traceback whose last frame carries it was raised
+    by the script itself - a ``NameError``, a ``ZeroDivisionError``, a bad attribute on
+    a namespace name, a builtin refusing its argument - and is the caller's to fix.  One
+    whose last frame is anywhere else was raised outside the script's own source: the
+    add-in, ``adsk``, or a module the script called.
+
+    That second case is deliberately not ``SCRIPT_ERROR`` even where the script is at
+    fault in substance - ``json.loads("{")`` raises inside ``json/decoder.py``, and a
+    nested ``exec("1/0")`` raises under ``"<string>"`` - because the fence exists to
+    keep Fusion's own refusals typed, and relabelling one of those as a script error is
+    the failure this rule must not have.  The cost is that a stdlib failure stays
+    ``UNKNOWN`` with no hints for now.
+
+    Measured on 2707.1.23: ``bRepBodies.item(999)`` inside a script answers
+    ``FUSION_REFUSED`` (``3 : Bad index parameter``), ``extrudeFeatures.add(None)``
+    answers ``INVALID_INPUT``, and an ``adsk`` ``TypeError`` with no rule stays
+    ``UNKNOWN`` - so ``adsk`` raises from its own frame.  Re-measure before trusting the
+    fence on a new build.
 
     A message rule cannot make that distinction.  ``name 'x' is not defined`` and
     ``3 : invalid ref point`` both arrive as bare strings, and the table is matched by
@@ -1071,28 +1086,36 @@ def script_runtime_refusal(
     ``traceback.extract_tb`` cannot recover the source text on its own, and the line is
     the part of the advice an agent cannot reconstruct from the error.  The message is
     already the traceback's last line (``Type: message``), so no hint repeats it.
+
+    ``namespace`` is the names the script *started* with, not its locals as they stood
+    when it failed - the handler passes the seed, so the advice cannot read as "these
+    survive the retry".
     """
     frames = traceback.extract_tb(exc.__traceback__)
     if not frames or frames[-1].filename != SCRIPT_FILENAME:
         return None
     where = frames[-1]
-    lineno = where.lineno or 0
-    lines = code.splitlines()
+    lineno = where.lineno
+    if lineno is None:
+        # A synthetic frame carries no line to point at, so there is nothing this rule
+        # can say that the rules table does not; leave the exception to them.
+        return None
+    # Split the way the tokenizer counts lines: ``splitlines`` also breaks on \f, \x1c,
+    # \x85 and \u2028, any of which would shift the slice off the line that raised.
+    lines = code.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     source = lines[lineno - 1].strip() if 0 < lineno <= len(lines) else ""
-    if lineno:
-        opened = f"The script raised this at its line {lineno}"
-    else:
-        # A frame with no line number is possible for a compiled snippet; the message
-        # is still the traceback's last line, so the advice loses nothing essential.
-        opened = "The script raised this in its own frame"
+    detail = str(exc)
     hints = [
-        opened + (f": {source}" if source else ""),
+        f"The script raised this at its line {lineno}"
+        + (f": {source}" if source else ""),
         "The namespace is rebuilt on every call, so nothing local survives a retry.",
     ]
     if namespace:
-        hints.append(f"The namespace held: {', '.join(sorted(namespace))}.")
+        hints.append(f"The namespace held: {', '.join(namespace)}.")
     return _hints.Refusal(
-        "SCRIPT_ERROR", f"{type(exc).__name__}: {exc}", hints=tuple(hints)
+        "SCRIPT_ERROR",
+        f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
+        hints=tuple(hints),
     )
 
 
