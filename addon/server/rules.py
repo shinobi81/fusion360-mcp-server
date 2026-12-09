@@ -228,6 +228,11 @@ MOCK_DIVERGENCES: dict[str, str] = {
         "from _operation_type, not a rules.py sentence, so mock has nothing shared to "
         "answer with (#231)"
     ),
+    "execute_code_runs_nothing": (
+        "mock never runs the script, so a body that would raise answers executed: true "
+        "where the add-in answers SCRIPT_ERROR - it refuses the one class it can read "
+        "from the source alone, a syntax error, and cannot see the rest (#188)"
+    ),
     "parameters_failed": (
         "mock applies every parameter it is given; Fusion refuses some names, and only "
         "Fusion can say which, so mock never answers that key"
@@ -1007,6 +1012,13 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
 )
 
 
+#: The filename every script is compiled under.  ``execute_code`` passes it to
+#: ``ast.parse``/``compile`` and reads it back off a traceback, and that shared string
+#: is what makes "the script raised this" decidable: ``<mcp>`` cannot collide with a
+#: real file, so the frame names the source rather than the interpreter.
+SCRIPT_FILENAME: str = "<mcp>"
+
+
 def script_syntax_refusal(code: str) -> _hints.Refusal | None:
     """The refusal a script that does not parse earns, or None.
 
@@ -1034,6 +1046,54 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
             hints=("Fix the script's syntax; the namespace is rebuilt per call.",),
         )
     return None
+
+
+def script_runtime_refusal(
+    exc: BaseException,
+    namespace: Mapping[str, Any] | None = None,
+    code: str = "",
+) -> _hints.Refusal | None:
+    """The ``SCRIPT_ERROR`` a failure the *script* raised earns, or None.
+
+    The discriminator is the innermost frame, not the message.  ``<mcp>`` is the name
+    the script was compiled under, so a traceback whose last frame carries it was raised
+    *by the script* - a ``NameError``, a ``ZeroDivisionError``, a bad attribute on a
+    namespace name - and is the caller's to fix.  One whose last frame is anywhere else
+    was raised inside the add-in or ``adsk``, and the caller is not at fault: it keeps
+    the kind Fusion's own rules give it, whatever those are.
+
+    A message rule cannot make that distinction.  ``name 'x' is not defined`` and
+    ``3 : invalid ref point`` both arrive as bare strings, and the table is matched by
+    pattern - which is why the syntax path types its refusal at the raise site too, and
+    why this one reads a frame instead of guessing from text.
+
+    ``code`` is read for the offending line: ``<mcp>`` is not a file, so
+    ``traceback.extract_tb`` cannot recover the source text on its own, and the line is
+    the part of the advice an agent cannot reconstruct from the error.  The message is
+    already the traceback's last line (``Type: message``), so no hint repeats it.
+    """
+    frames = traceback.extract_tb(exc.__traceback__)
+    if not frames or frames[-1].filename != SCRIPT_FILENAME:
+        return None
+    where = frames[-1]
+    lineno = where.lineno or 0
+    lines = code.splitlines()
+    source = lines[lineno - 1].strip() if 0 < lineno <= len(lines) else ""
+    if lineno:
+        opened = f"The script raised this at its line {lineno}"
+    else:
+        # A frame with no line number is possible for a compiled snippet; the message
+        # is still the traceback's last line, so the advice loses nothing essential.
+        opened = "The script raised this in its own frame"
+    hints = [
+        opened + (f": {source}" if source else ""),
+        "The namespace is rebuilt on every call, so nothing local survives a retry.",
+    ]
+    if namespace:
+        hints.append(f"The namespace held: {', '.join(sorted(namespace))}.")
+    return _hints.Refusal(
+        "SCRIPT_ERROR", f"{type(exc).__name__}: {exc}", hints=tuple(hints)
+    )
 
 
 def _read_only_call(func: ast.AST) -> bool:

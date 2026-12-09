@@ -639,6 +639,72 @@ def test_execute_code_does_not_claim_a_closed_document_when_it_is_alive(bound_ha
     assert "document_closed" not in result
 
 
+@pytest.mark.parametrize(
+    ("code", "raises"),
+    [
+        ("answer = missing_name + 1", "NameError"),
+        ("1 / 0", "ZeroDivisionError"),
+        ("answer = design.no_such_attribute", "AttributeError"),
+    ],
+)
+def test_execute_code_types_a_runtime_error_as_a_script_error(
+    bound_handler, code, raises
+):
+    """A script that raises is the script's fault: SCRIPT_ERROR, naming its own line.
+
+    ``AGENTS.md`` promises the tag means "fix the script ``execute_code`` was handed",
+    and no hint rule can match a Python runtime error - measured on 2707.1.23, a
+    ``NameError`` answered ``UNKNOWN`` with no hints at all. So the kind is stated where
+    it is known, by the frame the failure came from, rather than guessed from its text.
+    """
+    handler = bound_handler(FakeDesign())
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.execute_code(code)
+
+    assert raised.value.error_kind == "SCRIPT_ERROR"
+    assert raises in str(raised.value)
+    assert addon_hints.classify(raised.value)[0] == "SCRIPT_ERROR"
+    # Advice the caller could not assemble itself: which line, and what ran there.
+    hints = " ".join(raised.value.hints)
+    assert "line 1" in hints, hints
+    assert code.split(" = ")[0] in hints or code in hints, hints
+
+
+def test_an_adsk_refusal_inside_the_script_keeps_its_own_kind(bound_handler):
+    """The script is not at fault when Fusion refuses from inside it.
+
+    ``design.timeline`` raises ``3 : this is not a parametric design`` from the fake's
+    own frame, and the direct-design rule already classifies that as
+    ``FUSION_REFUSED``. Relabelling it ``SCRIPT_ERROR`` would send the caller to edit a
+    script that was fine - which is why the distinction is the raising frame and not the
+    message: both sentences arrive as bare strings.
+    """
+    handler = bound_handler(FakeDesign(timeline_raises=True))
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.execute_code("entries = design.timeline.count")
+
+    assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
+
+
+@pytest.mark.parametrize("code", ["def (", "answer = missing_name + 1"])
+def test_execute_code_does_not_chain_the_original_error(bound_handler, code):
+    """The sentence is printed once, as ``error_message``.
+
+    A chained cause would print the same failure a second time under "The above
+    exception...", and the syntax path already had to suppress it by raising outside
+    the ``except``; the runtime path does the same rather than reopening that.
+    """
+    handler = bound_handler(FakeDesign())
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.execute_code(code)
+
+    assert raised.value.__context__ is None
+    assert raised.value.__cause__ is None
+
+
 def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
     """The message carries the syntax error; the cause must not repeat it.
 

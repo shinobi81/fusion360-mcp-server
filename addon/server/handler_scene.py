@@ -983,30 +983,49 @@ class SceneCommands(_Contract):
         # mock returns it.  The caret-annotated source line only exists in the parser's
         # rendering, which is why the rule builds the message from
         # ``format_exception_only``.
-        if refusal := _rules.script_syntax_refusal(code):
-            raise refusal
+        if syntax_refusal := _rules.script_syntax_refusal(code):
+            raise syntax_refusal
         tree = ast.parse(code)
 
         last_expr_value = None
         last_expr = (
             tree.body[-1] if tree.body and isinstance(tree.body[-1], ast.Expr) else None
         )
-        if last_expr is not None:
-            tree.body.pop()
-            if tree.body:
+        # The failure is caught, judged outside the handler, and only then raised: a
+        # ``raise`` from inside ``except`` would chain the original error into the
+        # envelope, and the message is already the diagnostic.  Which failures are the
+        # script's own is ``rules.script_runtime_refusal``'s call - it reads the frame,
+        # so an ``adsk`` refusal raised from *inside* the script keeps its own kind.
+        failure: Exception | None = None
+        try:
+            if last_expr is not None:
+                tree.body.pop()
+                if tree.body:
+                    with redirect_stdout(buf):
+                        exec(
+                            compile(
+                                ast.Module(body=tree.body, type_ignores=[]),
+                                _rules.SCRIPT_FILENAME,
+                                "exec",
+                            ),
+                            ns,
+                        )
+                expr_code = compile(
+                    ast.Expression(body=last_expr.value),
+                    _rules.SCRIPT_FILENAME,
+                    "eval",
+                )
                 with redirect_stdout(buf):
-                    exec(
-                        compile(
-                            ast.Module(body=tree.body, type_ignores=[]), "<mcp>", "exec"
-                        ),
-                        ns,
-                    )
-            expr_code = compile(ast.Expression(body=last_expr.value), "<mcp>", "eval")
-            with redirect_stdout(buf):
-                last_expr_value = eval(expr_code, ns)
-        else:
-            with redirect_stdout(buf):
-                exec(compile(tree, "<mcp>", "exec"), ns)
+                    last_expr_value = eval(expr_code, ns)
+            else:
+                with redirect_stdout(buf):
+                    exec(compile(tree, _rules.SCRIPT_FILENAME, "exec"), ns)
+        except Exception as exc:
+            failure = exc
+        if failure is not None:
+            if runtime_refusal := _rules.script_runtime_refusal(failure, ns, code):
+                raise runtime_refusal
+            raise failure
 
         output = buf.getvalue()
         result = last_expr_value if last_expr_value is not None else output

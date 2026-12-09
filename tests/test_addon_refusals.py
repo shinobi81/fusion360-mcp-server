@@ -536,7 +536,17 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         (
             "handler_scene.py",
             987,
-            "raise refusal: kind comes from _rules.script_syntax_refusal",
+            "raise syntax_refusal: kind comes from _rules.script_syntax_refusal",
+        ),
+        (
+            "handler_scene.py",
+            1027,
+            "raise runtime_refusal: kind comes from _rules.script_runtime_refusal",
+        ),
+        (
+            "handler_scene.py",
+            1028,
+            "raise failure: local binding is not a Refusal call",
         ),
         (
             "handler_sketch.py",

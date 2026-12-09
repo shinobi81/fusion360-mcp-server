@@ -113,6 +113,18 @@ Conservatism is the point: a missed write would make a silent no-op invisible ag
 `read_only: true`, no deltas, no warning; a no-op write: both) and that a script which
 does not parse is still `SCRIPT_ERROR`.
 
+**A script that raises is typed by its frame, not its message.**
+`addon/server/rules.py::script_runtime_refusal` reads the innermost traceback frame: a
+failure whose last frame is the script's own - the `<mcp>` filename `execute_code`
+compiles under - is `SCRIPT_ERROR`, carrying the offending line and the namespace as
+advice, and anything raised from inside the add-in or `adsk` keeps the kind Fusion's own
+rules give it. `tests/test_addon_socket.py` holds both halves in one file: a `NameError`,
+a `ZeroDivisionError` and a bad attribute on a namespace name answer `SCRIPT_ERROR`,
+while a direct design's `design.timeline` still answers `FUSION_REFUSED` from its own
+frame. The test has to be that pair, because a message rule cannot make the
+distinction - `name 'x' is not defined` and `3 : invalid ref point` both arrive as bare
+strings - and the raising frame is the only evidence of whose fault the failure is.
+
 ## Checking the running add-in
 
 The add-in loads `command_handler` from the checkout and keeps it in memory, so a

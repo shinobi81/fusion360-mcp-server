@@ -1235,6 +1235,7 @@ def test_a_usable_offset_distance_is_refused_by_neither_side(distance):
 #: Pinned by name: a divergence is deliberate only while it is listed here with a
 #: reason, and the axis rehearsal this item removed was the one that was not.
 _DIVERGENCES = {
+    "execute_code_runs_nothing",
     "mock_object_info_shape",
     "no_design_model",
     "operation_not_judged",
