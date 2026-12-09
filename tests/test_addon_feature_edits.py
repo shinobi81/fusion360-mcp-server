@@ -21,7 +21,6 @@ import json
 
 import pytest
 
-from addon.server import hints as addon_hints
 from fusion360_mcp.hints import classify
 from tests.fakes.bodies import FakeBody, FakeBoundingBox, FakeFace
 from tests.fakes.collection import FakeCollection
@@ -274,29 +273,6 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
     # The reply repeats the request; the name is the one Fusion returned.
     assert result["distance"] == 0.25
     assert result["feature_name"] == root.features.offsetFacesFeatures.created[0].name
-
-
-def test_offset_faces_refuses_a_zero_distance_before_the_body_lookup(bound_handler):
-    """Zero moves no face, so the rule refuses it - and refuses it first.
-
-    The body name does not exist on purpose. A rule judged after ``_body_by_name``
-    would answer BODY_NOT_FOUND here, which is the wrong advice for a caller whose
-    distance is the thing that cannot move anything; the rule's own sentence is what
-    names the field.
-
-    The kind is read off the exception the add-in raised, not re-derived by
-    ``fusion360_mcp.hints.classify``: the fake runtime imports the add-in's own copies
-    of ``hints`` and ``rules``, so that ``Refusal`` class is not the package's and its
-    message matches no rule - a ``Refusal`` states its kind, and that is the contract.
-    """
-    handler = bound_handler(FakeDesign(bodies=[FakeBody("Bracket")]))
-
-    with pytest.raises(addon_hints.Refusal) as raised:
-        handler.offset_faces("NoSuchBody", distance=0)
-
-    assert raised.value.error_kind == "INVALID_INPUT"
-    assert "distance" in str(raised.value)
-    assert handler._root().features.offsetFacesFeatures.added == []
 
 
 def test_offset_faces_takes_the_indices_over_the_selection(plate):

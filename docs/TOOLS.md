@@ -268,7 +268,7 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 | `draft_faces` | ✅ drafted a body's vertical faces by 2 deg | 2706.1.17 | Draft/taper faces for mold release |
 | `split_body` | ✅ split a body across xz | 2706.1.17 | Split a body using a plane |
 | `split_face` | ✅ split face 0 with the yz plane | 2706.1.17 | Split faces of a body |
-| `offset_faces` | ✅ pushed a 4x3x2 box's top face 0.2 cm out — `mass_g_delta` 18.84, `body_count_delta` 0 (2707.1.23) (#233)<br>✅ pushed the same face 0.2 cm in — `mass_g_delta` −18.84, volume 21.6 (2707.1.23) (#233)<br>✅ offset every face of that box 0.2 cm out — volume 24.0 → 35.904 (2707.1.23) (#233)<br>✅ a cylinder r=2 h=4 with every face 0.3 cm out — volume 50.265 → 76.448, radially (2707.1.23) (#233)<br>❌ `distance` 0 — refused as `INVALID_INPUT` by the shared rule, the body untouched (2707.1.23) (#234) | 2707.1.23 | Push/pull faces by a distance; the named body is edited, not copied |
+| `offset_faces` | ✅ pushed a 4x3x2 box's top face 0.2 cm out — `mass_g_delta` 18.84, `body_count_delta` 0 (2707.1.23) (#233)<br>✅ pushed the same face 0.2 cm in — `mass_g_delta` −18.84, volume 21.6 (2707.1.23) (#233)<br>✅ offset every face of that box 0.2 cm out — volume 24.0 → 35.904 (2707.1.23) (#233)<br>✅ a cylinder r=2 h=4 with every face 0.3 cm out — volume 50.265 → 76.448, radially (2707.1.23) (#233)<br>❌ `distance` 0 — refused as `INVALID_INPUT` by the shared rule, the body untouched (2707.1.23) (#234)<br>❌ `distance` 10**400 — refused as `INVALID_INPUT`, "outside the range Fusion can store", rather than `UNKNOWN` (2707.1.23) (#234) | 2707.1.23 | Push/pull faces by a distance; the named body is edited, not copied |
 | `scale_body` | ✅ `Scale1` about (1,2,3) at 1.5x | 2706.1.17 | Scale uniformly or non-uniformly about `anchor_*`. The anchor is a *reference*: it becomes a sketch point in a hidden reference sketch (named in the reply), because Fusion refuses a bare coordinate with `3 : invalid ref point` |
 | `suppress_feature` | ✅ suppressed `Hole1` | 2706.1.17 | Suppress a timeline feature |
 | `unsuppress_feature` | ✅ restored `Hole1` | 2706.1.17 | Re-enable a suppressed feature |
@@ -341,14 +341,16 @@ took the same box to 4.4 x 3.4 x 2.4 at +93.4464 g; a cylinder r=2 h=4 with ever
 **`offset_faces` surface offset** — 2026-11-26, `2706.1.17`, #158: ran with distance 0
 and its `deltas` counted the surface body it created
 
-**`offset_faces` zero distance** — 2026-12-09, `2707.1.23`, #234: `distance` 0 on a 4x3x2
-box's top face answers `INVALID_INPUT` — "Offset distance must be a non-zero number,
-not 0", the body untouched — where the add-in previously passed it to Fusion, whose
-answer was the untyped `3 : Invalid distance input`. The same call against a body that
-does not exist answers that sentence rather than `BODY_NOT_FOUND`, so the judgement runs
-before the lookup. `+0.2` still builds (`OffsetFaces1`, `body_count_delta` 0, `mass_g_delta`
-18.84) and `-0.2` returns the box to 188.4 g, so the refusal refuses only what moves
-nothing.
+**`offset_faces` zero distance** — 2026-12-09, `2707.1.23`, #234: `distance` 0 on
+a 4x3x2 box's top face answers `INVALID_INPUT`, "Offset distance must be
+non-zero: a distance of 0 moves no face", where the add-in used to pass it to
+Fusion and report the untyped `3 : Invalid distance input`. The same call against
+a body that does not exist answers that sentence rather than `BODY_NOT_FOUND`, so
+the judgement runs before the lookup, and `10**400` answers "outside the range
+Fusion can store" instead of an `OverflowError` that classified `UNKNOWN`.
+`+0.2` still builds (`OffsetFaces3`, `body_count_delta` 0, `mass_g_delta` 18.84)
+and `-0.2` returns the box to 188.4 g (`mass_g_delta` -18.84), so among distances
+only 0 is refused.
 
 **`scale_body`** — 2026-11-28, `2706.1.17`, #164: `Scale1` about (1,2,3) at 1.5x: mass
 502.4 -> 1695.6 g with `reference_sketch` named; the anchor is a sketch point, because a

@@ -1171,10 +1171,16 @@ def test_the_handler_and_the_mock_refuse_a_zero_offset_distance_alike(bound_hand
 
 
 @pytest.mark.parametrize(
-    "distance", [0, 0.0, True, "0.5", None, {}, float("inf"), float("nan")]
+    "distance",
+    [0, 0.0, True, "0.5", None, {}, float("inf"), float("nan"), 10**400],
 )
 def test_an_offset_distance_that_cannot_move_a_face_is_refused(distance):
-    """Only a number that is not zero can push a face, so nothing else is passed on."""
+    """Only a finite non-zero number can push a face, so nothing else is passed on.
+
+    ``10**400`` is a valid JSON number, and ``float()`` raises on it - the branch that
+    keeps real mode from answering an untyped ``OverflowError`` while mock rehearses
+    success.
+    """
     refused = rules.offset_distance_refusal({"distance": distance})
 
     assert refused is not None, distance
@@ -1183,7 +1189,13 @@ def test_an_offset_distance_that_cannot_move_a_face_is_refused(distance):
 
 
 def test_a_missing_offset_distance_is_refused_not_defaulted():
-    """A socket caller is not the schema, and mock would otherwise invent 0.5."""
+    """A ``null`` distance survives the wire, and a direct mock call skips the gate.
+
+    An *absent* key never reaches the handler - ``execute_command`` binds the signature
+    first and answers ``INVALID_INPUT`` for it - so this rule covers the two shapes that
+    do reach it: ``null`` on the wire, and ``mock._offset_faces({})``, whose old default
+    of 0.5 was a number nobody asked for.
+    """
     assert rules.offset_distance_refusal({}) is not None
 
 

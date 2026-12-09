@@ -1419,17 +1419,17 @@ def _split_face(p: dict) -> dict:
 
 def _offset_faces(p: dict) -> dict:
     # The distance first, the order the handler raises in, and the sentence is the
-    # rule's so a rehearsal reads what the add-in would say.  `distance` is required by
-    # the schema, so a call without one reaches no handler - mock refuses it rather
-    # than defaulting, which is what 0.5 here used to be.
-    if refusal := offset_distance_refusal({"distance": p.get("distance")}):
+    # rule's so a rehearsal reads what the add-in would say - except for an absent key,
+    # which the add-in refuses at the signature bind and mock reaches only here.  The
+    # schema requires `distance`, so 0.5 as a default was a number nobody sent.
+    if refusal := offset_distance_refusal(p):
         return _refusal_error(refusal)
     if refused := _body_name_error(p):
         return refused
     return {
         # The add-in's keys: it answers the feature it created, not the body it was
         # handed.  The name is fabricated because mock resolves no features, the same
-        # shape as _move_body's Move1.
+        # shape as _move_body's Move1 - a key to read, not a name the timeline holds.
         "feature_name": "Offset1",
         "distance": p.get("distance"),
     }

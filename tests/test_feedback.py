@@ -242,10 +242,11 @@ class TestMockForcedError:
         assert result["hints"] == []
 
 
-#: The names these commands look up, under the parameter each takes them by.  They
-#: are given because the body-naming mocks refuse an empty or absent one, the way
-#: ``_body_by_name`` does; a refused call is not a mutation, so it carries no deltas
-#: and TestMockDeltas would fail on it for the right reason.
+#: The names these commands look up, under the parameter each takes them by, plus the
+#: required parameters a rule now refuses when they are absent.  The names are given
+#: because the body-naming mocks refuse an empty or absent one, the way
+#: ``_body_by_name`` does; a refused call is not a mutation, so it carries no deltas and
+#: TestMockDeltas would fail on it for the right reason.
 _MUTATION_MOCK_NAMES = {
     # ``execute_code``'s deltas depend on the script: a provably read-only one carries
     # none (issue #209), so this sweep hands it one that may write.

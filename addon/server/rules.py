@@ -1170,21 +1170,41 @@ def offset_distance_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     synthetic deltas.
 
     ``True`` is refused although ``isinstance(True, int)``: a bool is not a distance,
-    and it would otherwise reach Fusion as 1 cm.  A missing distance is refused rather
-    than defaulted, because the schema's ``required`` is advisory to a socket caller and
-    mock's old default of 0.5 was a number nobody asked for.
+    and it would otherwise reach Fusion as 1 cm.  A ``null`` distance survives the wire,
+    and a direct ``mock._offset_faces`` call reaches mock without the schema gate at
+    all, which is why the check is here - an *absent* key never reaches the handler,
+    because ``execute_command`` binds the signature and answers ``INVALID_INPUT`` for it
+    first.
+
+    Three shapes, after the sibling angle rule above: not a number, a number outside
+    the range Fusion can store, and zero.  ``int`` is tested through ``float()`` because
+    ``10**400`` is a valid JSON number whose conversion raises ``OverflowError``, which
+    would otherwise escape as an untyped error - mock mode would answer ``ok: true``
+    with synthetic deltas for a value real mode cannot even convert.
     """
     distance = params.get("distance")
-    if (
-        isinstance(distance, bool)
-        or not isinstance(distance, (int, float))
-        or (isinstance(distance, float) and not math.isfinite(distance))
-        or distance == 0
-    ):
+    if isinstance(distance, bool) or not isinstance(distance, (int, float)):
         return _hints.Refusal(
             "INVALID_INPUT",
-            f"Offset distance must be a non-zero number, not {distance!r} - a "
-            "distance of 0 moves no face",
+            f"Offset distance must be a number of cm, not {distance!r}",
+        )
+    try:
+        magnitude = float(distance)
+    except OverflowError:
+        # Not echoed: a 400-digit integer is not advice.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "Offset distance is outside the range Fusion can store",
+        )
+    if not math.isfinite(magnitude):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Offset distance must be finite, not {distance!r}",
+        )
+    if magnitude == 0:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "Offset distance must be non-zero: a distance of 0 moves no face",
         )
     return None
 
