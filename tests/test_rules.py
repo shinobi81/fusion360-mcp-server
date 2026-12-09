@@ -1972,9 +1972,7 @@ def test_a_script_that_could_have_written_earns_the_partial_write_advice():
     """Local assignments are read-only by the gate's own definition, so this needs a
     store the gate counts: an attribute write before the line that raised."""
     code = (
-        "body = design.rootComponent.bRepBodies.item(0)\n"
-        "body.name = 'x'\n"
-        "fail = 1 / 0"
+        "body = design.rootComponent.bRepBodies.item(0)\nbody.name = 'x'\nfail = 1 / 0"
     )
 
     refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
