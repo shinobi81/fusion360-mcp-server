@@ -136,10 +136,11 @@ class TestSendRouting:
         # the mock marker in the response.  If the real add-in is
         # not running this will raise; if it is running the result
         # won't have mode=mock.
-        import fusion360_mcp.connection as conn_mod
-
-        saved = conn_mod._connection
-        conn_mod._connection = None
+        # The module-level ``connection`` import, not a second one: CodeQL's
+        # py/import-and-import-from reads the local alias as a duplicate of it, and
+        # it is the same module object either way.
+        saved = connection._connection
+        connection._connection = None
         try:
             result = _send("socket", "ping", None)
             # If we got here, Fusion is actually running — verify not mock
@@ -147,7 +148,7 @@ class TestSendRouting:
         except ConnectionError, OSError:
             pass  # Expected when no Fusion add-in is running
         finally:
-            conn_mod._connection = saved
+            connection._connection = saved
 
 
 class TestSendJournals:
