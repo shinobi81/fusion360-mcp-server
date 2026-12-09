@@ -540,12 +540,12 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            1036,
+            1037,
             "raise runtime_refusal: kind comes from _rules.script_runtime_refusal",
         ),
         (
             "handler_scene.py",
-            1037,
+            1038,
             "raise failure: local binding is not a Refusal call",
         ),
         (

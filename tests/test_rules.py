@@ -1965,17 +1965,30 @@ def test_a_runtime_refusal_names_the_line_and_the_seed_namespace():
         "The script raised this at its line 2: failed = 1 / 0",
         "The namespace is rebuilt on every call, so nothing local survives a retry.",
         "The namespace held: adsk, app, component, design, math, ui.",
+        "Whatever the script did before that line is already done - check with "
+        "get_scene_info.",
     )
 
 
-def test_a_runtime_refusal_slices_the_line_the_tokenizer_counts():
-    """CRLF, lone CR and a trailing newline must not shift the slice off the line."""
-    code = "first = 1\r\nsecond = 2\r\nthird = 1 / 0\r\n"
-
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        # CRLF: without the normalisation the slice lands on a line carrying "\r".
+        ("first = 1\r\nsecond = 2\r\nthird = 1 / 0\r\n", "third = 1 / 0"),
+        # Lone CR: the tokenizer counts it as a line break, ``split("\n")`` does not, so
+        # an unnormalised slice finds one line where there are three.
+        ("first = 1\rsecond = 2\rthird = 1 / 0", "third = 1 / 0"),
+        # A separator ``str.splitlines`` honours and the tokenizer does not, inside the
+        # string on line 2: ``splitlines`` would slice to "y'" instead of the raise.
+        ("a = 1\nb = 'x\x0cy'\nc = 1 / 0", "c = 1 / 0"),
+    ],
+)
+def test_a_runtime_refusal_slices_the_line_the_tokenizer_counts(code, line):
+    """The slice counts lines as the compiler did, not as ``str.splitlines`` does."""
     refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
 
     assert refusal is not None
-    assert "at its line 3: third = 1 / 0" in refusal.hints[0]
+    assert f"at its line 3: {line}" in refusal.hints[0]
 
 
 def test_a_runtime_refusal_with_no_message_is_not_a_dangling_colon():

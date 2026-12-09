@@ -1002,7 +1002,8 @@ class SceneCommands(_Contract):
         # innermost frame, so a refusal raised outside the script's own source keeps
         # its own kind.  Re-raising the caught object puts this function's frame at the
         # top of the traceback the envelope prints: one added frame, and no chained
-        # second failure.
+        # second failure.  The fence must run *before* that re-raise: afterwards the
+        # innermost frame is this function's, so a second judgement would decline.
         failure: Exception | None = None
         try:
             if last_expr is not None:

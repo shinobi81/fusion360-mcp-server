@@ -218,8 +218,9 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: first kind and was not listed, which is why the table exists.  Deliberate
 #: divergences that live outside it say so in their own code: ``undo`` always answers
 #: the direct-design shape, ``execute_code`` reports zero deltas because mock runs
-#: nothing - the same root cause as ``execute_code_runs_nothing`` below - and the two
-#: checkpoint tools answer ``saved_before: false`` with
+#: nothing - the same root cause as ``execute_code_runs_nothing`` below, which also
+#: echoes the script as ``code`` and answers ``result: "None"`` as a string - and the
+#: two checkpoint tools answer ``saved_before: false`` with
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
@@ -1016,8 +1017,9 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
 
 #: The filename every script is compiled under.  ``execute_code`` passes it to
 #: ``ast.parse``/``compile`` and reads it back off a traceback, and that shared string
-#: is what makes "the script raised this" decidable: ``<mcp>`` cannot collide with a
-#: real file, so the frame names the source rather than the interpreter.
+#: is what makes "the script raised this" decidable: no file the add-in loads carries
+#: that name (the angle brackets are illegal in a Windows path), so the frame names the
+#: source rather than the interpreter.
 SCRIPT_FILENAME: str = "<mcp>"
 
 
@@ -1075,8 +1077,8 @@ def script_runtime_refusal(
     Measured on 2707.1.23: ``bRepBodies.item(999)`` inside a script answers
     ``FUSION_REFUSED`` (``3 : Bad index parameter``), ``extrudeFeatures.add(None)``
     answers ``INVALID_INPUT``, and an ``adsk`` ``TypeError`` with no rule stays
-    ``UNKNOWN`` - so ``adsk`` raises from its own frame.  Re-measure before trusting the
-    fence on a new build.
+    ``UNKNOWN``.  Those three raise from ``adsk``'s own frame; nothing here proves every
+    ``adsk`` call does, so re-measure before trusting the fence on a new build.
 
     A message rule cannot make that distinction.  ``name 'x' is not defined`` and
     ``3 : invalid ref point`` both arrive as bare strings, and the table is matched by
@@ -1114,6 +1116,10 @@ def script_runtime_refusal(
     ]
     if namespace:
         hints.append(f"The namespace held: {', '.join(namespace)}.")
+    hints.append(
+        "Whatever the script did before that line is already done - check with "
+        "get_scene_info."
+    )
     return _hints.Refusal(
         "SCRIPT_ERROR",
         f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
