@@ -257,6 +257,10 @@ _MUTATION_MOCK_NAMES = {
     "stitch_surfaces": {"body_names": ["Body1"]},
     # ``trim_surface`` now refuses a call with neither tool, as the handler does.
     "trim_surface": {"tool_name": "Cutter", "keep_cells": [0]},
+    # ``distance`` is required by the schema, and ``offset_distance_refusal`` now
+    # refuses a call without one rather than defaulting 0.5 - so the sweep says what a
+    # caller must send, and the call it exercises is the one that builds.
+    "offset_faces": {"distance": 0.5},
 }
 
 

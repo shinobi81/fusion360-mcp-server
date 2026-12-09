@@ -833,8 +833,12 @@ class TestMockAdvancedFeatures:
                 "distance": 0.2,
             },
         )
-        assert result["body_name"] == "Box"
+        # The add-in's keys, not mock's: it answers the feature it created
+        # (handler_features.py::offset_faces), so a rehearsal reads a name it can
+        # use in the next call.
+        assert result["feature_name"]
         assert result["distance"] == 0.2
+        assert set(result) - {"ok", "deltas", "mode"} == {"feature_name", "distance"}
 
     def test_scale_body(self):
         result = mock_command(
@@ -1690,7 +1694,7 @@ EMPTY_BODY_NAME = [
     ("draft_faces", {"body_name": ""}),
     ("split_body", {"body_name": ""}),
     ("split_face", {"body_name": ""}),
-    ("offset_faces", {"body_name": ""}),
+    ("offset_faces", {"body_name": "", "distance": 0.5}),
     ("scale_body", {"body_name": ""}),
     ("rename_body", {"body_name": ""}),
     ("move_body", {"body_name": ""}),

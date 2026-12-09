@@ -1215,6 +1215,12 @@ class FeatureCommands(_Contract):
         face_selection: str = "top",
         face_indices: list | None = None,
     ):
+        # The distance first: 0 moves no face, so it is judged from the parameter alone
+        # and before the body lookup - otherwise a name that is also wrong is the one
+        # reported, and Fusion's own answer for the distance is an untyped
+        # ``3 : Invalid distance input`` (measured on 2707.1.23).
+        if refusal := _rules.offset_distance_refusal({"distance": distance}):
+            raise refusal
         root = self._root()
         body = self._body_by_name(body_name)
 

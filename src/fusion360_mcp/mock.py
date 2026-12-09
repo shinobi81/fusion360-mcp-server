@@ -49,6 +49,7 @@ from ._rules import (
     joint_geometry_refusal,
     joint_selector_refusal,
     keep_cells_refusal,
+    offset_distance_refusal,
     perpendicular_axis_refusal,
     point3d_refusal,
     rigid_group_size_refusal,
@@ -1417,14 +1418,20 @@ def _split_face(p: dict) -> dict:
 
 
 def _offset_faces(p: dict) -> dict:
-    # ``distance: 0`` is answered ok here and refused by Fusion ("3 : Invalid distance
-    # input") - recorded as ``MOCK_DIVERGENCES["offset_distance_zero"]`` until #234 puts
-    # the judgement in rules.py, where a parameter-only refusal belongs.
+    # The distance first, the order the handler raises in, and the sentence is the
+    # rule's so a rehearsal reads what the add-in would say.  `distance` is required by
+    # the schema, so a call without one reaches no handler - mock refuses it rather
+    # than defaulting, which is what 0.5 here used to be.
+    if refusal := offset_distance_refusal({"distance": p.get("distance")}):
+        return _refusal_error(refusal)
     if refused := _body_name_error(p):
         return refused
     return {
-        "body_name": p.get("body_name", "Body1"),
-        "distance": p.get("distance", 0.5),
+        # The add-in's keys: it answers the feature it created, not the body it was
+        # handed.  The name is fabricated because mock resolves no features, the same
+        # shape as _move_body's Move1.
+        "feature_name": "Offset1",
+        "distance": p.get("distance"),
     }
 
 

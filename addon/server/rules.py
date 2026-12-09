@@ -222,16 +222,6 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
-    "offset_faces_reply_shape": (
-        "mock answers body_name where the add-in answers feature_name, so a rehearsal "
-        "cannot read the name of the feature it just made - the same #234 puts the "
-        "zero-distance refusal on a proper rule and takes this with it"
-    ),
-    "offset_distance_zero": (
-        "the add-in hands a zero distance to Fusion, which refuses it ('3 : Invalid "
-        "distance input'), while mock answers ok - a distance of 0 can never build "
-        "anything, so it belongs in this file on both sides (#234)"
-    ),
     "operation_not_judged": (
         "mock answers ok for an `operation` outside the four that extrude, revolve, "
         "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
@@ -1167,6 +1157,36 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
         "INVALID_INPUT",
         f"Unknown rule_type {rule_type!r} - use 'normal' or 'tangent'",
     )
+
+
+def offset_distance_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a distance that cannot move a face earns, or None when it can.
+
+    ``0`` is not a small move: measured on 2707.1.23, a 4x3x2 box with
+    ``offset_faces distance 0 face_selection top`` answers ``3 : Invalid distance
+    input`` and edits nothing - a ``FUSION_REFUSED`` that names no field, for a caller
+    whose wrong argument is one character.  Judged from the parameter alone, so mock
+    mode refuses what the add-in refuses instead of rehearsing an ``ok: true`` with
+    synthetic deltas.
+
+    ``True`` is refused although ``isinstance(True, int)``: a bool is not a distance,
+    and it would otherwise reach Fusion as 1 cm.  A missing distance is refused rather
+    than defaulted, because the schema's ``required`` is advisory to a socket caller and
+    mock's old default of 0.5 was a number nobody asked for.
+    """
+    distance = params.get("distance")
+    if (
+        isinstance(distance, bool)
+        or not isinstance(distance, (int, float))
+        or (isinstance(distance, float) and not math.isfinite(distance))
+        or distance == 0
+    ):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Offset distance must be a non-zero number, not {distance!r} - a "
+            "distance of 0 moves no face",
+        )
+    return None
 
 
 def direction_refusal(direction: str) -> _hints.Refusal | None:

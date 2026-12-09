@@ -1147,6 +1147,59 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
     )
 
 
+# ── offset_faces' distance, judged from the parameter ─────────────────
+
+
+def test_the_handler_and_the_mock_refuse_a_zero_offset_distance_alike(bound_handler):
+    """0 moves no face, and Fusion refuses it: ``3 : Invalid distance input``.
+
+    The body name does not exist on purpose: the rule is judged before the lookup, so
+    a raise that moved below ``_body_by_name`` answers BODY_NOT_FOUND here instead of
+    the rule's sentence - which is what a caller who typed the distance wrong sees.
+    """
+    call = {"body_name": "NoSuchBody", "distance": 0}
+    handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.offset_faces(**call)
+
+    refused = mock._offset_faces(call)
+
+    assert raised.value.error_kind == "INVALID_INPUT"
+    assert refused["error_kind"] == raised.value.error_kind
+    assert refused["error_message"] == str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "distance", [0, 0.0, True, "0.5", None, {}, float("inf"), float("nan")]
+)
+def test_an_offset_distance_that_cannot_move_a_face_is_refused(distance):
+    """Only a number that is not zero can push a face, so nothing else is passed on."""
+    refused = rules.offset_distance_refusal({"distance": distance})
+
+    assert refused is not None, distance
+    assert refused.error_kind == "INVALID_INPUT"
+    assert "distance" in str(refused), "the sentence names the field"
+
+
+def test_a_missing_offset_distance_is_refused_not_defaulted():
+    """A socket caller is not the schema, and mock would otherwise invent 0.5."""
+    assert rules.offset_distance_refusal({}) is not None
+
+
+@pytest.mark.parametrize("distance", [0.5, -0.25, 3])
+def test_a_usable_offset_distance_is_refused_by_neither_side(distance):
+    """The rule must not turn a call the add-in accepts into a refusal.
+
+    Negative is usable: -0.25 pushes the face into the body, which is a shape a
+    caller asks for on purpose. Only 0 moves nothing.
+    """
+    assert rules.offset_distance_refusal({"distance": distance}) is None
+    assert "error_kind" not in mock._offset_faces(
+        {"body_name": "Body1", "distance": distance}
+    )
+
+
 # ── the divergences mock keeps, on purpose ────────────────────────────
 
 #: Pinned by name: a divergence is deliberate only while it is listed here with a
@@ -1154,8 +1207,6 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
 _DIVERGENCES = {
     "mock_object_info_shape",
     "no_design_model",
-    "offset_distance_zero",
-    "offset_faces_reply_shape",
     "operation_not_judged",
     "parameters_failed",
     "save_document_state",
@@ -1170,18 +1221,6 @@ def test_the_mock_divergences_are_exactly_these():
 def test_every_divergence_carries_a_reason():
     for name, reason in rules.MOCK_DIVERGENCES.items():
         assert reason.strip(), f"{name} is listed with no reason"
-
-
-def test_mock_answers_an_offset_distance_of_zero():
-    """The gap is recorded, not rehearsed: #234 moves this refusal into rules.py.
-
-    The assertion that fails when it lands is the table's, not this one — but this is
-    what makes the entry real: mock answers ok for a call Fusion refuses.
-    """
-    reply = mock.mock_command("offset_faces", {"body_name": "Body1", "distance": 0})
-
-    assert reply["ok"] is True
-    assert "offset_distance_zero" in rules.MOCK_DIVERGENCES
 
 
 def test_mock_cannot_answer_the_parameters_failed_divergence():
