@@ -836,7 +836,7 @@ class TestMockAdvancedFeatures:
         # The add-in's keys, not mock's: it answers the feature it created
         # (handler_features.py::offset_faces), so a rehearsal reads the name under the
         # key the add-in uses.  The value is mock's own - it resolves no features.
-        assert result["feature_name"]
+        assert result["feature_name"] == "Offset1"
         assert result["distance"] == 0.2
         assert set(result) - {"ok", "deltas", "mode"} == {"feature_name", "distance"}
 

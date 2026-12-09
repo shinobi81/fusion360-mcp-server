@@ -1177,10 +1177,10 @@ def offset_distance_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     is required`` - in mock mode too.  A direct ``mock._offset_faces({})`` call is the
     other path that skips that gate, which is why the check lives here.
 
-    Four sentences, after the sibling angle rule above: not a number (a ``Decimal``
-    lands here too - the wire carries int and float, not a precision type), an int too
-    large for a float, not finite, and zero.  ``int`` is tested through ``float()``
-    because ``10**400`` is a valid JSON number whose conversion raises
+    Four sentences, after `construction_plane_angle_refusal` above: not a number (a
+    ``Decimal`` lands here too - the wire carries int and float, not a precision type),
+    an int too large for a float, not finite, and zero.  ``int`` is tested through
+    ``float()`` because ``10**400`` is a valid JSON number whose conversion raises
     ``OverflowError``, which would otherwise escape as an untyped error - mock mode
     would answer ``ok: true`` with synthetic deltas for a value real mode cannot even
     convert.

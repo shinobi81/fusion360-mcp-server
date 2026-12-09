@@ -1389,9 +1389,11 @@ def _create_thread(p: dict) -> dict:
 
 
 def _draft_faces(p: dict) -> dict:
-    # Replies ``body_name`` where the add-in answers ``feature_name`` - drift, not a
-    # deliberate divergence, so it has no ``MOCK_DIVERGENCES`` row.  Tracked in #240,
-    # with ``split_body`` and ``split_face`` below.
+    # Replies ``body_name`` where the add-in answers ``feature_name``.  By
+    # ``MOCK_DIVERGENCES``' own criterion that belongs in the table, with the issue
+    # that removes it - #240, which also covers ``split_body`` and ``split_face``
+    # below.  The comment stands in until it lands rather than claiming the table does
+    # not apply.
     if refused := _body_name_error(p):
         return refused
     return {
