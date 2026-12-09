@@ -1001,7 +1001,8 @@ class SceneCommands(_Contract):
         # script's own is ``rules.script_runtime_refusal``'s call - it reads the
         # innermost frame, so a refusal raised outside the script's own source keeps
         # its own kind.  Re-raising the caught object puts this function's frame at the
-        # top of the traceback the envelope prints: one frame, not a second failure.
+        # top of the traceback the envelope prints: one added frame, and no chained
+        # second failure.
         failure: Exception | None = None
         try:
             if last_expr is not None:

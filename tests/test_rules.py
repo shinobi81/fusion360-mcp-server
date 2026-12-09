@@ -1939,6 +1939,63 @@ def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence(
     assert reply["error_message"] == str(raised.value)
 
 
+def _raised_under_mcp(code: str) -> Exception:
+    """The exception *code* raises when it runs as a script does, or an assertion.
+
+    Compiled with the same filename ``execute_code`` uses, because that name is the
+    whole discriminator: outside it the rule declines and the message table answers.
+    """
+    try:
+        exec(compile(code, rules.SCRIPT_FILENAME, "exec"), {})
+    except Exception as exc:
+        return exc
+    raise AssertionError("the script did not raise")
+
+
+def test_a_runtime_refusal_names_the_line_and_the_seed_namespace():
+    """The advice a caller cannot rebuild: which line, what ran there, what it had."""
+    exc = _raised_under_mcp("value = 1\nfailed = 1 / 0")
+    seed = ("adsk", "app", "component", "design", "math", "ui")
+
+    refusal = rules.script_runtime_refusal(exc, seed, "value = 1\nfailed = 1 / 0")
+
+    assert refusal is not None
+    assert refusal.error_kind == "SCRIPT_ERROR"
+    assert refusal.hints == (
+        "The script raised this at its line 2: failed = 1 / 0",
+        "The namespace is rebuilt on every call, so nothing local survives a retry.",
+        "The namespace held: adsk, app, component, design, math, ui.",
+    )
+
+
+def test_a_runtime_refusal_slices_the_line_the_tokenizer_counts():
+    """CRLF, lone CR and a trailing newline must not shift the slice off the line."""
+    code = "first = 1\r\nsecond = 2\r\nthird = 1 / 0\r\n"
+
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert "at its line 3: third = 1 / 0" in refusal.hints[0]
+
+
+def test_a_runtime_refusal_with_no_message_is_not_a_dangling_colon():
+    """``raise ValueError()`` has an empty message; ``ValueError: `` reads as a bug."""
+    code = "raise ValueError()"
+
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert str(refusal) == "ValueError"
+
+
+def test_a_failure_raised_outside_the_script_is_left_to_the_message_table():
+    """The fence declines, so Fusion's own rules - not this one - answer for it."""
+    try:
+        int("not a number")
+    except ValueError as exc:
+        assert rules.script_runtime_refusal(exc, None, "") is None
+
+
 def test_a_script_with_a_lone_nul_is_refused_rather_than_escaping():
     """``ast.parse`` raises ValueError for it, not SyntaxError: uncaught, that was
     ``UNKNOWN`` in real mode and an escaped exception in mock."""

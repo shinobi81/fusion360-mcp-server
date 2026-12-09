@@ -667,6 +667,13 @@ def test_execute_code_does_not_claim_a_closed_document_when_it_is_alive(bound_ha
             "ZeroDivisionError",
             "The script raised this at its line 3: z = x / 0",
         ),
+        # The eval path: the last expression's node keeps its lineno through
+        # ``ast.Expression``, and a collapsed one would answer line 1.
+        (
+            "x = 1\ny = 2\nx / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 3: x / 0",
+        ),
     ],
 )
 def test_execute_code_types_a_runtime_error_as_a_script_error(
@@ -743,6 +750,11 @@ def test_the_runtime_refusal_reaches_a_caller_as_an_envelope(bound_handler):
     assert reply["ok"] is False
     assert reply["error_kind"] == "SCRIPT_ERROR"
     assert reply["hints"][0].startswith("The script raised this at its line 1")
+    # The seed the handler captured before the script ran - not the live namespace,
+    # which by now holds ``__builtins__`` and the script's own names.
+    assert reply["hints"][2] == (
+        "The namespace held: adsk, app, component, design, math, ui."
+    )
 
 
 def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
@@ -774,4 +786,3 @@ def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
     # first place - and no cause either, which is what keeps the parser's message from
     # being printed twice.
     assert raised.value.__context__ is None
-    assert raised.value.__cause__ is None

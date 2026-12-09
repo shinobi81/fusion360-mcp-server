@@ -23,7 +23,7 @@ import json
 import math
 import os
 import traceback
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 # ``_hints.Refusal``, not ``from .hints import Refusal``: the add-in reloads these
@@ -1051,8 +1051,8 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
 
 
 def script_runtime_refusal(
-    exc: BaseException,
-    namespace: Iterable[str] | None = None,
+    exc: Exception,
+    namespace: Collection[str] | None = None,
     code: str = "",
 ) -> _hints.Refusal | None:
     """The ``SCRIPT_ERROR`` a failure the *script* raised earns, or None.
@@ -1068,8 +1068,9 @@ def script_runtime_refusal(
     fault in substance - ``json.loads("{")`` raises inside ``json/decoder.py``, and a
     nested ``exec("1/0")`` raises under ``"<string>"`` - because the fence exists to
     keep Fusion's own refusals typed, and relabelling one of those as a script error is
-    the failure this rule must not have.  The cost is that a stdlib failure stays
-    ``UNKNOWN`` with no hints for now.
+    the failure this rule must not have.  Off the fence the message table still has
+    its say: most stdlib failures land ``UNKNOWN`` with no hints, but a bare
+    ``TimeoutError`` from ``concurrent.futures`` still answers ``TIMEOUT``.
 
     Measured on 2707.1.23: ``bRepBodies.item(999)`` inside a script answers
     ``FUSION_REFUSED`` (``3 : Bad index parameter``), ``extrudeFeatures.add(None)``
@@ -1095,16 +1096,17 @@ def script_runtime_refusal(
     if not frames or frames[-1].filename != SCRIPT_FILENAME:
         return None
     where = frames[-1]
-    lineno = where.lineno
-    if lineno is None:
-        # A synthetic frame carries no line to point at, so there is nothing this rule
-        # can say that the rules table does not; leave the exception to them.
+    lineno = where.lineno or 0
+    if not lineno:
+        # A frame with no line has nothing to point at, so the rules table knows as much
+        # as this rule does; leave the exception to it.
         return None
-    # Split the way the tokenizer counts lines: ``splitlines`` also breaks on \f, \x1c,
-    # \x85 and \u2028, any of which would shift the slice off the line that raised.
+    # Split the way the tokenizer counts lines: ``splitlines`` also breaks on \f, \v,
+    # \x1c, \x85, \u2028 and three more separators, any of which would shift the slice
+    # off the line that raised.
     lines = code.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     source = lines[lineno - 1].strip() if 0 < lineno <= len(lines) else ""
-    detail = str(exc)
+    detail = str(exc).strip()
     hints = [
         f"The script raised this at its line {lineno}"
         + (f": {source}" if source else ""),
