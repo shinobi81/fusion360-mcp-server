@@ -7,6 +7,35 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.14.1] - 2026-12-09
+
+`execute_code` types a failing script as `SCRIPT_ERROR`, and says what Fusion refused when
+the refusal came from inside it.
+
+### Fixed
+
+- **A script that raised answered `UNKNOWN` with no hints.** Only a syntax error was
+  typed; everything else escaped to the dispatcher, where no message rule matches
+  `name 'x' is not defined`, `division by zero` or a bad attribute on a namespace name —
+  so a caller branching on `error_kind` learned nothing, against `AGENTS.md`'s promise
+  that `SCRIPT_ERROR` means "fix the script `execute_code` was handed". The kind is now
+  decided by the innermost traceback frame: a failure whose last frame is the script's own
+  source (`<mcp>`) is `SCRIPT_ERROR`, carrying the offending line, the namespace it
+  started with, and — for a script the read-only gate proves could have written — a
+  warning that whatever it did before the failure is already done. A failure raised in
+  `adsk` or any module the script called keeps the kind Fusion's rules give it, so
+  `3 : Bad index parameter` still answers `FUSION_REFUSED` and a bare `TimeoutError` still
+  answers `TIMEOUT`. Measured on 2707.1.23: a `NameError` on line 1 and a
+  `ZeroDivisionError` on line 3 both carry the line; `bRepBodies.item(999)` inside a
+  script keeps `FUSION_REFUSED`.
+
+### Changed
+
+- **Mock mode records that it cannot see this class of failure.** It never runs the
+  script, so a script that would raise answers `executed: true`;
+  `MOCK_DIVERGENCES["execute_code_runs_nothing"]` says so, where the syntax refusal is
+  still shared.
+
 ## [0.14.0] - 2026-12-09
 
 `offset_faces` refuses a distance that cannot move a face, and mock mode answers the
@@ -1487,6 +1516,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.14.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.2...v0.13.3
