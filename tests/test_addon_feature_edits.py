@@ -275,21 +275,6 @@ def test_offset_faces_pushes_the_named_face_on_the_body(plate):
     assert result["feature_name"] == root.features.offsetFacesFeatures.created[0].name
 
 
-def test_offset_faces_forwards_a_zero_distance_to_fusion(plate):
-    """Zero is Fusion's to refuse, and it does.
-
-    Measured on 2707.1.23: ``3 : Invalid distance input``, the body untouched.  The
-    handler forwards it as the real it was given rather than inventing a rule, so the
-    answer is data either way.
-    """
-    root = plate._root()
-
-    plate.offset_faces("Bracket", distance=0)
-
-    inp = root.features.offsetFacesFeatures.added[0]
-    assert (inp.distance.value, inp.distance.kind) == (0, "real")
-
-
 def test_offset_faces_takes_the_indices_over_the_selection(plate):
     """Given indices, the selection is not consulted at all."""
     root = plate._root()

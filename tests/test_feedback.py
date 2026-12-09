@@ -242,10 +242,11 @@ class TestMockForcedError:
         assert result["hints"] == []
 
 
-#: The names these commands look up, under the parameter each takes them by.  They
-#: are given because the body-naming mocks refuse an empty or absent one, the way
-#: ``_body_by_name`` does; a refused call is not a mutation, so it carries no deltas
-#: and TestMockDeltas would fail on it for the right reason.
+#: The names these commands look up, under the parameter each takes them by, plus the
+#: required parameters a rule now refuses when they are absent.  The names are given
+#: because the body-naming mocks refuse an empty or absent one, the way
+#: ``_body_by_name`` does; a refused call is not a mutation, so it carries no deltas and
+#: TestMockDeltas would fail on it for the right reason.
 _MUTATION_MOCK_NAMES = {
     # ``execute_code``'s deltas depend on the script: a provably read-only one carries
     # none (issue #209), so this sweep hands it one that may write.
@@ -257,6 +258,10 @@ _MUTATION_MOCK_NAMES = {
     "stitch_surfaces": {"body_names": ["Body1"]},
     # ``trim_surface`` now refuses a call with neither tool, as the handler does.
     "trim_surface": {"tool_name": "Cutter", "keep_cells": [0]},
+    # ``distance`` is required by the schema, and ``offset_distance_refusal`` now
+    # refuses a call without one rather than defaulting 0.5 - so the sweep says what a
+    # caller must send, and the call it exercises is the one that builds.
+    "offset_faces": {"distance": 0.5},
 }
 
 

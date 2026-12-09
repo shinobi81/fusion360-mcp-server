@@ -222,16 +222,6 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
-    "offset_faces_reply_shape": (
-        "mock answers body_name where the add-in answers feature_name, so a rehearsal "
-        "cannot read the name of the feature it just made - the same #234 puts the "
-        "zero-distance refusal on a proper rule and takes this with it"
-    ),
-    "offset_distance_zero": (
-        "the add-in hands a zero distance to Fusion, which refuses it ('3 : Invalid "
-        "distance input'), while mock answers ok - a distance of 0 can never build "
-        "anything, so it belongs in this file on both sides (#234)"
-    ),
     "operation_not_judged": (
         "mock answers ok for an `operation` outside the four that extrude, revolve, "
         "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
@@ -1167,6 +1157,59 @@ def rule_type_refusal(rule_type: str) -> _hints.Refusal | None:
         "INVALID_INPUT",
         f"Unknown rule_type {rule_type!r} - use 'normal' or 'tangent'",
     )
+
+
+def offset_distance_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
+    """The refusal a distance that cannot move a face earns, or None when it can.
+
+    ``0`` is not a small move: measured on 2707.1.23, a 4x3x2 box with
+    ``offset_faces distance 0 face_selection top`` answers ``3 : Invalid distance
+    input`` and edits nothing - a ``FUSION_REFUSED`` that names no field, for a caller
+    whose wrong argument is one character.  Judged from the parameter alone, so mock
+    mode refuses what the add-in refuses instead of rehearsing an ``ok: true`` with
+    synthetic deltas.
+
+    ``True`` is refused although ``isinstance(True, int)``: a bool is not a distance,
+    and it would otherwise reach Fusion as 1 cm.  A ``null`` from a raw socket caller
+    reaches the handler and is refused, where an *absent* key does not:
+    ``execute_command`` binds the signature and answers for it, and through ``_send`` a
+    declared property left ``null`` is dropped and the schema gate answers ``distance
+    is required`` - in mock mode too.  A direct ``mock._offset_faces({})`` call is the
+    other path that skips that gate, which is why the check lives here.
+
+    Four sentences, after `construction_plane_angle_refusal` above: not a number (a
+    ``Decimal`` lands here too - the wire carries int and float, not a precision type),
+    an int too large for a float, not finite, and zero.  ``int`` is tested through
+    ``float()`` because ``10**400`` is a valid JSON number whose conversion raises
+    ``OverflowError``, which would otherwise escape as an untyped error - mock mode
+    would answer ``ok: true`` with synthetic deltas for a value real mode cannot even
+    convert.
+    """
+    distance = params.get("distance")
+    if isinstance(distance, bool) or not isinstance(distance, (int, float)):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Offset distance must be a number of cm, not {distance!r}",
+        )
+    try:
+        magnitude = float(distance)
+    except OverflowError:
+        # Not echoed: a 400-digit integer is not advice.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "Offset distance is outside the range Fusion can store",
+        )
+    if not math.isfinite(magnitude):
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"Offset distance must be finite, not {distance!r}",
+        )
+    if magnitude == 0:
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            "Offset distance must be non-zero: a distance of 0 moves no face",
+        )
+    return None
 
 
 def direction_refusal(direction: str) -> _hints.Refusal | None:

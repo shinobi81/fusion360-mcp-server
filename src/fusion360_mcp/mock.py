@@ -49,6 +49,7 @@ from ._rules import (
     joint_geometry_refusal,
     joint_selector_refusal,
     keep_cells_refusal,
+    offset_distance_refusal,
     perpendicular_axis_refusal,
     point3d_refusal,
     rigid_group_size_refusal,
@@ -1388,6 +1389,11 @@ def _create_thread(p: dict) -> dict:
 
 
 def _draft_faces(p: dict) -> dict:
+    # Replies ``body_name`` where the add-in answers ``feature_name``.  By
+    # ``MOCK_DIVERGENCES``' own criterion that belongs in the table, with the issue
+    # that removes it - #240, which also covers ``split_body`` and ``split_face``
+    # below.  The comment stands in until it lands rather than claiming the table does
+    # not apply.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1399,6 +1405,8 @@ def _draft_faces(p: dict) -> dict:
 
 def _split_body(p: dict) -> dict:
     # ``splitting_body`` is guarded in the handler: empty means "cut with a plane".
+    # The reply is drift (#240): the add-in answers ``feature_name`` with
+    # ``splitting_plane`` or ``splitting_body``, and never ``result_bodies``.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1408,6 +1416,8 @@ def _split_body(p: dict) -> dict:
 
 
 def _split_face(p: dict) -> dict:
+    # The reply is drift (#240): the add-in answers ``feature_name`` only, where this
+    # answers ``body_name`` and a ``faces_split`` count the add-in never sends.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1417,14 +1427,22 @@ def _split_face(p: dict) -> dict:
 
 
 def _offset_faces(p: dict) -> dict:
-    # ``distance: 0`` is answered ok here and refused by Fusion ("3 : Invalid distance
-    # input") - recorded as ``MOCK_DIVERGENCES["offset_distance_zero"]`` until #234 puts
-    # the judgement in rules.py, where a parameter-only refusal belongs.
+    # The distance first, the order the handler raises in, and the sentence is the
+    # rule's so a rehearsal reads what the add-in would say - except for a *direct*
+    # call without the key, which the add-in refuses at the signature bind and only
+    # this path reaches here; through ``_send`` the schema gate answers first, in both
+    # modes.  `distance` is required by the schema, so 0.5 as a default was a number
+    # nobody sent.
+    if refusal := offset_distance_refusal(p):
+        return _refusal_error(refusal)
     if refused := _body_name_error(p):
         return refused
     return {
-        "body_name": p.get("body_name", "Body1"),
-        "distance": p.get("distance", 0.5),
+        # The add-in's keys: it answers the feature it created, not the body it was
+        # handed.  The name is fabricated because mock resolves no features, the same
+        # shape as _move_body's Move1 - a key to read, not a name the timeline holds.
+        "feature_name": "Offset1",
+        "distance": p.get("distance"),
     }
 
 
