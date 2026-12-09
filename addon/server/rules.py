@@ -1170,17 +1170,20 @@ def offset_distance_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     synthetic deltas.
 
     ``True`` is refused although ``isinstance(True, int)``: a bool is not a distance,
-    and it would otherwise reach Fusion as 1 cm.  A ``null`` distance survives the wire,
-    and a direct ``mock._offset_faces`` call reaches mock without the schema gate at
-    all, which is why the check is here - an *absent* key never reaches the handler,
-    because ``execute_command`` binds the signature and answers ``INVALID_INPUT`` for it
-    first.
+    and it would otherwise reach Fusion as 1 cm.  A ``null`` from a raw socket caller
+    reaches the handler and is refused, where an *absent* key does not:
+    ``execute_command`` binds the signature and answers for it, and through ``_send`` a
+    declared property left ``null`` is dropped and the schema gate answers ``distance
+    is required`` - in mock mode too.  A direct ``mock._offset_faces({})`` call is the
+    other path that skips that gate, which is why the check lives here.
 
-    Three shapes, after the sibling angle rule above: not a number, a number outside
-    the range Fusion can store, and zero.  ``int`` is tested through ``float()`` because
-    ``10**400`` is a valid JSON number whose conversion raises ``OverflowError``, which
-    would otherwise escape as an untyped error - mock mode would answer ``ok: true``
-    with synthetic deltas for a value real mode cannot even convert.
+    Four sentences, after the sibling angle rule above: not a number (a ``Decimal``
+    lands here too - the wire carries int and float, not a precision type), an int too
+    large for a float, not finite, and zero.  ``int`` is tested through ``float()``
+    because ``10**400`` is a valid JSON number whose conversion raises
+    ``OverflowError``, which would otherwise escape as an untyped error - mock mode
+    would answer ``ok: true`` with synthetic deltas for a value real mode cannot even
+    convert.
     """
     distance = params.get("distance")
     if isinstance(distance, bool) or not isinstance(distance, (int, float)):

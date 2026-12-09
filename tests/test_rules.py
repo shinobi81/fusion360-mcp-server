@@ -1150,14 +1150,15 @@ def test_a_usable_axis_is_refused_by_neither_side(axis):
 # ── offset_faces' distance, judged from the parameter ─────────────────
 
 
-def test_the_handler_and_the_mock_refuse_a_zero_offset_distance_alike(bound_handler):
-    """0 moves no face, and Fusion refuses it: ``3 : Invalid distance input``.
+@pytest.mark.parametrize("distance", [0, 10**400])
+def test_the_handler_and_the_mock_refuse_a_bad_distance_alike(bound_handler, distance):
+    """0 moves no face, ``10**400`` cannot become a ``ValueInput``: both refuse alike.
 
     The body name does not exist on purpose: the rule is judged before the lookup, so
     a raise that moved below ``_body_by_name`` answers BODY_NOT_FOUND here instead of
     the rule's sentence - which is what a caller who typed the distance wrong sees.
     """
-    call = {"body_name": "NoSuchBody", "distance": 0}
+    call = {"body_name": "NoSuchBody", "distance": distance}
     handler = bound_handler(FakeDesign(bodies=[FakeBody("Body1")]))
 
     with pytest.raises(addon_hints.Refusal) as raised:
@@ -1168,18 +1169,32 @@ def test_the_handler_and_the_mock_refuse_a_zero_offset_distance_alike(bound_hand
     assert raised.value.error_kind == "INVALID_INPUT"
     assert refused["error_kind"] == raised.value.error_kind
     assert refused["error_message"] == str(raised.value)
+    # Nothing was built: the refusal precedes the face selection and the feature.
+    assert handler._root().features.offsetFacesFeatures.added == []
 
 
 @pytest.mark.parametrize(
     "distance",
-    [0, 0.0, True, "0.5", None, {}, float("inf"), float("nan"), 10**400],
+    [
+        0,
+        -0.0,
+        0.0,
+        True,
+        "0.5",
+        None,
+        {},
+        float("inf"),
+        float("nan"),
+        10**400,
+        -(10**400),
+    ],
 )
 def test_an_offset_distance_that_cannot_move_a_face_is_refused(distance):
     """Only a finite non-zero number can push a face, so nothing else is passed on.
 
     ``10**400`` is a valid JSON number, and ``float()`` raises on it - the branch that
     keeps real mode from answering an untyped ``OverflowError`` while mock rehearses
-    success.
+    success.  ``-0.0`` is here because a caller plausibly sends it meaning "no move".
     """
     refused = rules.offset_distance_refusal({"distance": distance})
 
@@ -1189,14 +1204,17 @@ def test_an_offset_distance_that_cannot_move_a_face_is_refused(distance):
 
 
 def test_a_missing_offset_distance_is_refused_not_defaulted():
-    """A ``null`` distance survives the wire, and a direct mock call skips the gate.
+    """A ``null`` from a raw socket caller, and a direct mock call, are refused.
 
-    An *absent* key never reaches the handler - ``execute_command`` binds the signature
-    first and answers ``INVALID_INPUT`` for it - so this rule covers the two shapes that
-    do reach it: ``null`` on the wire, and ``mock._offset_faces({})``, whose old default
-    of 0.5 was a number nobody asked for.
+    An *absent* key never reaches the handler: ``execute_command`` binds the signature
+    and answers for it, and through ``_send`` a declared property left ``null`` is
+    dropped and the schema gate answers "distance is required" - in mock mode too.  So
+    this rule covers the two paths that skip that gate: a raw socket caller sending
+    ``null``, and ``mock._offset_faces({})``, whose old default of 0.5 was a number
+    nobody asked for.
     """
     assert rules.offset_distance_refusal({}) is not None
+    assert mock._offset_faces({})["error_kind"] == "INVALID_INPUT"
 
 
 @pytest.mark.parametrize("distance", [0.5, -0.25, 3])
@@ -1204,7 +1222,7 @@ def test_a_usable_offset_distance_is_refused_by_neither_side(distance):
     """The rule must not turn a call the add-in accepts into a refusal.
 
     Negative is usable: -0.25 pushes the face into the body, which is a shape a
-    caller asks for on purpose. Only 0 moves nothing.
+    caller asks for on purpose. Only 0 of these moves nothing.
     """
     assert rules.offset_distance_refusal({"distance": distance}) is None
     assert "error_kind" not in mock._offset_faces(

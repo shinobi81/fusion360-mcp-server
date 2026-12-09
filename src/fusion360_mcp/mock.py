@@ -1389,6 +1389,9 @@ def _create_thread(p: dict) -> dict:
 
 
 def _draft_faces(p: dict) -> dict:
+    # Replies ``body_name`` where the add-in answers ``feature_name`` - drift, not a
+    # deliberate divergence, so it has no ``MOCK_DIVERGENCES`` row.  Tracked in #240,
+    # with ``split_body`` and ``split_face`` below.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1400,6 +1403,8 @@ def _draft_faces(p: dict) -> dict:
 
 def _split_body(p: dict) -> dict:
     # ``splitting_body`` is guarded in the handler: empty means "cut with a plane".
+    # The reply is drift (#240): the add-in answers ``feature_name`` with
+    # ``splitting_plane`` or ``splitting_body``, and never ``result_bodies``.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1409,6 +1414,8 @@ def _split_body(p: dict) -> dict:
 
 
 def _split_face(p: dict) -> dict:
+    # The reply is drift (#240): the add-in answers ``feature_name`` only, where this
+    # answers ``body_name`` and a ``faces_split`` count the add-in never sends.
     if refused := _body_name_error(p):
         return refused
     return {
@@ -1419,9 +1426,11 @@ def _split_face(p: dict) -> dict:
 
 def _offset_faces(p: dict) -> dict:
     # The distance first, the order the handler raises in, and the sentence is the
-    # rule's so a rehearsal reads what the add-in would say - except for an absent key,
-    # which the add-in refuses at the signature bind and mock reaches only here.  The
-    # schema requires `distance`, so 0.5 as a default was a number nobody sent.
+    # rule's so a rehearsal reads what the add-in would say - except for a *direct*
+    # call without the key, which the add-in refuses at the signature bind and only
+    # this path reaches here; through ``_send`` the schema gate answers first, in both
+    # modes.  `distance` is required by the schema, so 0.5 as a default was a number
+    # nobody sent.
     if refusal := offset_distance_refusal(p):
         return _refusal_error(refusal)
     if refused := _body_name_error(p):
