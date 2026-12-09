@@ -7,6 +7,32 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.14.0] - 2026-12-09
+
+`offset_faces` refuses a distance that cannot move a face, and mock mode answers the
+add-in's reply keys.
+
+### Changed
+
+- **Mock mode's `offset_faces` reply carries the add-in's keys.** It answered
+  `{body_name, distance}` where the add-in answers `{feature_name, distance}`, so an
+  agent rehearsing against mock read a key that never comes back and missed the one that
+  does. Both entries that admitted the drift leave `MOCK_DIVERGENCES`
+  (`offset_faces_reply_shape`, `offset_distance_zero`), whose own test fails until they
+  do.
+
+### Fixed
+
+- **`offset_faces` judged its `distance` nowhere, and mock answered `ok: true` for a
+  call Fusion refuses.** A distance of 0 moves no face: the add-in handed it to Fusion,
+  which answered `3 : Invalid distance input` — a `FUSION_REFUSED` naming no field — and
+  mock answered success with synthetic deltas. `offset_distance_refusal` now judges it
+  from the parameter alone — not a number (a bool included), an int too large for a
+  float, not finite, or zero — each `INVALID_INPUT` with its own sentence, raised before
+  the body lookup and answered by mock. Measured on Fusion 2707.1.23: `0` and `10**400`
+  refused with nothing built, `+0.2` building `OffsetFaces3` (188.4 → 207.24 g) and
+  `-0.2` returning the box.
+
 ## [0.13.4] - 2026-12-08
 
 Every `mass_g_*` figure counts a body held by a component once, not once per
@@ -1461,6 +1487,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.14.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.1...v0.13.2
