@@ -1235,6 +1235,7 @@ def test_a_usable_offset_distance_is_refused_by_neither_side(distance):
 #: Pinned by name: a divergence is deliberate only while it is listed here with a
 #: reason, and the axis rehearsal this item removed was the one that was not.
 _DIVERGENCES = {
+    "execute_code_runs_nothing",
     "mock_object_info_shape",
     "no_design_model",
     "operation_not_judged",
@@ -1936,6 +1937,103 @@ def test_an_unparseable_script_is_refused_by_both_modes_with_one_sentence(
     assert reply["ok"] is False
     assert reply["error_kind"] == "SCRIPT_ERROR"
     assert reply["error_message"] == str(raised.value)
+
+
+def _raised_under_mcp(code: str) -> Exception:
+    """The exception *code* raises when it runs as a script does, or an assertion.
+
+    Compiled with the same filename ``execute_code`` uses, because that name is the
+    whole discriminator: outside it the rule declines and the message table answers.
+    """
+    try:
+        exec(compile(code, rules.SCRIPT_FILENAME, "exec"), {})
+    except Exception as exc:
+        return exc
+    raise AssertionError("the script did not raise")
+
+
+def test_a_runtime_refusal_names_the_line_and_the_seed_namespace():
+    """The advice a caller cannot rebuild: which line, what ran there, what it had."""
+    exc = _raised_under_mcp("value = 1\nfailed = 1 / 0")
+    seed = ("adsk", "app", "component", "design", "math", "ui")
+
+    refusal = rules.script_runtime_refusal(exc, seed, "value = 1\nfailed = 1 / 0")
+
+    assert refusal is not None
+    assert refusal.error_kind == "SCRIPT_ERROR"
+    assert refusal.hints == (
+        "The script raised this at its line 2: failed = 1 / 0",
+        "The namespace is rebuilt on every call, so nothing local survives a retry.",
+        "The namespace held: adsk, app, component, design, math, ui.",
+    )
+
+
+def test_a_script_that_could_have_written_earns_the_partial_write_advice():
+    """Local assignments are read-only by the gate's own definition, so this needs a
+    store the gate counts: an attribute write before the line that raised."""
+    code = (
+        "body = design.rootComponent.bRepBodies.item(0)\nbody.name = 'x'\nfail = 1 / 0"
+    )
+
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert rules.script_may_write(code) is True
+    assert refusal.hints[-1] == (
+        "Whatever the script did before it failed is already done - check with "
+        "get_scene_info."
+    )
+
+
+def test_a_read_only_script_earns_no_advice_about_partial_writes():
+    """A probe cannot have written, so the hint would point at nothing."""
+    code = "'x'.no_such_attribute"
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert rules.script_may_write(code) is False
+    assert not any("already done" in hint for hint in refusal.hints)
+
+
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        # CRLF: pins the line count, not the normalisation - ``.strip()`` would absorb a
+        # stray "\r" either way, so only the lone-CR case below catches a missing
+        # ``\r`` replace.
+        ("first = 1\r\nsecond = 2\r\nthird = 1 / 0\r\n", "third = 1 / 0"),
+        # Lone CR: the tokenizer counts it as a line break, ``split("\n")`` does not, so
+        # an unnormalised slice finds one line where there are three.
+        ("first = 1\rsecond = 2\rthird = 1 / 0", "third = 1 / 0"),
+        # A separator ``str.splitlines`` honours and the tokenizer does not, inside the
+        # string on line 2: ``splitlines`` would slice to "y'" instead of the raise.
+        ("a = 1\nb = 'x\x0cy'\nc = 1 / 0", "c = 1 / 0"),
+    ],
+)
+def test_a_runtime_refusal_slices_the_line_the_tokenizer_counts(code, line):
+    """The slice counts lines as the compiler did, not as ``str.splitlines`` does."""
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert f"at its line 3: {line}" in refusal.hints[0]
+
+
+def test_a_runtime_refusal_with_no_message_is_not_a_dangling_colon():
+    """``raise ValueError()`` has an empty message; ``ValueError: `` reads as a bug."""
+    code = "raise ValueError()"
+
+    refusal = rules.script_runtime_refusal(_raised_under_mcp(code), None, code)
+
+    assert refusal is not None
+    assert str(refusal) == "ValueError"
+
+
+def test_a_failure_raised_outside_the_script_is_left_to_the_message_table():
+    """The fence declines, so Fusion's own rules - not this one - answer for it."""
+    try:
+        int("not a number")
+    except ValueError as exc:
+        assert rules.script_runtime_refusal(exc, None, "") is None
 
 
 def test_a_script_with_a_lone_nul_is_refused_rather_than_escaping():

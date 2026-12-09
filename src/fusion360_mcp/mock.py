@@ -673,6 +673,11 @@ def _execute_code(p: dict) -> dict:
     # read-only, and never answered ``ok: true``, the success an unattended run would
     # act on.  ``read_only`` itself is a property of the script, not of the run, so mock
     # answers it from the same rule and a rehearsal sees the key a real call sends.
+    #
+    # A script that parses but *raises* is not refused here: mock runs nothing, so it
+    # cannot see the failure.  That is
+    # ``MOCK_DIVERGENCES["execute_code_runs_nothing"]``, and it is the one class of
+    # script failure the add-in can type from a frame (#188).
     if refusal := script_syntax_refusal(code):
         return _refusal_error(refusal)
     if not script_may_write(code):

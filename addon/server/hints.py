@@ -682,7 +682,7 @@ _KIND_HINTS: dict[str, tuple[str, ...]] = {
         "Open it once (the Manufacturing workspace, or a viewport) and retry.",
     ),
     "SCRIPT_ERROR": (
-        "execute_code ran a script that did not compile or run.",
+        "execute_code ran a script that did not compile, or that raised.",
         "Fix the script and resend; the namespace is rebuilt on every call.",
     ),
     "INTERNAL_ERROR": (

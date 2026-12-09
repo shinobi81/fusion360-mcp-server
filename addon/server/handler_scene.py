@@ -976,6 +976,10 @@ class SceneCommands(_Contract):
             "component": self._root(),
             "math": math,
         }
+        # The names the script starts with, for advice a failure can quote: the live
+        # namespace gains the script's own locals and ``__builtins__`` as it runs, and
+        # listing those would read as "these survive the retry".
+        seed_names = tuple(sorted(ns))
 
         buf = io.StringIO()
 
@@ -983,30 +987,55 @@ class SceneCommands(_Contract):
         # mock returns it.  The caret-annotated source line only exists in the parser's
         # rendering, which is why the rule builds the message from
         # ``format_exception_only``.
-        if refusal := _rules.script_syntax_refusal(code):
-            raise refusal
-        tree = ast.parse(code)
+        if syntax_refusal := _rules.script_syntax_refusal(code):
+            raise syntax_refusal
+        tree = ast.parse(code, _rules.SCRIPT_FILENAME)
 
         last_expr_value = None
         last_expr = (
             tree.body[-1] if tree.body and isinstance(tree.body[-1], ast.Expr) else None
         )
-        if last_expr is not None:
-            tree.body.pop()
-            if tree.body:
+        # The failure is caught, judged outside the handler, and only then raised: a
+        # ``raise`` from inside ``except`` would chain the original error into the
+        # envelope, and the message is already the diagnostic.  Which failures are the
+        # script's own is ``rules.script_runtime_refusal``'s call - it reads the
+        # innermost frame, so a refusal raised outside the script's own source keeps
+        # its own kind.  Re-raising the caught object puts this function's frame at the
+        # top of the traceback the envelope prints: one added frame, and no chained
+        # second failure.  The fence must run *before* that re-raise: afterwards the
+        # innermost frame is this function's, so a second judgement would decline.
+        failure: Exception | None = None
+        try:
+            if last_expr is not None:
+                tree.body.pop()
+                if tree.body:
+                    with redirect_stdout(buf):
+                        exec(
+                            compile(
+                                ast.Module(body=tree.body, type_ignores=[]),
+                                _rules.SCRIPT_FILENAME,
+                                "exec",
+                            ),
+                            ns,
+                        )
+                expr_code = compile(
+                    ast.Expression(body=last_expr.value),
+                    _rules.SCRIPT_FILENAME,
+                    "eval",
+                )
                 with redirect_stdout(buf):
-                    exec(
-                        compile(
-                            ast.Module(body=tree.body, type_ignores=[]), "<mcp>", "exec"
-                        ),
-                        ns,
-                    )
-            expr_code = compile(ast.Expression(body=last_expr.value), "<mcp>", "eval")
-            with redirect_stdout(buf):
-                last_expr_value = eval(expr_code, ns)
-        else:
-            with redirect_stdout(buf):
-                exec(compile(tree, "<mcp>", "exec"), ns)
+                    last_expr_value = eval(expr_code, ns)
+            else:
+                with redirect_stdout(buf):
+                    exec(compile(tree, _rules.SCRIPT_FILENAME, "exec"), ns)
+        except Exception as exc:
+            failure = exc
+        if failure is not None:
+            if runtime_refusal := _rules.script_runtime_refusal(
+                failure, seed_names, code
+            ):
+                raise runtime_refusal
+            raise failure
 
         output = buf.getvalue()
         result = last_expr_value if last_expr_value is not None else output

@@ -639,6 +639,124 @@ def test_execute_code_does_not_claim_a_closed_document_when_it_is_alive(bound_ha
     assert "document_closed" not in result
 
 
+@pytest.mark.parametrize(
+    ("code", "raises", "hint"),
+    [
+        (
+            "answer = missing_name + 1",
+            "NameError",
+            "The script raised this at its line 1: answer = missing_name + 1",
+        ),
+        (
+            "1 / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 1: 1 / 0",
+        ),
+        (
+            "answer = design.no_such_attribute",
+            "AttributeError",
+            "The script raised this at its line 1: answer = design.no_such_attribute",
+        ),
+        # The exec path with the failure on a later line. Every part of the advice is
+        # wrong in a different way if the line, the slice or the ``lineno - 1``
+        # indexing is wrong, and a one-line script cannot show any of them: an eval-path
+        # lineno that collapsed to 1, or a slice that always took line 0, passes the
+        # three cases above.
+        (
+            "x = 1\ny = 2\nz = x / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 3: z = x / 0",
+        ),
+        # The eval path: the last expression's node keeps its lineno through
+        # ``ast.Expression``, and a collapsed one would answer line 1.
+        (
+            "x = 1\ny = 2\nx / 0",
+            "ZeroDivisionError",
+            "The script raised this at its line 3: x / 0",
+        ),
+    ],
+)
+def test_execute_code_types_a_runtime_error_as_a_script_error(
+    bound_handler, code, raises, hint
+):
+    """A script that raises is the script's fault: SCRIPT_ERROR, naming its own line.
+
+    ``AGENTS.md`` promises the tag means "fix the script ``execute_code`` was handed",
+    and no hint rule can match a Python runtime error - measured on 2707.1.23, a
+    ``NameError`` answered ``UNKNOWN`` with no hints at all. So the kind is stated where
+    it is known, by the frame the failure came from, rather than guessed from its text.
+    """
+    handler = bound_handler(FakeDesign())
+
+    with pytest.raises(addon_hints.Refusal) as raised:
+        handler.execute_code(code)
+
+    assert raised.value.error_kind == "SCRIPT_ERROR"
+    assert raises in str(raised.value)
+    # The whole hint, not a token from it: the line number, the source slice and the
+    # colon are the three things an agent cannot rebuild from the error itself.
+    assert hint in raised.value.hints
+    assert any("The namespace is rebuilt" in h for h in raised.value.hints)
+
+
+def test_an_adsk_refusal_inside_the_script_keeps_its_own_kind(bound_handler):
+    """The script is not at fault when Fusion refuses from inside it.
+
+    ``design.timeline`` raises ``3 : this is not a parametric design`` from the fake's
+    own frame, and the direct-design rule already classifies that as
+    ``FUSION_REFUSED``. Relabelling it ``SCRIPT_ERROR`` would send the caller to edit a
+    script that was fine - which is why the distinction is the raising frame and not the
+    message: both sentences arrive as bare strings.
+    """
+    handler = bound_handler(FakeDesign(timeline_raises=True))
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.execute_code("entries = design.timeline.count")
+
+    assert addon_hints.classify(raised.value)[0] == "FUSION_REFUSED"
+
+
+@pytest.mark.parametrize("code", ["def (", "answer = missing_name + 1"])
+def test_execute_code_does_not_chain_the_original_error(bound_handler, code):
+    """The sentence is printed once, as ``error_message``.
+
+    A chained cause would print the same failure a second time under "The above
+    exception...", and the syntax path already had to suppress it by raising outside
+    the ``except``; the runtime path does the same rather than reopening that. Only
+    ``__context__`` is asserted: nothing in the code writes ``__cause__``, so a second
+    assertion on it could not fail.
+    """
+    handler = bound_handler(FakeDesign())
+
+    with pytest.raises(RuntimeError) as raised:
+        handler.execute_code(code)
+
+    assert raised.value.__context__ is None
+
+
+def test_the_runtime_refusal_reaches_a_caller_as_an_envelope(bound_handler):
+    """The reply is what the client reads, and it is what the PR claims.
+
+    The cases above raise the refusal from the handler; ``execute_command`` is where it
+    becomes ``ok: false``, ``error_kind`` and ``hints``, and that shape is the contract
+    a caller branches on.
+    """
+    handler = bound_handler(FakeDesign())
+
+    reply = handler.execute_command(
+        {"type": "execute_code", "params": {"code": "answer = missing_name + 1"}}
+    )["result"]
+
+    assert reply["ok"] is False
+    assert reply["error_kind"] == "SCRIPT_ERROR"
+    assert reply["hints"][0].startswith("The script raised this at its line 1")
+    # The seed the handler captured before the script ran - not the live namespace,
+    # which by now holds ``__builtins__`` and the script's own names.
+    assert reply["hints"][2] == (
+        "The namespace held: adsk, app, component, design, math, ui."
+    )
+
+
 def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
     """The message carries the syntax error; the cause must not repeat it.
 
@@ -668,4 +786,3 @@ def test_execute_code_reports_a_syntax_error_without_chaining_it(bound_handler):
     # first place - and no cause either, which is what keeps the parser's message from
     # being printed twice.
     assert raised.value.__context__ is None
-    assert raised.value.__cause__ is None

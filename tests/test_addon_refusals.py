@@ -535,8 +535,18 @@ _UNJUDGEABLE: frozenset[tuple[str, int, str]] = frozenset(
         ),
         (
             "handler_scene.py",
-            987,
-            "raise refusal: kind comes from _rules.script_syntax_refusal",
+            991,
+            "raise syntax_refusal: kind comes from _rules.script_syntax_refusal",
+        ),
+        (
+            "handler_scene.py",
+            1037,
+            "raise runtime_refusal: kind comes from _rules.script_runtime_refusal",
+        ),
+        (
+            "handler_scene.py",
+            1038,
+            "raise failure: local binding is not a Refusal call",
         ),
         (
             "handler_sketch.py",
@@ -652,7 +662,13 @@ def _judged(module: ast.Module) -> dict[tuple[str, str], str]:
 
 
 def _bindings(func: ast.AST) -> dict[str, ast.expr]:
-    """The names *func* binds, for the one-level ``raise <name>`` resolution."""
+    """The names *func* binds, for the one-level ``raise <name>`` resolution.
+
+    One binding per name, and the last assignment wins.  A function that rebinds the
+    name it raises - ``execute_code`` did, for the syntax and the runtime refusal - has
+    every ``raise <name>`` attributed to the second rule.  Distinct names are the fix at
+    the raise site, not a smarter walk here.
+    """
     bound: dict[str, ast.expr] = {}
     for inner in ast.walk(func):
         if isinstance(inner, ast.Assign):
@@ -684,7 +700,9 @@ def _unresolved_raises(module: ast.Module, name: str) -> set[tuple[str, int, str
     from ``_rules.*_refusal(...)``, which this walk cannot read, and ``event_bridge``'s
     raise is a ``Protocol`` body.  A binding the walk cannot resolve is listed with its
     reason rather than passing quietly, as is a raise whose kind or message is computed
-    rather than written down (D8).
+    rather than written down (D8).  A ``raise <name>`` bound to the caught exception -
+    ``execute_code``'s re-raise, which carries a kind ``_rules`` may have declined to
+    set - is listed too: it forwards a decided kind rather than declaring one.
     """
     rows: set[tuple[str, int, str]] = set()
     for func in ast.walk(module):

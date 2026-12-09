@@ -23,7 +23,7 @@ import json
 import math
 import os
 import traceback
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 # ``_hints.Refusal``, not ``from .hints import Refusal``: the add-in reloads these
@@ -218,7 +218,9 @@ def document_untitled_refusal() -> _hints.Refusal:
 #: first kind and was not listed, which is why the table exists.  Deliberate
 #: divergences that live outside it say so in their own code: ``undo`` always answers
 #: the direct-design shape, ``execute_code`` reports zero deltas because mock runs
-#: nothing, and the two checkpoint tools answer ``saved_before: false`` with
+#: nothing - the same root cause as ``execute_code_runs_nothing`` below, which also
+#: echoes the script as ``code`` and answers ``result: "None"`` as a string - and the
+#: two checkpoint tools answer ``saved_before: false`` with
 #: ``checkpoint_skipped`` because mock has no document to save - the same root cause as
 #: ``save_document_state``.
 MOCK_DIVERGENCES: dict[str, str] = {
@@ -227,6 +229,12 @@ MOCK_DIVERGENCES: dict[str, str] = {
         "sweep and loft accept - the add-in's refusal there is a bare RuntimeError "
         "from _operation_type, not a rules.py sentence, so mock has nothing shared to "
         "answer with (#231)"
+    ),
+    "execute_code_runs_nothing": (
+        "mock never runs the script, so a script that would raise answers executed: "
+        "true where the add-in answers SCRIPT_ERROR - it refuses the one class it can "
+        "read from the source alone, a syntax error, and the rest is the class only a "
+        "traceback frame can type (#188)"
     ),
     "parameters_failed": (
         "mock applies every parameter it is given; Fusion refuses some names, and only "
@@ -1007,6 +1015,14 @@ READ_ONLY_CALLS: frozenset[str] = frozenset(
 )
 
 
+#: The filename every script is compiled under.  ``execute_code`` passes it to
+#: ``ast.parse``/``compile`` and reads it back off a traceback, and that shared string
+#: is what makes "the script raised this" decidable: no file the add-in loads carries
+#: that name (the angle brackets are illegal in a Windows path), so the frame names the
+#: source rather than the interpreter.
+SCRIPT_FILENAME: str = "<mcp>"
+
+
 def script_syntax_refusal(code: str) -> _hints.Refusal | None:
     """The refusal a script that does not parse earns, or None.
 
@@ -1019,7 +1035,7 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
     try:
         # The same filename the handler compiles under, so the diagnostic's own
         # "File ..." line names the script rather than "<unknown>".
-        ast.parse(code, "<mcp>")
+        ast.parse(code, SCRIPT_FILENAME)
     except (SyntaxError, ValueError) as exc:
         detail = "".join(traceback.format_exception_only(exc)).rstrip()
         prefix = f"{type(exc).__name__}:"
@@ -1034,6 +1050,84 @@ def script_syntax_refusal(code: str) -> _hints.Refusal | None:
             hints=("Fix the script's syntax; the namespace is rebuilt per call.",),
         )
     return None
+
+
+def script_runtime_refusal(
+    exc: Exception,
+    namespace: Collection[str] | None = None,
+    code: str = "",
+) -> _hints.Refusal | None:
+    """The ``SCRIPT_ERROR`` a failure the *script* raised earns, or None.
+
+    The discriminator is the innermost frame, not the message.  ``<mcp>`` is the name
+    the script is compiled under, so a traceback whose last frame carries it was raised
+    by the script itself - a ``NameError``, a ``ZeroDivisionError``, a bad attribute on
+    a namespace name, a builtin refusing its argument - and is the caller's to fix.  One
+    whose last frame is anywhere else was raised outside the script's own source: the
+    add-in, ``adsk``, or a module the script called.
+
+    That second case is deliberately not ``SCRIPT_ERROR`` even where the script is at
+    fault in substance - ``json.loads("{")`` raises inside ``json/decoder.py``, and a
+    nested ``exec("1/0")`` raises under ``"<string>"`` - because the fence exists to
+    keep Fusion's own refusals typed, and relabelling one of those as a script error is
+    the failure this rule must not have.  Off the fence the message table still has
+    its say: most stdlib failures land ``UNKNOWN`` with no hints, but a bare
+    ``TimeoutError`` from ``concurrent.futures`` still answers ``TIMEOUT``.
+
+    Measured on 2707.1.23: ``bRepBodies.item(999)`` inside a script answers
+    ``FUSION_REFUSED`` (``3 : Bad index parameter``), ``extrudeFeatures.add(None)``
+    answers ``INVALID_INPUT``, and an ``adsk`` ``TypeError`` with no rule stays
+    ``UNKNOWN``.  Those three raise from ``adsk``'s own frame; nothing here proves every
+    ``adsk`` call does, so re-measure before trusting the fence on a new build.
+
+    A message rule cannot make that distinction.  ``name 'x' is not defined`` and
+    ``3 : invalid ref point`` both arrive as bare strings, and the table is matched by
+    pattern - which is why the syntax path types its refusal at the raise site too, and
+    why this one reads a frame instead of guessing from text.
+
+    ``code`` is read for the offending line: ``<mcp>`` is not a file, so
+    ``traceback.extract_tb`` cannot recover the source text on its own, and the line is
+    the part of the advice an agent cannot reconstruct from the error.  The message is
+    already the traceback's last line (``Type: message``), so no hint repeats it.
+
+    ``namespace`` is the names the script *started* with, not its locals as they stood
+    when it failed - the handler passes the seed, so the advice cannot read as "these
+    survive the retry".
+    """
+    frames = traceback.extract_tb(exc.__traceback__)
+    if not frames or frames[-1].filename != SCRIPT_FILENAME:
+        return None
+    where = frames[-1]
+    lineno = where.lineno or 0
+    if not lineno:
+        # A frame with no line has nothing to point at, so the rules table knows as much
+        # as this rule does; leave the exception to it.
+        return None
+    # Split the way the tokenizer counts lines: ``splitlines`` also breaks on \f, \v,
+    # \x1c, \x85, \u2028 and three more separators, any of which would shift the slice
+    # off the line that raised.
+    lines = code.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    source = lines[lineno - 1].strip() if 0 < lineno <= len(lines) else ""
+    detail = str(exc).strip()
+    hints = [
+        f"The script raised this at its line {lineno}"
+        + (f": {source}" if source else ""),
+        "The namespace is rebuilt on every call, so nothing local survives a retry.",
+    ]
+    if namespace:
+        hints.append(f"The namespace held: {', '.join(namespace)}.")
+    if script_may_write(code):
+        # Only when the gate proves the script could have written: telling a read-only
+        # probe's caller to go and look at the scene points them at nothing.
+        hints.append(
+            "Whatever the script did before it failed is already done - check with "
+            "get_scene_info."
+        )
+    return _hints.Refusal(
+        "SCRIPT_ERROR",
+        f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
+        hints=tuple(hints),
+    )
 
 
 def _read_only_call(func: ast.AST) -> bool:
