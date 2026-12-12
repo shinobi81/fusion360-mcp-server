@@ -820,7 +820,7 @@ does
 | Tool | Use cases | Fusion360 version | Description |
 | ---- | ---- | ---- | ---- |
 | `cam_create_setup` | ✅ created `Setup1` over a body with relative-box stock offsets | 2706.1.17 | Create a manufacturing setup (milling/turning/cutting); applies stock mode/offsets |
-| `cam_create_operation` | ✅ aimed a `face` operation through its `stockContours`<br>❌ no tool selected — `hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17) | 2706.1.17 | Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the six strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
+| `cam_create_operation` | ✅ aimed a `face` operation through its `stockContours`<br>✅ aimed `slot` at `pockets` and `trace` at `curves`; both generated `has_toolpath: true`<br>✅ aimed `engrave` at `contours`<br>❌ `engrave` generation — Fusion refused the tool: `Tool (flat end mill) is not supported for the strategy.`<br>❌ no tool selected — `hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17) | 2707.1.23 | Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the nine strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
 | `cam_generate_toolpath` | ✅ answered `generated: true` for a `face` operation | 2706.1.17 | Generate toolpaths for operations |
 | `cam_post_process` | ✅ posted the `face` operation `Face1` | 2706.1.17 | Post-process to G-code — pass a full `.cps` path (cloud-post builds don't ship local posts). `program_number` (default 1001) is what the post reads as its program name: a post that sets `programNameIsInteger` parses it, and the setup's name parsed to `NaN`, failing every post of the setup |
 | `cam_list_setups` | ✅ answered `count: 0` on a design with no CAM setups | 2706.1.17 | List all manufacturing setups |
@@ -835,6 +835,14 @@ with relative-box stock offsets
 **`cam_create_operation`** — 2026-11-27, `2706.1.17`, #159: aimed a `face` operation
 through its `stockContours` boundary (`useStockContours` measured `true`), then
 generated it
+
+**`cam_create_operation`** — 2026-12-12, `2707.1.23`, #246: aimed `slot` at `pockets` and
+`trace` at `curves` with `face_indices=[0]` on a 10×8×2 cm box, attached a Ø6 mm flat
+end mill, and both answered `has_toolpath: true` after `cam_generate_toolpath`. `engrave`
+took the same selection into `contours` and then answered `Operation 'Engrave1': Tool
+(flat end mill) is not supported for the strategy.` at generation. `bore` refused
+`face_indices` as `INVALID_INPUT`, naming the nine strategies and carrying its
+holes-from-the-model hint
 
 **`cam_generate_toolpath`** — 2026-11-27, `2706.1.17`, #159: answered `generated: true`
 for a `face` operation with no face selection
@@ -858,12 +866,29 @@ and `has_toolpath: true` after generating the aimed operation
 
 ### Which strategies `face_indices` can aim
 
-Six: `contour2d`, `pocket2d`, `adaptive2d`, `adaptive`, `pocket_clearing` and `face`,
-each with the selection parameter `addon/server/rules.py` names for it. The other four
-strategies the schema advertises take no selection this tool can write to, and
-`face_indices` is refused for them before an operation is created — real and mock mode
-answering one sentence that names the six. Which of those four exposes a parameter of
-its own is unmeasured (one probe per strategy is its own item), so none is claimed.
+Nine: `contour2d`, `pocket2d`, `adaptive2d`, `adaptive`, `pocket_clearing`, `face`,
+`slot`, `trace` and `engrave`, each with the selection parameter `addon/server/rules.py`
+names for it. `bore` is the one advertised strategy that takes no selection this tool can
+write to, and `face_indices` is refused for it before an operation is created — real and
+mock mode answering one sentence that names the nine, plus a hint saying why.
+
+Measured on 2707.1.23, one operation per strategy on a 10×8×2 cm box, reading every
+parameter whose value exposes a selection-shaped member: `slot` exposes `pockets`,
+`trace` `curves`, `engrave` `contours` — and none of the three exposes a `stockContours`,
+so each has exactly one contour parameter and the table names it. `slot` and `trace` were
+then proved end to end: the selection written into the named parameter, a flat end mill
+attached, `has_toolpath: true` after generating. `engrave` took the same selection and
+Fusion refused the **tool**, not the geometry: `Tool (flat end mill) is not supported for
+the strategy.` Its `tool_type` choices are flat, ball and bull-nose end mills, so a
+`tool_json` carrying one of those may generate; that is unmeasured, and nothing here
+claims it.
+
+`bore` was measured the same way: of its 385 parameters the only contour value is
+`containmentBoundary`, and a face selection written into that boundary generates `No
+machinable faces found` — a boundary is not geometry. The one alternative,
+`circularFaces`, is a `CadObjectParameterValue` whose `BaseVector` reads back a copy (an
+`append` left it at length 0 and the expression `false`), so it is not writable through
+this API. A bore takes its holes from the model, which is what its refusal's hint says.
 
 `face` is measured (2706.1.17), and it has **no selection parameter of its own**: of its
 327 parameters, 26 are `CadObjectParameterValue` (view and heights) and the only
