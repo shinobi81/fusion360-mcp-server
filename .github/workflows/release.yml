@@ -39,12 +39,17 @@ jobs:
 
       # Scorecard's SBOM check looks for an SBOM among the release assets, so it
       # is generated from the exact dependency set the wheel resolves.
+      # Release assets live in `assets/`, not in `dist/`: `pypi-publish` uploads every
+      # file in its packages directory and refuses one that is not a distribution
+      # (`InvalidDistribution: Unknown distribution format: 'sbom.cdx.json'`, measured on
+      # the v0.16.0 run).  `dist/` means distributions here, and only distributions.
       - name: Generate SBOM (CycloneDX)
         run: |
+          mkdir -p assets
           uv export --no-hashes --format requirements-txt -o /tmp/req.txt
           grep -v '^autodesk-fusion-mcp' /tmp/req.txt > /tmp/req-audited.txt || true
           uvx --from cyclonedx-bom cyclonedx-py requirements /tmp/req-audited.txt \
-            --output-format JSON -o dist/sbom.cdx.json
+            --output-format JSON -o assets/sbom.cdx.json
 
       # SLSA-style provenance for the wheel and sdist: proves they were built
       # by this workflow from this commit, not uploaded by hand.
@@ -72,9 +77,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
         run: |
-          cp "${BUNDLE_PATH:?bundle-path output was empty}" dist/provenance.sigstore.json
+          mkdir -p assets
+          cp "${BUNDLE_PATH:?bundle-path output was empty}" assets/provenance.sigstore.json
           gh release create "${GITHUB_REF_NAME}" \
-            dist/*.whl dist/*.tar.gz dist/sbom.cdx.json dist/provenance.sigstore.json \
+            dist/*.whl dist/*.tar.gz assets/sbom.cdx.json assets/provenance.sigstore.json \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes \
