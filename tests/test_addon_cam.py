@@ -2318,3 +2318,42 @@ def test_a_missing_cam_name_reaches_the_caller_as_name_not_found(handler_module)
         kind, hints = addon_hints.classify(raised.value)
         assert kind == "NAME_NOT_FOUND"
         assert any("cam_list_setups" in hint for hint in hints), hints
+
+
+def test_a_mapped_strategy_falls_through_to_discovery_when_the_name_moves(
+    handler_module,
+):
+    """The table is a measurement, not a contract: a build that renames the parameter
+    must reach the old discovery path instead of raising out of the selection step."""
+    applied = {}
+
+    class _Selections:
+        def clear(self):
+            pass
+
+        def createNewFaceContourSelection(self):
+            return SimpleNamespace(inputGeometry=None)
+
+    class _Value:
+        def getCurveSelections(self):
+            return _Selections()
+
+        def applyCurveSelections(self, selections):
+            applied["param"] = held_name
+
+    held_name = "pocketsRenamed"
+    value = _Value()
+    operation = SimpleNamespace(
+        name=None,
+        strategy="slot",
+        parameters=[SimpleNamespace(name=held_name, value=value)],
+    )
+    operation.deleteMe = lambda: None
+    handler = _creation_handler(handler_module, operation, faces=2)
+
+    result = handler.cam_create_operation(
+        setup_name="Setup1", strategy="slot", body_name="Body1", face_indices=[0]
+    )
+
+    assert applied["param"] == held_name
+    assert result["geometry"]["parameter"] == held_name
