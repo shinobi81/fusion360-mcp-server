@@ -7,6 +7,39 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.16.0] - 2026-12-12
+
+The project is `autodesk-fusion-mcp`. Autodesk dropped the "360" in January 2024, and this
+project's PyPI name belonged to the upstream project, whose 0.1.0 breaks under mcp 2.x.
+
+### Changed
+
+- **Everything a user types or sees is renamed.** The distribution and console script
+  are `autodesk-fusion-mcp`, the import package is `autodesk_fusion_mcp`, the add-in
+  folder is `AutodeskFusionMCP`, the GitHub repo is `shinobi81/autodesk-fusion-mcp`, the
+  log is `~/autodeskfusionmcp.log`, and the resource URIs are
+  `autodesk-fusion-mcp://…` instead of `fusion360://…`. **Migration:** the command is
+  `autodesk-fusion-mcp` — see the Quick start in `README.md` for the full
+  `claude mcp add` line — and embedders import `autodesk_fusion_mcp`.
+- **The add-in is a new add-in to Fusion.** Its manifest `id` is
+  `76196c3d-7465-4e7f-964c-3535c78246f1` (was `6b98393d-7998-4d19-a8e5-c8b5e3d7f4a2`) and
+  its folder is `AutodeskFusionMCP` (was `Fusion360MCP`), so the old copy must be deleted
+  from Fusion's AddIns directory before `--install-addon` runs again. `autodeskProduct`
+  moved from `Fusion360` to `Fusion`, the spelling Autodesk's own shipped add-ins use on
+  2707.1.23.
+- **Three names survive on purpose, and are guarded as surviving.** The upstream
+  `faust-machines` URLs (another project's name), this changelog (a record of what
+  shipped), and Autodesk's own `Autodesk Fusion 360` install directory — installing
+  anywhere else is an install Fusion never looks at. `tests/test_packaging.py` fails on
+  any other occurrence of the old name anywhere in the tracked tree.
+
+### Fixed
+
+- **A line from the add-in that would not parse reached the caller as `UNKNOWN`.** A
+  complete line that failed `json.loads` escaped the receive path as a bare
+  `JSONDecodeError`; it is a `FusionError` naming the protocol failure now. Pre-existing
+  since the first commit.
+
 ## [0.15.0] - 2026-12-12
 
 `face_indices` aims nine of the ten advertised CAM strategies, and `bore` says why it
@@ -1556,6 +1589,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.16.0]: https://github.com/shinobi81/autodesk-fusion-mcp/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.4...v0.14.0
