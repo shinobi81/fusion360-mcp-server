@@ -94,11 +94,13 @@ CAM_STRATEGIES = (
 )
 
 #: The parameter ``face_indices`` is written into, per strategy, measured one operation
-#: at a time on 2706.1.17.  ``face`` has no selection of its own, so its entry is the
-#: stock boundary, which accepts a ``FaceContourSelection`` - see the note on its entry.
-#: The handler reads this table first and falls back to discovery only when a build
-#: spells one of the five 2D/3D parameters differently - the discovery skips the stock
-#: boundary by name, so it cannot serve ``face``.  Mock mode answers from this table.
+#: at a time; each entry's note names the build it came from (2706.1.17 for the first
+#: six, 2707.1.23 for ``slot``/``trace``/``engrave``).  ``face`` has no selection of its
+#: own, so its entry is the stock boundary, which accepts a ``FaceContourSelection`` -
+#: see the note on its entry.  The handler reads this table first and falls back to
+#: discovery only when a build spells a mapped parameter differently - the discovery
+#: skips the stock boundary by name, so it cannot serve ``face``.  Mock mode answers
+#: from this table.
 CAM_GEOMETRY_PARAMETERS = {
     "contour2d": "contours",
     "pocket2d": "pockets",

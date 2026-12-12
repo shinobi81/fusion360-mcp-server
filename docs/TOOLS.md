@@ -879,9 +879,9 @@ so each has exactly one contour parameter and the table names it. `slot` and `tr
 then proved end to end: the selection written into the named parameter, a flat end mill
 attached, `has_toolpath: true` after generating. `engrave` took the same selection and
 Fusion refused the **tool**, not the geometry: `Tool (flat end mill) is not supported for
-the strategy.` Its `tool_type` choices are flat, ball and bull-nose end mills, so a
-`tool_json` carrying one of those may generate; that is unmeasured, and nothing here
-claims it.
+the strategy.` Its `tool_type` choices are flat, ball and bull-nose end mills, and the
+flat one is exactly what Fusion refused, so what makes `engrave` accept a tool is
+unmeasured; nothing here claims a toolpath.
 
 `bore` was measured the same way: of its 385 parameters the only contour value is
 `containmentBoundary`, and a face selection written into that boundary generates `No

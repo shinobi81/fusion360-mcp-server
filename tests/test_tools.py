@@ -337,3 +337,25 @@ def test_the_stock_mode_enum_is_the_rules_table():
     # names would satisfy the assertion above and pass the whole suite. Reading the
     # source is how this test keeps its docstring honest.
     assert '"enum": list(CAM_STOCK_MODES)' in inspect.getsource(tools)
+
+
+def test_the_face_indices_description_names_every_geometry_parameter():
+    """The description is agent-facing metadata, and the table owns the value set.
+
+    `strategy` and `body_name` already derive their text from
+    ``CAM_GEOMETRY_PARAMETERS``; a hand-written list here is the one place a new
+    mapping can leave the published schema contradicting the code.
+    """
+    tool = get_tool_by_name("cam_create_operation")
+    assert tool is not None
+    schema = tool["inputSchema"]
+    assert isinstance(schema, dict)
+    description = schema["properties"]["face_indices"]["description"]
+
+    missing = [
+        value
+        for value in set(tools.CAM_GEOMETRY_PARAMETERS.values())
+        if value not in description
+    ]
+
+    assert missing == [], f"face_indices description omits {missing}: {description}"

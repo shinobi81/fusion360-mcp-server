@@ -1088,8 +1088,11 @@ def test_mock_aims_every_mapped_strategy_at_its_measured_parameter(strategy, par
     "strategy", sorted(set(rules.CAM_STRATEGIES) - set(rules.CAM_GEOMETRY_PARAMETERS))
 )
 def test_a_strategy_without_a_geometry_parameter_keeps_the_generic_refusal(strategy):
-    """Four strategies expose no selection this tool can write to; one probe each is its
-    own item, so they keep the sentence that names what does work."""
+    """One strategy - ``bore`` - exposes no selection this tool can write to.
+
+    The parametrisation follows the table, so this keeps guarding the generic sentence
+    rather than the one strategy: a mapping added without a probe lands here.
+    """
     refused = rules.cam_geometry_refusal(
         {"strategy": strategy, "body_name": "Body1", "face_indices": [0]}
     )
@@ -1139,6 +1142,9 @@ def test_bore_is_refused_with_the_reason_it_cannot_be_aimed():
 
     assert mirrored["error_kind"] == "INVALID_INPUT"
     assert mirrored["error_message"] == str(refused)
+    assert any("holes from the model" in h for h in mirrored["hints"]), mirrored[
+        "hints"
+    ]
 
 
 @pytest.mark.parametrize("strategy", ["slot", "trace", "engrave"])
