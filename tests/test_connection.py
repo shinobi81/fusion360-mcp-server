@@ -1,4 +1,4 @@
-"""Tests for the TCP connection module (no Fusion 360 required)."""
+"""Tests for the TCP connection module (no Fusion required)."""
 
 import json
 import os
@@ -9,8 +9,8 @@ from contextlib import suppress
 
 import pytest
 
-from fusion360_mcp.connection import (
-    Fusion360Connection,
+from autodesk_fusion_mcp.connection import (
+    FusionConnection,
     FusionError,
     get_connection,
     reset_connection,
@@ -27,7 +27,7 @@ def test_default_host_is_the_loopback_literal():
     if os.environ.get("FUSION_MCP_HOST"):
         pytest.skip("FUSION_MCP_HOST overrides the default host")
 
-    assert Fusion360Connection().host == "127.0.0.1"
+    assert FusionConnection().host == "127.0.0.1"
 
 
 def _start_echo_server(host="127.0.0.1", port=0):
@@ -106,10 +106,10 @@ def _start_multi_accept_server(host="127.0.0.1", port=0, max_accepts=3):
     return actual_port, srv, t
 
 
-class TestFusion360Connection:
+class TestFusionConnection:
     def test_connect_to_echo_server(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         assert conn.connect() is True
         assert conn.connected is True
         conn.disconnect()
@@ -117,7 +117,7 @@ class TestFusion360Connection:
 
     def test_send_command_round_trip(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
 
         result = conn.send_command("ping", {"foo": "bar"})
@@ -126,14 +126,14 @@ class TestFusion360Connection:
         conn.disconnect()
 
     def test_connect_failure(self):
-        conn = Fusion360Connection(host="127.0.0.1", port=1)  # nothing listens
+        conn = FusionConnection(host="127.0.0.1", port=1)  # nothing listens
         assert conn.connect() is False
         assert conn.connected is False
 
     def test_health_forwards_its_bound_and_no_retries(self, monkeypatch):
         """`health` exists for a wedged main thread, so it must not inherit the generic
         45 s bound or its two retries - both are longer than the answer is worth."""
-        conn = Fusion360Connection(host="127.0.0.1", port=9876)
+        conn = FusionConnection(host="127.0.0.1", port=9876)
         seen: dict = {}
 
         def spy(command_type, params=None, retries=2, timeout=45.0):
@@ -146,7 +146,7 @@ class TestFusion360Connection:
         assert seen == {"command": "health", "retries": 0, "timeout": 2.5}
 
     def test_send_without_connection_raises(self):
-        conn = Fusion360Connection(host="127.0.0.1", port=1)
+        conn = FusionConnection(host="127.0.0.1", port=1)
         with pytest.raises(ConnectionError):
             conn.send_command("ping", retries=0)
 
@@ -169,7 +169,7 @@ class TestFusion360Connection:
         t = threading.Thread(target=handler, daemon=True)
         t.start()
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(RuntimeError, match="boom"):
             conn.send_command("explode")
@@ -178,20 +178,20 @@ class TestFusion360Connection:
 class TestPing:
     def test_ping_returns_true_when_connected(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         assert conn.ping() is True
         conn.disconnect()
 
     def test_ping_returns_false_when_disconnected(self):
-        conn = Fusion360Connection(host="127.0.0.1", port=1)
+        conn = FusionConnection(host="127.0.0.1", port=1)
         assert conn.ping() is False
 
 
 class TestReconnect:
     def test_reconnect_after_disconnect(self):
         port, _srv, _ = _start_multi_accept_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         assert conn.connected is True
 
@@ -204,7 +204,7 @@ class TestReconnect:
 
     def test_ensure_connected_recovers(self):
         port, _srv, _ = _start_multi_accept_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
 
         # Simulate a dropped connection by closing the socket directly
@@ -217,7 +217,7 @@ class TestReconnect:
 
     def test_ensure_connected_on_healthy_connection(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
 
         # Should succeed without reconnecting
@@ -229,11 +229,11 @@ class TestRetry:
     def test_send_command_retries_on_broken_connection(self, monkeypatch):
         """When the socket dies mid-command, send_command reconnects and retries."""
         port, _srv, _ = _start_multi_accept_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
 
         # Reduce retry delay so the test runs fast
-        monkeypatch.setattr("fusion360_mcp.connection._RETRY_DELAY", 0.05)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._RETRY_DELAY", 0.05)
 
         # Kill the underlying socket to simulate a dropped connection
         assert conn._sock is not None  # connect() above
@@ -246,9 +246,9 @@ class TestRetry:
 
     def test_send_command_exhausts_retries(self, monkeypatch):
         """After all retries fail, ConnectionError is raised."""
-        monkeypatch.setattr("fusion360_mcp.connection._RETRY_DELAY", 0.01)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._RETRY_DELAY", 0.01)
 
-        conn = Fusion360Connection(host="127.0.0.1", port=1)
+        conn = FusionConnection(host="127.0.0.1", port=1)
         # Force a socket so the first send attempt actually tries the wire
         conn._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         with pytest.raises(ConnectionError):
@@ -282,10 +282,27 @@ class TestRecvJson:
         resp = {"status": "success", "result": {"ok": True}}
         port = self._make_server_sending(json.dumps(resp).encode())
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         result = conn.send_command("ping", retries=0)
         assert result == {"ok": True}
+
+    def test_a_line_that_is_not_json_is_a_typed_error(self):
+        """The add-in's own output is the one thing the client cannot re-ask for.
+
+        A complete line that will not parse used to escape as a bare
+        ``JSONDecodeError``, which reached the caller as ``UNKNOWN`` with no hints -
+        the shape ``#138`` removed for the add-in's side and left on this one.
+        """
+        port = self._make_server_sending(b"not json at all\n")
+
+        conn = FusionConnection(host="127.0.0.1", port=port)
+        conn.connect()
+
+        with pytest.raises(FusionError) as raised:
+            conn.send_command("ping", retries=0)
+
+        assert "not JSON" in str(raised.value)
 
     def test_json_with_trailing_newline(self):
         """Standard newline-delimited JSON."""
@@ -293,7 +310,7 @@ class TestRecvJson:
         data = (json.dumps(resp) + "\n").encode()
         port = self._make_server_sending(data)
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         result = conn.send_command("ping", retries=0)
         assert result == {"ok": True}
@@ -315,7 +332,7 @@ class TestRecvJson:
         t = threading.Thread(target=handler, daemon=True)
         t.start()
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(ConnectionError):
             conn.send_command("ping", retries=0)
@@ -327,7 +344,7 @@ class TestGetConnectionSingleton:
     def test_reset_clears_singleton(self, monkeypatch):
         """reset_connection drops the cache, so the next call rebuilds it."""
         port, _srv, _ = _start_echo_server()
-        monkeypatch.setattr("fusion360_mcp.connection._connection", None)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._connection", None)
 
         first = get_connection(port=port)
         assert get_connection(port=port) is first  # cached
@@ -340,14 +357,14 @@ class TestGetConnectionSingleton:
 
     def test_reset_when_no_connection(self, monkeypatch):
         """reset_connection should not error when nothing is cached."""
-        monkeypatch.setattr("fusion360_mcp.connection._connection", None)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._connection", None)
         reset_connection()  # must not raise
-        assert sys.modules["fusion360_mcp.connection"]._connection is None
+        assert sys.modules["autodesk_fusion_mcp.connection"]._connection is None
 
     def test_get_connection_returns_same_instance(self, monkeypatch):
         """Repeated calls return the same connection object."""
         port, _srv, _ = _start_echo_server()
-        monkeypatch.setattr("fusion360_mcp.connection._connection", None)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._connection", None)
 
         c1 = get_connection(port=port)
         c2 = get_connection(port=port)
@@ -360,7 +377,7 @@ class TestMultipleCommands:
 
     def test_sequential_commands(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
 
         for cmd in ["ping", "get_scene_info", "extrude"]:
@@ -372,7 +389,7 @@ class TestMultipleCommands:
 
     def test_command_with_empty_params(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         result = conn.send_command("ping")
         assert result["echoed_type"] == "ping"
@@ -381,7 +398,7 @@ class TestMultipleCommands:
 
     def test_command_with_nested_params(self):
         port, _srv, _ = _start_echo_server()
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         params = {
             "points": [[0, 0], [1, 2], [3, 1]],
@@ -417,7 +434,7 @@ class TestStructuredErrors:
         port = self._make_error_server(
             {"status": "error", "message": "Unknown command: frobnicate"}
         )
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(FusionError) as exc_info:
             conn.send_command("frobnicate")
@@ -434,7 +451,7 @@ class TestStructuredErrors:
                 "hints": ["split it up"],
             }
         )
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(FusionError) as exc_info:
             conn.send_command("extrude")
@@ -457,7 +474,7 @@ class TestStructuredErrors:
             ),
         }
         port = self._make_error_server(envelope)
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(FusionError) as excinfo:
             conn.send_command("extrude")
@@ -473,7 +490,7 @@ class TestStructuredErrors:
             "error_kind": "REGEN_FAILED",
         }
         port = self._make_error_server(envelope)
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(FusionError) as excinfo:
             conn.send_command("extrude")
@@ -512,11 +529,11 @@ class TestMutationTimeoutSafety:
         return port
 
     def test_mutation_not_retried_on_timeout(self, monkeypatch):
-        monkeypatch.setattr("fusion360_mcp.connection._RETRY_DELAY", 0.01)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._RETRY_DELAY", 0.01)
         received = []
         port = self._start_silent_server(received)
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(FusionError) as exc_info:
             conn.send_command("extrude", {"distance": 5}, timeout=0.3)
@@ -529,11 +546,11 @@ class TestMutationTimeoutSafety:
         assert received[0]["type"] == "extrude"
 
     def test_read_only_command_retried_on_timeout(self, monkeypatch):
-        monkeypatch.setattr("fusion360_mcp.connection._RETRY_DELAY", 0.01)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._RETRY_DELAY", 0.01)
         received = []
         port = self._start_silent_server(received)
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         with pytest.raises(ConnectionError):
             conn.send_command("get_scene_info", timeout=0.3, retries=1)
@@ -543,11 +560,11 @@ class TestMutationTimeoutSafety:
 
     def test_ping_uses_short_timeout(self, monkeypatch):
         """ping() must not block for the full command timeout."""
-        monkeypatch.setattr("fusion360_mcp.connection._PING_TIMEOUT", 0.2)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._PING_TIMEOUT", 0.2)
         received = []
         port = self._start_silent_server(received)
 
-        conn = Fusion360Connection(host="127.0.0.1", port=port)
+        conn = FusionConnection(host="127.0.0.1", port=port)
         conn.connect()
         import time
 
@@ -562,7 +579,7 @@ class TestEndpointChange:
 
     def test_different_port_recreates_connection(self, monkeypatch):
         port, _srv, _ = _start_echo_server()
-        monkeypatch.setattr("fusion360_mcp.connection._connection", None)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._connection", None)
 
         c1 = get_connection(port=port)
         c2 = get_connection(port=port + 1)  # nothing listens there
@@ -573,7 +590,7 @@ class TestEndpointChange:
 
     def test_same_endpoint_reuses_connection(self, monkeypatch):
         port, _srv, _ = _start_echo_server()
-        monkeypatch.setattr("fusion360_mcp.connection._connection", None)
+        monkeypatch.setattr("autodesk_fusion_mcp.connection._connection", None)
 
         c1 = get_connection(port=port)
         c2 = get_connection(port=port)
@@ -590,8 +607,8 @@ def test_the_cli_port_default_is_the_one_parser_connection_owns():
     Sharing the parser is the fix, and the identity check is what keeps a second
     one from reappearing quietly.
     """
-    from fusion360_mcp import server
-    from fusion360_mcp.connection import default_host, default_port
+    from autodesk_fusion_mcp import server
+    from autodesk_fusion_mcp.connection import default_host, default_port
 
     defaults = {param.name: param.default for param in server.main.params}
     assert defaults["port"] is default_port
@@ -600,14 +617,14 @@ def test_the_cli_port_default_is_the_one_parser_connection_owns():
 
 def test_a_bad_port_falls_back_instead_of_refusing(monkeypatch):
     """A typo must warn and use 9876 - the CLI and the socket agree on that now."""
-    from fusion360_mcp import connection
+    from autodesk_fusion_mcp import connection
 
     monkeypatch.setenv("FUSION_MCP_PORT", "not-a-port")
     assert connection.default_port() == 9876
 
 
 def test_the_port_parser_reads_the_environment(monkeypatch):
-    from fusion360_mcp import connection
+    from autodesk_fusion_mcp import connection
 
     monkeypatch.setenv("FUSION_MCP_PORT", "9999")
     monkeypatch.setenv("FUSION_MCP_HOST", "10.0.0.9")
