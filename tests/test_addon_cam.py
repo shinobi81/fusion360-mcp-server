@@ -744,6 +744,44 @@ def test_the_post_input_fake_refuses_construction_like_fusion_does():
         FakePostProcessInput("Setup1", "fanuc.cps", "/tmp", 2)
 
 
+class _ContourValue:
+    """A fake CAM parameter value a ``FaceContourSelection`` is applied through.
+
+    Every test that drives ``_select_operation_geometry`` needs the same three methods:
+    the handler clears the collection, adds one face-contour selection, and applies it
+    back.  ``applied`` takes the result under ``key``; pass ``labels`` and ``label``
+    instead to record *which* candidate parameter was written, which is how the
+    table-versus-discovery tests tell them apart.  ``selections`` is this object, so a
+    test reading ``value.selections.cleared`` reads the bookkeeping itself.
+    """
+
+    def __init__(self, applied=None, key="selections", label=None, labels=None):
+        self.applied = applied if applied is not None else {}
+        self.key = key
+        self.label = label
+        self.labels = labels
+        self.cleared = 0
+        self.selectors = []
+        self.selections = self
+
+    def clear(self):
+        self.cleared += 1
+
+    def createNewFaceContourSelection(self):
+        selection = SimpleNamespace(inputGeometry=None)
+        self.selectors.append(selection)
+        return selection
+
+    def getCurveSelections(self):
+        return self
+
+    def applyCurveSelections(self, selections):
+        if self.labels is not None:
+            self.labels.append(self.label)
+        else:
+            self.applied[self.key] = selections
+
+
 def _contour_operation(strategy: str = "contour2d", parameter_name: str = "contours"):
     """An operation whose parameter set carries one CAD-contour machining parameter.
 
@@ -751,32 +789,9 @@ def _contour_operation(strategy: str = "contour2d", parameter_name: str = "conto
     must skip it - that is the measured shape: ``contours`` for ``contour2d``,
     ``pockets`` for ``pocket2d``, ``machiningBoundarySel`` for ``adaptive``.
     """
-    applied = {}
+    applied: dict = {}
 
-    class _Selections:
-        def __init__(self):
-            self.cleared = 0
-            self.selectors = []
-
-        def clear(self):
-            self.cleared += 1
-
-        def createNewFaceContourSelection(self):
-            selection = SimpleNamespace(inputGeometry=None)
-            self.selectors.append(selection)
-            return selection
-
-    class _Value:
-        def __init__(self):
-            self.selections = _Selections()
-
-        def getCurveSelections(self):
-            return self.selections
-
-        def applyCurveSelections(self, selections):
-            applied["selections"] = selections
-
-    value = _Value()
+    value = _ContourValue(applied)
     operation = SimpleNamespace(
         name=None,
         strategy=strategy,
@@ -784,7 +799,7 @@ def _contour_operation(strategy: str = "contour2d", parameter_name: str = "conto
             # A *second* CAD-contour value, so the ``stockContours`` name check is the
             # only thing that can skip it - a value without the method would let a
             # deleted name check stay green.
-            SimpleNamespace(name="stockContours", value=_Value()),
+            SimpleNamespace(name="stockContours", value=_ContourValue()),
             SimpleNamespace(name=parameter_name, value=value),
         ],
         deleted=0,
@@ -968,30 +983,17 @@ def test_a_newly_mapped_strategy_writes_the_parameter_the_table_names(
     way ``parameter`` is the one written is that the mapped name was matched first.
     """
     applied = []
-
-    class _Selections:
-        def clear(self):
-            pass
-
-        def createNewFaceContourSelection(self):
-            return SimpleNamespace(inputGeometry=None)
-
-    class _Value:
-        def __init__(self, held):
-            self.held = held
-
-        def getCurveSelections(self):
-            return _Selections()
-
-        def applyCurveSelections(self, selections):
-            applied.append(self.held)
-
     operation = SimpleNamespace(
         name=None,
         strategy=strategy,
         parameters=[
-            SimpleNamespace(name="decoyContours", value=_Value("decoyContours")),
-            SimpleNamespace(name=parameter, value=_Value(parameter)),
+            SimpleNamespace(
+                name="decoyContours",
+                value=_ContourValue(labels=applied, label="decoyContours"),
+            ),
+            SimpleNamespace(
+                name=parameter, value=_ContourValue(labels=applied, label=parameter)
+            ),
         ],
     )
     operation.deleteMe = lambda: None
@@ -1016,30 +1018,7 @@ def test_a_face_operation_is_aimed_through_its_stock_contours(handler_module):
     """
     applied = {}
 
-    class _Selections:
-        def __init__(self):
-            self.cleared = 0
-            self.selectors = []
-
-        def clear(self):
-            self.cleared += 1
-
-        def createNewFaceContourSelection(self):
-            selection = SimpleNamespace(inputGeometry=None)
-            self.selectors.append(selection)
-            return selection
-
-    class _Value:
-        def __init__(self):
-            self.selections = _Selections()
-
-        def getCurveSelections(self):
-            return self.selections
-
-        def applyCurveSelections(self, selections):
-            applied["selections"] = selections
-
-    value = _Value()
+    value = _ContourValue(applied)
     operation = SimpleNamespace(
         name=None,
         strategy="face",
@@ -1081,35 +1060,12 @@ def test_a_table_name_holding_a_plain_parameter_falls_through_to_discovery(
     """
     applied = {}
 
-    class _Selections:
-        def __init__(self):
-            self.cleared = 0
-            self.selectors = []
-
-        def clear(self):
-            self.cleared += 1
-
-        def createNewFaceContourSelection(self):
-            selection = SimpleNamespace(inputGeometry=None)
-            self.selectors.append(selection)
-            return selection
-
-    class _Value:
-        def __init__(self):
-            self.selections = _Selections()
-
-        def getCurveSelections(self):
-            return self.selections
-
-        def applyCurveSelections(self, selections):
-            applied["selections"] = selections
-
-    discovery = _Value()
+    discovery = _ContourValue(applied)
     operation = SimpleNamespace(
         name=None,
         strategy="contour2d",
         parameters=[
-            SimpleNamespace(name="stockContours", value=_Value()),
+            SimpleNamespace(name="stockContours", value=_ContourValue()),
             # The table's name, holding a value with no selection API.
             SimpleNamespace(name="contours", value=object()),
             SimpleNamespace(name="contours2d", value=discovery),
@@ -2323,24 +2279,9 @@ def test_a_mapped_strategy_falls_through_to_discovery_when_the_name_moves(
 ):
     """The table is a measurement, not a contract: a build that renames the parameter
     must reach the old discovery path instead of raising out of the selection step."""
-    applied = {}
-
-    class _Selections:
-        def clear(self):
-            pass
-
-        def createNewFaceContourSelection(self):
-            return SimpleNamespace(inputGeometry=None)
-
-    class _Value:
-        def getCurveSelections(self):
-            return _Selections()
-
-        def applyCurveSelections(self, selections):
-            applied["param"] = held_name
-
+    applied = []
     held_name = "pocketsRenamed"
-    value = _Value()
+    value = _ContourValue(labels=applied, label=held_name)
     operation = SimpleNamespace(
         name=None,
         strategy="slot",
@@ -2353,5 +2294,5 @@ def test_a_mapped_strategy_falls_through_to_discovery_when_the_name_moves(
         setup_name="Setup1", strategy="slot", body_name="Body1", face_indices=[0]
     )
 
-    assert applied["param"] == held_name
+    assert applied == [held_name]
     assert result["geometry"]["parameter"] == held_name
