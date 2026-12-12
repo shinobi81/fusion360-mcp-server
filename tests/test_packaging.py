@@ -2011,3 +2011,75 @@ def test_the_prose_group_count_matches_the_index():
     ]
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert f"{len(rows)} groups" in readme, (len(rows), rows[:2])
+
+
+OLD_NAME = re.compile(r"fusion360", re.IGNORECASE)
+"""The identifiers this project carried: `fusion360_mcp`, `Fusion360MCP`, the slug."""
+
+OLD_NAME_PROSE = re.compile(r"Fusion 360")
+"""The product's former marketing name, which is not always written as an identifier."""
+
+def _tracked_text_files() -> list[Path]:
+    """Every tracked file that decodes as text, repo-relative paths resolved.
+
+    ``git ls-files`` for `_tracked_markdown`'s reason: the tracked set is what a reader
+    can reach, and a glob would sweep the venv, `dist/` and the git-ignored scratch
+    directories whose own notes legitimately discuss the old name.
+    """
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        check=False,
+    )
+    assert listed.returncode == 0, (
+        f"git ls-files failed ({listed.returncode}): {listed.stderr.decode().strip()}"
+    )
+    files = []
+    for name in listed.stdout.decode().split("\0"):
+        if not name:
+            continue
+        path = REPO_ROOT / name
+        if not path.is_file() or b"\0" in path.read_bytes()[:4096]:
+            continue
+        files.append(path)
+    return files
+
+
+def test_the_old_name_survives_only_where_it_names_someone_else():
+    """`autodesk-fusion-mcp` everywhere, but two survivors are not ours to rename.
+
+    An upstream URL names another project (``faust-machines``), and `CHANGELOG.md` is a
+    record of what shipped — its entries name the identifiers of their own release, and
+    the entry documenting this rename has to name them to describe it.  Everything else
+    is a miss that costs something real: `.github/CODEOWNERS` paths stop matching
+    without an error, coverage's ``source=`` would cover nothing, and an install snippet
+    would fetch a repository that no longer answers.
+    """
+    offenders = []
+    for path in _tracked_text_files():
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        for number, line in enumerate(
+            path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+        ):
+            identifier = OLD_NAME.search(line)
+            if not (identifier or OLD_NAME_PROSE.search(line)):
+                continue
+            if "faust-machines" in line:
+                continue
+            if relative == "CHANGELOG.md":
+                continue
+            if identifier is None and (
+                "Autodesk Fusion 360/API" in line or "formerly Fusion 360" in line
+            ):
+                # Autodesk's own directory segment and one historical note: neither is
+                # this project's name.  Narrow on purpose - a line that also spells an
+                # old identifier is still a miss, or the install paths would excuse the
+                # add-in folder they contain.
+                continue
+            offenders.append(f"{relative}:{number}: {line.strip()[:70]}")
+
+    assert offenders == [], (
+        f"{len(offenders)} old-name occurrence(s) outside the allowlist: "
+        + "; ".join(offenders[:10])
+    )
