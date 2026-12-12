@@ -951,6 +951,62 @@ def test_create_operation_puts_a_face_selection_on_the_strategy_parameter(
     assert result["geometry"] == {"parameter": "contours", "face_indices": [2, 0]}
 
 
+@pytest.mark.parametrize(
+    "strategy,parameter",
+    [
+        ("slot", "pockets"),
+        ("trace", "curves"),
+        ("engrave", "contours"),
+    ],
+)
+def test_a_newly_mapped_strategy_writes_the_parameter_the_table_names(
+    handler_module, strategy, parameter
+):
+    """The table is read first; discovery is the fallback, not the route.
+
+    A decoy that accepts a selection sits *before* the table's parameter, so the only
+    way ``parameter`` is the one written is that the mapped name was matched first.
+    """
+    applied = []
+
+    class _Selections:
+        def clear(self):
+            pass
+
+        def createNewFaceContourSelection(self):
+            return SimpleNamespace(inputGeometry=None)
+
+    class _Value:
+        def __init__(self, held):
+            self.held = held
+
+        def getCurveSelections(self):
+            return _Selections()
+
+        def applyCurveSelections(self, selections):
+            applied.append(self.held)
+
+    operation = SimpleNamespace(
+        name=None,
+        strategy=strategy,
+        parameters=[
+            SimpleNamespace(
+                name="decoyContours", value=_Value("decoyContours")
+            ),
+            SimpleNamespace(name=parameter, value=_Value(parameter)),
+        ],
+    )
+    operation.deleteMe = lambda: None
+    handler = _creation_handler(handler_module, operation, faces=2)
+
+    result = handler.cam_create_operation(
+        setup_name="Setup1", strategy=strategy, body_name="Body1", face_indices=[0]
+    )
+
+    assert applied == [parameter], "discovery would have written the decoy"
+    assert result["geometry"] == {"parameter": parameter, "face_indices": [0]}
+
+
 def test_a_face_operation_is_aimed_through_its_stock_contours(handler_module):
     """``face`` has no selection of its own, so the table names its stock boundary.
 

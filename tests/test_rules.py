@@ -1072,6 +1072,19 @@ def test_a_face_operation_is_aimed_through_its_stock_boundary():
 
 
 @pytest.mark.parametrize(
+    "strategy,parameter", sorted(rules.CAM_GEOMETRY_PARAMETERS.items())
+)
+def test_mock_aims_every_mapped_strategy_at_its_measured_parameter(strategy, parameter):
+    """One row per mapping: a rehearsal must name the parameter the add-in writes."""
+    reply = mock._cam_create_operation(
+        {"strategy": strategy, "body_name": "Body1", "face_indices": [0]}
+    )
+
+    assert "error_kind" not in reply, reply
+    assert reply["geometry"] == {"parameter": parameter, "face_indices": [0]}
+
+
+@pytest.mark.parametrize(
     "strategy", sorted(set(rules.CAM_STRATEGIES) - set(rules.CAM_GEOMETRY_PARAMETERS))
 )
 def test_a_strategy_without_a_geometry_parameter_keeps_the_generic_refusal(strategy):
