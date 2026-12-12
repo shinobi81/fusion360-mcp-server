@@ -1,5 +1,5 @@
 """
-TCP connection to the Fusion360MCP add-in running inside Fusion 360.
+TCP connection to the AutodeskFusionMCP add-in running inside Fusion.
 
 The add-in listens on 127.0.0.1:9876 by default and speaks
 newline-delimited JSON. Override via env vars FUSION_MCP_HOST /
@@ -18,7 +18,7 @@ from typing import Any
 from .hints import classify as _classify
 from .mock import _MUTATION_MOCKS as _MUTATION_COMMANDS
 
-log = logging.getLogger("fusion360_mcp.connection")
+log = logging.getLogger("autodesk_fusion_mcp.connection")
 
 
 def default_host() -> str:
@@ -86,8 +86,8 @@ class FusionError(RuntimeError):
         self.traceback = traceback
 
 
-class Fusion360Connection:
-    """Persistent TCP connection to the Fusion 360 add-in socket server."""
+class FusionConnection:
+    """Persistent TCP connection to the Fusion add-in socket server."""
 
     def __init__(self, host: str = _DEFAULT_HOST, port: int = _DEFAULT_PORT):
         self.host = host
@@ -106,7 +106,7 @@ class Fusion360Connection:
             s.settimeout(_PING_TIMEOUT)
             s.connect((self.host, self.port))
             self._sock = s
-            log.info("Connected to Fusion 360 at %s:%s", self.host, self.port)
+            log.info("Connected to Fusion at %s:%s", self.host, self.port)
             return True
         except Exception as exc:
             log.error("Failed to connect: %s", exc)
@@ -183,7 +183,7 @@ class Fusion360Connection:
         """
         if not self._sock and not self.connect():
             raise ConnectionError(
-                "Not connected to Fusion 360.  Make sure the add-in is running."
+                "Not connected to Fusion.  Make sure the add-in is running."
             )
 
         payload = (
@@ -230,7 +230,7 @@ class Fusion360Connection:
                     return self.send_command(
                         command_type, params, retries=retries - 1, timeout=timeout
                     )
-            raise ConnectionError(f"Lost connection to Fusion 360: {exc}") from exc
+            raise ConnectionError(f"Lost connection to Fusion: {exc}") from exc
 
         if response.get("status") == "error":
             message = response.get("message", "Unknown error")
@@ -253,18 +253,26 @@ class Fusion360Connection:
         """Read newline-delimited JSON from the socket."""
         sock = self._sock
         if sock is None:
-            raise ConnectionError("Connection closed by Fusion 360")
+            raise ConnectionError("Connection closed by Fusion")
         buf = b""
         while True:
             chunk = sock.recv(_RECV_BUF)
             if not chunk:
-                raise ConnectionError("Connection closed by Fusion 360")
+                raise ConnectionError("Connection closed by Fusion")
             buf += chunk
 
             # Look for a complete newline-terminated message
             if b"\n" in buf:
                 line, _rest = buf.split(b"\n", 1)
-                return json.loads(line)
+                try:
+                    return json.loads(line)
+                except json.JSONDecodeError as exc:
+                    # A complete line that will not parse is the add-in's protocol
+                    # failing, not the caller's input: typed, so it reaches the wire as
+                    # a kind with hints instead of a bare decode error.
+                    raise FusionError(
+                        f"Fusion sent a complete line that is not JSON: {exc}"
+                    ) from exc
 
             # Fallback: try to parse the whole buffer as JSON
             try:
@@ -277,12 +285,12 @@ class Fusion360Connection:
 # Module-level singleton
 # ---------------------------------------------------------------------------
 
-_connection: Fusion360Connection | None = None
+_connection: FusionConnection | None = None
 
 
 def get_connection(
     *, host: str = _DEFAULT_HOST, port: int = _DEFAULT_PORT
-) -> Fusion360Connection:
+) -> FusionConnection:
     """Return (and lazily create) a shared connection.
 
     If the cached connection targets a different host/port than
@@ -302,7 +310,7 @@ def get_connection(
         )
         reset_connection()
     if _connection is None:
-        _connection = Fusion360Connection(host, port)
+        _connection = FusionConnection(host, port)
         _connection.connect()
     return _connection
 

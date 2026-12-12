@@ -1,5 +1,5 @@
 """
-Fusion360MCP Add-in (v2)
+AutodeskFusionMCP Add-in (v2)
 
 Registers a CustomEvent so all Fusion API calls run on the main thread.
 A TCP socket server (daemon thread) accepts JSON commands and dispatches
@@ -34,7 +34,7 @@ def run(context) -> None:
         from .server import LOG_PATH, configure, fusion_api, get_logger
         from .server.command_handler import CommandHandler
         from .server.event_bridge import EventBridge
-        from .server.socket_server import Fusion360MCPServer
+        from .server.socket_server import AutodeskFusionMCPServer
 
         configure()
         _app = fusion_api.core.Application.get()
@@ -62,11 +62,14 @@ def run(context) -> None:
 
         _handler = CommandHandler()
         _bridge = EventBridge(_app, _handler)
-        _server = Fusion360MCPServer(_bridge, host=host, port=port)
+        _server = AutodeskFusionMCPServer(_bridge, host=host, port=port)
         _server.start()
 
         _log.info(
-            "Fusion360MCP loaded - server on %s:%s  (log: %s)", host, port, LOG_PATH
+            "AutodeskFusionMCP loaded - server on %s:%s  (log: %s)",
+            host,
+            port,
+            LOG_PATH,
         )
         if host not in ("localhost", "127.0.0.1"):
             _log.warning(
@@ -78,8 +81,8 @@ def run(context) -> None:
     except Exception:
         msg = traceback.format_exc()
         if _ui:
-            _ui.messageBox(f"Fusion360MCP failed to start:\n{msg}")
-        print(f"Fusion360MCP startup error:\n{msg}")
+            _ui.messageBox(f"AutodeskFusionMCP failed to start:\n{msg}")
+        print(f"AutodeskFusionMCP startup error:\n{msg}")
 
 
 def stop(context) -> None:
@@ -94,7 +97,7 @@ def stop(context) -> None:
         traceback.print_exc()
 
     if _log:
-        _log.info("Fusion360MCP stopped")
+        _log.info("AutodeskFusionMCP stopped")
 
     _server = None
     _bridge = None

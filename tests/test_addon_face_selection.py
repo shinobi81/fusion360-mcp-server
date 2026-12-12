@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import pytest
 
-from fusion360_mcp.hints import classify
-from fusion360_mcp.mock import mock_command
+from autodesk_fusion_mcp.hints import classify
+from autodesk_fusion_mcp.mock import mock_command
 from tests.fakes.bodies import FakeBody, FakeBoundingBox, FakeFace
 from tests.fakes.collection import FakeCollection
 from tests.fakes.design import FakeDesign

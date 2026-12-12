@@ -3,7 +3,7 @@
 import jsonschema.exceptions
 import pytest
 
-from fusion360_mcp import server, tools
+from autodesk_fusion_mcp import server, tools
 
 CASES = [
     # (tool, params, expected fragment of error_message)

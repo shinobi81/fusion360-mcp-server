@@ -27,8 +27,8 @@ def _load_checker():
 CHECK = _load_checker()
 
 TRACKED = {
-    "Fusion360MCP.manifest": b'{"version": "0.7.3"}',
-    "Fusion360MCP.py": b"import os\n",
+    "AutodeskFusionMCP.manifest": b'{"version": "0.7.3"}',
+    "AutodeskFusionMCP.py": b"import os\n",
     "server/__init__.py": b"",
     "server/hints.py": b"X = 1\n",
 }
@@ -87,7 +87,7 @@ def test_a_tracked_nested_manifest_is_a_finding():
 def _wheel(path: Path, entries: dict[str, bytes]) -> Path:
     with zipfile.ZipFile(path, "w") as zf:
         for name, data in entries.items():
-            zf.writestr(f"fusion360_mcp/addon/{name}", data)
+            zf.writestr(f"autodesk_fusion_mcp/addon/{name}", data)
     return path
 
 
@@ -326,8 +326,8 @@ def test_the_repository_tracks_twenty_two_add_on_files():
     tracked = CHECK.tracked_add_on(REPO_ROOT)
 
     assert set(tracked) == {
-        "Fusion360MCP.manifest",
-        "Fusion360MCP.py",
+        "AutodeskFusionMCP.manifest",
+        "AutodeskFusionMCP.py",
         "server/__init__.py",
         "server/cam_tool.py",
         "server/command_handler.py",

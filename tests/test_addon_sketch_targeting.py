@@ -17,8 +17,8 @@ from __future__ import annotations
 import pytest
 
 from addon.server import hints as addon_hints
-from fusion360_mcp.hints import classify
-from fusion360_mcp.mock import mock_command
+from autodesk_fusion_mcp.hints import classify
+from autodesk_fusion_mcp.mock import mock_command
 from tests.fakes.design import FakeDesign
 from tests.fakes.sketch import FakeSketch
 

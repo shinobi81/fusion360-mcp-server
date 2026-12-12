@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import pytest
 
-from fusion360_mcp.hints import classify
+from autodesk_fusion_mcp.hints import classify
 from tests.fakes.design import FakeDesign
 from tests.fakes.sketch import FakePoint3D, FakeSketch, xy_sketch_at, yz_sketch
 

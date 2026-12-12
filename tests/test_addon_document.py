@@ -31,7 +31,7 @@ import pytest
 
 from addon.server import fusion_api
 from addon.server import hints as addon_hints
-from fusion360_mcp import mock
+from autodesk_fusion_mcp import mock
 from tests.fakes.app import FakeApplication
 from tests.fakes.design import FakeDesign
 from tests.fakes.document import FakeDocument, FakeDocuments, FakeProduct

@@ -98,7 +98,7 @@ def test_no_manufacture_workspace_is_workspace_unavailable(handler_module):
 
     assert raised.value.error_kind == "WORKSPACE_UNAVAILABLE"
     assert str(raised.value) == (
-        "No CAM workspace found. Open the Manufacturing workspace in Fusion 360 "
+        "No CAM workspace found. Open the Manufacturing workspace in Fusion "
         "at least once to initialise it."
     )
     assert raised.value.hints == ("Open the Manufacturing workspace once, then retry.",)
@@ -1461,7 +1461,7 @@ def test_a_missing_tool_number_is_answered_before_a_missing_body(handler_module)
             "Setup1", "pocket2d", body_name="Nope", face_indices=[0], tool_number=3
         )
 
-    from fusion360_mcp.mock import mock_command
+    from autodesk_fusion_mcp.mock import mock_command
 
     refused = mock_command(
         "cam_create_operation",
@@ -1503,7 +1503,7 @@ def test_a_parameter_fault_outranks_the_library_check_on_both_sides(
     with pytest.raises(addon_hints.Refusal) as raised:
         handler.cam_create_operation(**params)
 
-    from fusion360_mcp.mock import mock_command
+    from autodesk_fusion_mcp.mock import mock_command
 
     refused = mock_command("cam_create_operation", params)
 
@@ -1527,7 +1527,7 @@ def test_an_empty_document_library_says_it_is_empty(handler_module):
 
 def _mock_document_library():
     """The numbers mock's fake document holds, so this test cannot drift from it."""
-    from fusion360_mcp.mock import DOCUMENT_TOOL_LIBRARY
+    from autodesk_fusion_mcp.mock import DOCUMENT_TOOL_LIBRARY
 
     return DOCUMENT_TOOL_LIBRARY
 
@@ -1542,7 +1542,7 @@ def test_mock_and_the_handler_refuse_a_missing_tool_number_alike(handler_module)
     with pytest.raises(addon_hints.Refusal) as raised:
         handler.cam_create_operation("Setup1", "pocket2d", tool_number=3)
 
-    from fusion360_mcp.mock import mock_command
+    from autodesk_fusion_mcp.mock import mock_command
 
     refused = mock_command(
         "cam_create_operation",
@@ -1985,7 +1985,7 @@ def test_an_operation_type_reaches_its_own_enum_member(
 
 
 def _mock_cam(name: str, params: dict):
-    from fusion360_mcp.mock import mock_command
+    from autodesk_fusion_mcp.mock import mock_command
 
     result = mock_command(name, params)
     assert result["ok"] is True, result

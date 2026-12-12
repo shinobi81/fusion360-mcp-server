@@ -1,7 +1,7 @@
 """
-Fusion360 MCP Server — stdio transport.
+Autodesk Fusion MCP Server — stdio transport.
 
-Bridges MCP clients ↔ Fusion 360 add-in via TCP socket on 127.0.0.1.
+Bridges MCP clients ↔ Fusion add-in via TCP socket on 127.0.0.1.
 Supports ``--mode mock`` for testing without Fusion running.
 """
 
@@ -36,7 +36,7 @@ from .tools import get_tool_by_name, get_tool_list
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
-log = logging.getLogger("fusion360_mcp.server")
+log = logging.getLogger("autodesk_fusion_mcp.server")
 
 
 def _gate_message(err: jsonschema.exceptions.ValidationError) -> str:
@@ -185,7 +185,7 @@ def _send(
         except Exception as exc:
             # The one route that never touches Fusion, and so the one place a raise
             # must not reach `call_tool`'s generic handler: that answers "make sure
-            # Fusion 360 is running" and resets a connection this path never opened.
+            # Fusion is running" and resets a connection this path never opened.
             # The traceback is the one the hint tells the human to report, and a bare
             # exception carries no text, so its type name stands in for one.
             return {
@@ -371,23 +371,23 @@ def _format_result(
 # without being renderable.  Both live here rather than in a handler because two
 # registrations read the same table.
 _RESOURCES = {
-    "fusion360://design": ("get_scene_info", None),
-    "fusion360://parameters": ("get_parameters", None),
+    "autodesk-fusion-mcp://design": ("get_scene_info", None),
+    "autodesk-fusion-mcp://parameters": ("get_parameters", None),
 }
 _RESOURCE_TEMPLATES = {
-    re.compile(r"^fusion360://body/(.+)$"): (
+    re.compile(r"^autodesk-fusion-mcp://body/(.+)$"): (
         "get_object_info",
         types.ResourceTemplate(
-            uriTemplate="fusion360://body/{name}",
+            uriTemplate="autodesk-fusion-mcp://body/{name}",
             name="Body Info",
             description="Detailed info about a named body",
             mimeType="application/json",
         ),
     ),
-    re.compile(r"^fusion360://component/(.+)$"): (
+    re.compile(r"^autodesk-fusion-mcp://component/(.+)$"): (
         "get_object_info",
         types.ResourceTemplate(
-            uriTemplate="fusion360://component/{name}",
+            uriTemplate="autodesk-fusion-mcp://component/{name}",
             name="Component Info",
             description="Info about a named component",
             mimeType="application/json",
@@ -429,8 +429,8 @@ def _register_tools(app: Server, mode: str, host: str, port: int) -> None:
                 types.TextContent(
                     type="text",
                     text=f"Error ({name}): {exc}\n\n"
-                    "Make sure Fusion 360 is running and the "
-                    "Fusion360MCP add-in is started.",
+                    "Make sure Fusion is running and the "
+                    "AutodeskFusionMCP add-in is started.",
                 )
             ]
             return types.CallToolResult(
@@ -448,22 +448,22 @@ def _register_resources(app: Server, mode: str, host: str, port: int) -> None:
     async def list_resources() -> list[types.Resource]:
         return [
             types.Resource(
-                uri=AnyUrl("fusion360://status"),
+                uri=AnyUrl("autodesk-fusion-mcp://status"),
                 name="Connection Status",
                 description=(
-                    "Check whether Fusion 360's socket is reachable (answered by the "
+                    "Check whether Fusion's socket is reachable (answered by the "
                     "add-in's socket thread). Use the health tool for the main thread."
                 ),
                 mimeType="application/json",
             ),
             types.Resource(
-                uri=AnyUrl("fusion360://design"),
+                uri=AnyUrl("autodesk-fusion-mcp://design"),
                 name="Design Tree",
                 description="Full design tree: bodies, sketches, features, components",
                 mimeType="application/json",
             ),
             types.Resource(
-                uri=AnyUrl("fusion360://parameters"),
+                uri=AnyUrl("autodesk-fusion-mcp://parameters"),
                 name="User Parameters",
                 description="All user-defined parameters in the design",
                 mimeType="application/json",
@@ -490,7 +490,7 @@ def _register_resources(app: Server, mode: str, host: str, port: int) -> None:
     @app.read_resource()
     async def read_resource(uri: AnyUrl) -> str:
         uri_str = str(uri)
-        if uri_str == "fusion360://status":
+        if uri_str == "autodesk-fusion-mcp://status":
             result, error = _read("ping")
             payload = (
                 {"connected": False, "error": error}
@@ -544,7 +544,7 @@ def _dimensions(what: str) -> list[types.PromptArgument]:
 
 def _render_box(args: dict) -> str:
     return (
-        "Create a parametric box in Fusion 360:\n"
+        "Create a parametric box in Fusion:\n"
         + "1. create_sketch on xy plane\n"
         + f"2. draw_rectangle width={args.get('width', '5')} "
         + f"height={args.get('length', '10')}\n"
@@ -586,7 +586,7 @@ _PROMPTS = {
     "create-box": (
         _prompt(
             "create-box",
-            "Guide for creating a parametric box in Fusion 360",
+            "Guide for creating a parametric box in Fusion",
             *_dimensions("Box"),
         ),
         _render_box,
@@ -594,7 +594,7 @@ _PROMPTS = {
     "model-threaded-bolt": (
         _prompt(
             "model-threaded-bolt",
-            "Step-by-step guide for modeling a threaded bolt in Fusion 360",
+            "Step-by-step guide for modeling a threaded bolt in Fusion",
             types.PromptArgument(
                 name="designation",
                 description="Thread designation (e.g. M10x1.5)",
@@ -652,7 +652,7 @@ def build_server(mode: str, host: str, port: int) -> Server:
     ``mode``/``host``/``port`` are forwarded to :func:`_send`.
     """
 
-    app = Server("fusion360-mcp-server")
+    app = Server("autodesk-fusion-mcp")
     _register_tools(app, mode, host, port)
     _register_resources(app, mode, host, port)
     _register_templates(app)
@@ -672,7 +672,7 @@ def build_server(mode: str, host: str, port: int) -> Server:
     type=str,
     default=default_host,
     help=(
-        "Host where the Fusion 360 add-in listens (env: FUSION_MCP_HOST). "
+        "Host where the Fusion add-in listens (env: FUSION_MCP_HOST). "
         "Use the Windows LAN IP when the MCP server runs on a different machine."
     ),
 )
@@ -680,7 +680,7 @@ def build_server(mode: str, host: str, port: int) -> Server:
     "--port",
     type=int,
     default=default_port,
-    help="TCP port the Fusion 360 add-in listens on (env: FUSION_MCP_PORT)",
+    help="TCP port the Fusion add-in listens on (env: FUSION_MCP_PORT)",
 )
 @click.option(
     "--install-addon",
@@ -702,7 +702,7 @@ def main(
     host: str,
     port: int,
 ) -> int:
-    """Fusion360 MCP Server — connects MCP clients to Fusion 360."""
+    """Autodesk Fusion MCP Server — connects MCP clients to Fusion."""
     # Refused rather than ignored: a server that starts after discarding the path looks
     # like an install that happened somewhere else.
     if addin_dir is not None and not install_addon:

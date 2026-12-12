@@ -3,8 +3,8 @@
 import pytest
 
 from addon.server.cam_tool import build_tool_json
-from fusion360_mcp.mock import _DISPATCH, mock_command
-from fusion360_mcp.tools import TOOLS
+from autodesk_fusion_mcp.mock import _DISPATCH, mock_command
+from autodesk_fusion_mcp.tools import TOOLS
 
 
 class TestMockDispatchCoverage:

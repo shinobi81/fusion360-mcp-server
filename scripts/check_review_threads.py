@@ -12,7 +12,7 @@ CodeQL findings because the check was never looked at.
 So this script is the gate that survives the bypass. Run it before merging:
 
     python scripts/check_review_threads.py 19
-    python scripts/check_review_threads.py --repo shinobi81/fusion360-mcp-server 20
+    python scripts/check_review_threads.py --repo shinobi81/autodesk-fusion-mcp 20
 
 Exit codes: 0 = no unresolved threads, 1 = unresolved threads found, 2 = the
 question could not be answered (API error, bad args). A failure to *check* is a

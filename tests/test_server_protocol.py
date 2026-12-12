@@ -24,9 +24,9 @@ import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 from pydantic import AnyUrl
 
-from fusion360_mcp import server as server_module
-from fusion360_mcp.connection import reset_connection
-from fusion360_mcp.tools import TOOLS
+from autodesk_fusion_mcp import server as server_module
+from autodesk_fusion_mcp.connection import reset_connection
+from autodesk_fusion_mcp.tools import TOOLS
 
 HOST = "127.0.0.1"
 
@@ -202,16 +202,16 @@ class TestResources:
 
         uris = {str(resource.uri) for resource in drive("mock", check)}
         assert uris == {
-            "fusion360://status",
-            "fusion360://design",
-            "fusion360://parameters",
+            "autodesk-fusion-mcp://status",
+            "autodesk-fusion-mcp://design",
+            "autodesk-fusion-mcp://parameters",
         }
 
     @pytest.mark.parametrize(
         ("uri", "key"),
         [
-            ("fusion360://design", "design_name"),
-            ("fusion360://parameters", "parameters"),
+            ("autodesk-fusion-mcp://design", "design_name"),
+            ("autodesk-fusion-mcp://parameters", "parameters"),
         ],
     )
     def test_reads_each_data_resource(self, uri: str, key: str):
@@ -223,7 +223,7 @@ class TestResources:
 
     def test_status_reports_a_live_addin(self):
         async def check(session):
-            return await session.read_resource(AnyUrl("fusion360://status"))
+            return await session.read_resource(AnyUrl("autodesk-fusion-mcp://status"))
 
         payload = json.loads(drive("mock", check).contents[0].text)
         assert payload["connected"] is True
@@ -235,21 +235,23 @@ class TestResources:
 
         templates = {template.uriTemplate for template in drive("mock", check)}
         assert templates == {
-            "fusion360://body/{name}",
-            "fusion360://component/{name}",
+            "autodesk-fusion-mcp://body/{name}",
+            "autodesk-fusion-mcp://component/{name}",
         }
 
     @pytest.mark.parametrize("kind", ["body", "component"])
     def test_reads_a_template_uri(self, kind: str):
         async def check(session):
-            return await session.read_resource(AnyUrl(f"fusion360://{kind}/Shaft"))
+            return await session.read_resource(
+                AnyUrl(f"autodesk-fusion-mcp://{kind}/Shaft")
+            )
 
         payload = json.loads(drive("mock", check).contents[0].text)
         assert payload["name"] == "Shaft"
 
     def test_an_unknown_resource_is_an_error(self):
         async def check(session):
-            return await session.read_resource(AnyUrl("fusion360://nope"))
+            return await session.read_resource(AnyUrl("autodesk-fusion-mcp://nope"))
 
         # anyio re-raises inside its task group, so the failure arrives wrapped;
         # error_text() flattens it.  pytest.raises(Exception) holds on every
@@ -337,13 +339,15 @@ class TestSocketFailures:
         assert result.isError is True
         # The reply body, not a refused connection: the socket was used.
         assert "Expecting value" in text
-        assert "Fusion 360" in text
+        assert "Fusion" in text
 
     def test_status_resource_reports_a_disconnected_addin(self):
         with FakeAddIn(b"corrupt\n") as addin:
 
             async def check(session):
-                return await session.read_resource(AnyUrl("fusion360://status"))
+                return await session.read_resource(
+                    AnyUrl("autodesk-fusion-mcp://status")
+                )
 
             reply = drive("socket", check, port=addin.port)
             payload = json.loads(reply.contents[0].text)
@@ -353,7 +357,7 @@ class TestSocketFailures:
 
     @pytest.mark.parametrize(
         "uri",
-        ["fusion360://design", "fusion360://parameters"],
+        ["autodesk-fusion-mcp://design", "autodesk-fusion-mcp://parameters"],
     )
     def test_data_resources_degrade_to_a_json_error(self, uri: str):
         with FakeAddIn(b"corrupt\n") as addin:
@@ -371,7 +375,9 @@ class TestSocketFailures:
         with FakeAddIn(b"corrupt\n") as addin:
 
             async def check(session):
-                return await session.read_resource(AnyUrl(f"fusion360://{kind}/Shaft"))
+                return await session.read_resource(
+                    AnyUrl(f"autodesk-fusion-mcp://{kind}/Shaft")
+                )
 
             reply = drive("socket", check, port=addin.port)
             payload = json.loads(reply.contents[0].text)

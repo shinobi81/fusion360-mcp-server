@@ -13,8 +13,8 @@ mock mode both call it, so one call is judged one way in both.
 
 This file is canonical — the add-in is installed into Fusion's AddIns folder and
 cannot import from the MCP server package, so
-``src/fusion360_mcp/_mutation_commands.py`` imports this file by path (see
-``src/fusion360_mcp/_canonical.py``) instead of copying it.
+``src/autodesk_fusion_mcp/_mutation_commands.py`` imports this file by path (see
+``src/autodesk_fusion_mcp/_canonical.py``) instead of copying it.
 """
 
 from __future__ import annotations

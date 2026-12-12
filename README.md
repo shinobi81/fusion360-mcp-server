@@ -1,29 +1,35 @@
-# Fusion360 MCP Server
+# Autodesk Fusion MCP Server
 
-[![CI](https://github.com/shinobi81/fusion360-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/shinobi81/fusion360-mcp-server/actions/workflows/ci.yml)
+[![CI](https://github.com/shinobi81/autodesk-fusion-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/shinobi81/autodesk-fusion-mcp/actions/workflows/ci.yml)
 [![Licence: AGPL-3.0-or-later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/protocol-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
 
-An MCP server that lets AI coding agents drive **Autodesk Fusion 360**: create sketches
-and features, assemble components, run CAM setups, measure, export, and look at the
-result. 104 tools over the [Model Context Protocol](https://modelcontextprotocol.io), with
-failures returned as structured data instead of exceptions.
+An MCP server that lets AI coding agents drive **Autodesk Fusion** (formerly Fusion 360):
+create sketches and features, assemble components, run CAM setups, measure, export, and
+look at the result. 104 tools over the [Model Context Protocol](https://modelcontextprotocol.io),
+with failures returned as structured data instead of exceptions.
 
-> **Beta.** Pre-1.0: tool behaviour can change between tags. Install a tag, not PyPI — the
-> published 0.1.0 pins `mcp>=1.0` with no upper bound and breaks under mcp 2.x.
+> **Beta.** Pre-1.0: tool behaviour can change between tags. Install a tag, not PyPI —
+> the package that used to carry this project's name there is the *upstream* project's
+> 0.1.0, which pins `mcp>=1.0` with no upper bound and breaks under mcp 2.x.
+>
+> **Upgrading from a release before 0.16.0?** The add-in's folder **and** its id
+> changed with this rename, so Fusion loads the new one as a separate add-in. Delete
+> the old add-in's folder (`Fusion360MCP`) <!-- keep: former name --> from Fusion's
+> AddIns directory and its entry in the Add-Ins list, then re-run step 1 below.
 
 ## Quick start
 
 ```bash
 # 1. Copy the add-in into Fusion's AddIns folder — from the release, no clone
-uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0' fusion360-mcp-server --install-addon
+uvx --from 'git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0' autodesk-fusion-mcp --install-addon
 
-# 2. In Fusion: Shift+S → Add-Ins → Fusion360MCP → Run
+# 2. In Fusion: Shift+S → Add-Ins → AutodeskFusionMCP → Run
 #    The TEXT COMMANDS window should show: [MCP] Server listening on 127.0.0.1:9876
 
 # 3. Point your MCP client at this server (stdio)
-claude mcp add fusion360 -- uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0' fusion360-mcp-server --mode socket
+claude mcp add autodesk-fusion-mcp -- uvx --from 'git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0' autodesk-fusion-mcp --mode socket
 ```
 
 Then call `health` — `{"ok": true, "app_version": "2706.1.17", …}` means the add-in is
@@ -31,7 +37,7 @@ running, and it names the document and how many commands are queued. `ping` is t
 liveness check; `health` is the one to paste into a bug report.
 
 Requirements: Python 3.14+ ([uv](https://docs.astral.sh/uv/) installs it for you),
-Autodesk Fusion 360, and any MCP client (Claude Code, Codex, Cursor, VS Code, …).
+Autodesk Fusion, and any MCP client (Claude Code, Codex, Cursor, VS Code, …).
 
 ## What it can do
 
@@ -82,14 +88,14 @@ thread finishes. That is why one operation per tool call is a rule, not a prefer
 
 Step 1 of the Quick start copies the add-in out of the release's wheel into Fusion's
 AddIns folder; pass `--addin-dir PATH` to install it somewhere else. Start it with
-**Shift+S → Add-Ins → Fusion360MCP → Run**. Set it to run at startup so the port is there
-when your client connects.
+**Shift+S → Add-Ins → AutodeskFusionMCP → Run**. Set it to run at startup so the port
+is there when your client connects.
 
 **Run step 1 from the tag you point your client at.** The add-in and the server are a
 pair: `--install-addon` copies the add-in out of that same wheel, so two different tags
 leave two halves that nothing checks against each other, and the symptom of a mismatch is
 a refusal that reads like a bug. Each release publishes the wheel, the sdist, an
-[SBOM](https://github.com/shinobi81/fusion360-mcp-server/releases) and a sigstore
+[SBOM](https://github.com/shinobi81/autodesk-fusion-mcp/releases) and a sigstore
 test-build-provenance attestation for exactly this reason.
 
 **Working on the add-in.** From a clone, `./scripts/install-addon.sh` symlinks `addon/`
@@ -100,10 +106,10 @@ only to put the development link back. To copy by hand instead of linking:
 
 ```bash
 # macOS
-cp -r addon ~/Library/Application\ Support/Autodesk/Autodesk\ Fusion\ 360/API/AddIns/Fusion360MCP
+cp -r addon ~/Library/Application\ Support/Autodesk/Autodesk\ Fusion\ 360/API/AddIns/AutodeskFusionMCP
 
 # Windows (PowerShell)
-Copy-Item -Recurse addon "$env:APPDATA\Autodesk\Autodesk Fusion 360\API\AddIns\Fusion360MCP"
+Copy-Item -Recurse addon "$env:APPDATA\Autodesk\Autodesk Fusion\API\AddIns\AutodeskFusionMCP"
 ```
 
 ### Your MCP client
@@ -111,15 +117,15 @@ Copy-Item -Recurse addon "$env:APPDATA\Autodesk\Autodesk Fusion 360\API\AddIns\F
 The server speaks stdio, so any client can launch it:
 
 ```bash
-uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0' \
-  fusion360-mcp-server --mode socket
+uvx --from 'git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0' \
+  autodesk-fusion-mcp --mode socket
 ```
 
 <details>
 <summary><strong>Claude Code</strong></summary>
 
 ```bash
-claude mcp add fusion360 -- uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0' fusion360-mcp-server --mode socket
+claude mcp add autodesk-fusion-mcp -- uvx --from 'git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0' autodesk-fusion-mcp --mode socket
 ```
 
 </details>
@@ -130,12 +136,12 @@ claude mcp add fusion360 -- uvx --from 'git+https://github.com/shinobi81/fusion3
 ```json
 {
   "mcpServers": {
-    "fusion360": {
+    "autodesk-fusion-mcp": {
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0",
-        "fusion360-mcp-server",
+        "git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0",
+        "autodesk-fusion-mcp",
         "--mode",
         "socket"
       ]
@@ -152,13 +158,13 @@ claude mcp add fusion360 -- uvx --from 'git+https://github.com/shinobi81/fusion3
 ```json
 {
   "servers": {
-    "fusion360": {
+    "autodesk-fusion-mcp": {
       "type": "stdio",
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/shinobi81/fusion360-mcp-server@v0.15.0",
-        "fusion360-mcp-server",
+        "git+https://github.com/shinobi81/autodesk-fusion-mcp@v0.15.0",
+        "autodesk-fusion-mcp",
         "--mode",
         "socket"
       ]
@@ -182,7 +188,7 @@ config).
 ### Uninstall
 
 Remove the client entry, stop the add-in (Shift+S → Add-Ins → Stop), and delete the
-`Fusion360MCP` folder from Fusion's AddIns directory.
+`AutodeskFusionMCP` folder from Fusion's AddIns directory.
 
 ## Behaviour you should know
 
@@ -202,7 +208,7 @@ Remove the client entry, stop the add-in (Shift+S → Add-Ins → Stop), and del
 - **Sketch draw tools ignore `z`.** Sketch curves live in the sketch plane; a `z` you pass
   is dropped and reported as `ignored_z`. Move the plane instead:
   `create_sketch(z_offset=...)`.
-- **Logs** go to `~/fusion360mcp.log`.
+- **Logs** go to `~/autodeskfusionmcp.log`.
 
 ## MCP features
 
@@ -210,8 +216,9 @@ Remove the client entry, stop the add-in (Shift+S → Add-Ins → Stop), and del
 the [MCP Tools spec](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 these are untrusted hints unless you trust the server — a read-only hint is not proof a
 call is safe.
-- **Resources:** `fusion360://status`, `fusion360://design`, `fusion360://parameters`, plus
-  templates `fusion360://body/{name}` and `fusion360://component/{name}`.
+- **Resources:** `autodesk-fusion-mcp://status`, `autodesk-fusion-mcp://design`,
+  `autodesk-fusion-mcp://parameters`, plus templates `autodesk-fusion-mcp://body/{name}`
+  and `autodesk-fusion-mcp://component/{name}`.
 - **Prompts:** `create-box`, `model-threaded-bolt`, `sheet-metal-enclosure`.
 - **Structured errors:** `ok: false` with a stable `error_kind` (e.g. `BODY_NOT_FOUND`,
   `PROFILE_NOT_CLOSED`, `NOT_ENTITLED`, `TIMEOUT`), `hints`, and a traceback.
@@ -225,7 +232,7 @@ call is safe.
 | Every call times out | Fusion's main thread is blocked — a modal dialog, or a long computation. |
 | `create_sketch` geometry is offset | You passed `z` to a draw tool; it is ignored. Use `create_sketch(z_offset=…)`. |
 | `NOT_ENTITLED` on `auto_constrain` | Fusion refuses that API for your account. Retrying will not help. |
-| `os error 32` during `uv sync` | A running MCP server holds `.venv/Scripts/fusion360-mcp-server.exe`. Stop it first. |
+| `os error 32` during `uv sync` | A running MCP server holds `.venv/Scripts/autodesk-fusion-mcp.exe`. Stop it first. |
 | Direct push to `main` refused | Working as intended — this repo requires a reviewed PR. |
 
 ## Development
@@ -250,7 +257,7 @@ Deeper notes: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (the main-thread 
 the error envelope, and the semantics that are easy to get wrong),
 **[docs/TESTING.md](docs/TESTING.md)** (how the suite and the fuzz targets run, what they
 deliberately cannot run) and the
-**[issue tracker](https://github.com/shinobi81/fusion360-mcp-server/issues)** (what is
+**[issue tracker](https://github.com/shinobi81/autodesk-fusion-mcp/issues)** (what is
 still open, and why it is not here yet).
 
 ## This repo
@@ -260,7 +267,7 @@ A maintained continuation of
 Upstream has had no merges since 2026-10-06 and the joint fixes are still waiting there
 as [PR #35](https://github.com/faust-machines/fusion360-mcp-server/pull/35). Bugs and
 questions belong in this repo's
-[issue tracker](https://github.com/shinobi81/fusion360-mcp-server/issues); security
+[issue tracker](https://github.com/shinobi81/autodesk-fusion-mcp/issues); security
 reports go through [SECURITY.md](SECURITY.md).
 
 If you are an AI coding agent, read [AGENTS.md](AGENTS.md) — commands, conventions and
@@ -272,11 +279,11 @@ pin.
 
 Inspired by [BlenderMCP](https://github.com/ahujasid/blender-mcp) — the socket bridge
 architecture originated there — and by the wider Fusion MCP ecosystem:
-[ArchimedesCrypto](https://github.com/ArchimedesCrypto/fusion360-mcp-server),
+[ArchimedesCrypto](https://github.com/ArchimedesCrypto/autodesk-fusion-mcp),
 [Joe-Spencer](https://github.com/Joe-Spencer/fusion-mcp-server),
 [JustusBraitinger](https://github.com/JustusBraitinger/FusionMCP),
 [zkbkb](https://github.com/zkbkb/fusion-mcp),
-[mycelia1](https://github.com/mycelia1/fusion360-mcp-server),
+[mycelia1](https://github.com/mycelia1/autodesk-fusion-mcp),
 [sockcymbal](https://github.com/sockcymbal/autodesk-fusion-mcp-python).
 
 ## Licence

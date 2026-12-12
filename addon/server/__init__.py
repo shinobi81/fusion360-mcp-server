@@ -1,4 +1,4 @@
-"""Fusion360MCP Server Package — v2 (CustomEvent bridge architecture)"""
+"""AutodeskFusionMCP Server Package — v2 (CustomEvent bridge architecture)"""
 
 import functools
 import logging
@@ -6,7 +6,7 @@ import os
 import sys
 from logging.handlers import RotatingFileHandler
 
-LOG_PATH = os.path.join(os.path.expanduser("~"), "fusion360mcp.log")
+LOG_PATH = os.path.join(os.path.expanduser("~"), "autodeskfusionmcp.log")
 
 @functools.cache
 def configure() -> None:
@@ -23,7 +23,7 @@ def configure() -> None:
     result without running the body, so a second ``run()`` cannot attach a second file
     handler and double every log line.  Tests clear the cache rather than patch a flag.
     """
-    logger = logging.getLogger("fusion360mcp")
+    logger = logging.getLogger("autodeskfusionmcp")
     logger.setLevel(logging.DEBUG)
 
     # File handler — rotates at 2 MB, keeps 3 backups
@@ -47,9 +47,9 @@ def configure() -> None:
 
 
 def get_logger(name: str | None = None) -> logging.Logger:
-    """Return a child logger.  ``get_logger("bridge")`` → ``fusion360mcp.bridge``.
+    """Return a child logger.  ``get_logger("bridge")`` → ``autodeskfusionmcp.bridge``.
 
     Pure: the handlers come from :func:`configure`, so this is safe to call at import.
     """
-    logger = logging.getLogger("fusion360mcp")
+    logger = logging.getLogger("autodeskfusionmcp")
     return logger.getChild(name) if name else logger

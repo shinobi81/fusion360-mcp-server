@@ -18,7 +18,7 @@ import socket
 import threading
 from contextlib import suppress
 
-from addon.server.socket_server import Fusion360MCPServer
+from addon.server.socket_server import AutodeskFusionMCPServer
 
 from ._bridge import RecordingBridge
 
@@ -89,7 +89,7 @@ def check(data: bytes) -> None:
         return
 
     bridge = RecordingBridge()
-    server = Fusion360MCPServer(bridge)
+    server = AutodeskFusionMCPServer(bridge)
     # _handle_client loops on this flag, but the peer closing its write side is
     # what actually ends the loop; nothing runs at all while it is False.
     server._running = True

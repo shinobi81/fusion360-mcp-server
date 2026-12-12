@@ -35,7 +35,7 @@ import ast
 import sys
 from pathlib import Path
 
-from fusion360_mcp.connection import Fusion360Connection, FusionError
+from autodesk_fusion_mcp.connection import FusionConnection, FusionError
 
 SERVER = Path(__file__).resolve().parent.parent / "addon" / "server"
 HANDLER = SERVER / "command_handler.py"
@@ -129,7 +129,7 @@ def compare(declared: set[str], loaded: set[str]) -> tuple[set[str], set[str]]:
     return declared - loaded, loaded - declared
 
 
-def loaded_class(connection: Fusion360Connection) -> dict:
+def loaded_class(connection: FusionConnection) -> dict:
     """Ask the add-in which file it loaded and which methods its class has."""
     # ``cls.__mro__`` with ``vars``, not ``dir(cls)`` alone: a method inherited from a
     # base or a mixin has to count, and taking ``vars`` per class is what keeps the
@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=None, help="add-in port")
     args = parser.parse_args(argv)
 
-    connection = Fusion360Connection(
+    connection = FusionConnection(
         **{
             key: value
             for key, value in (("host", args.host), ("port", args.port))
@@ -198,7 +198,9 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     if not connection.connect():
-        print("not connected: is the Fusion360MCP add-in running?", file=sys.stderr)
+        print(
+            "not connected: is the AutodeskFusionMCP add-in running?", file=sys.stderr
+        )
         return 1
 
     try:

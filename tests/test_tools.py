@@ -2,8 +2,8 @@
 
 import inspect
 
-from fusion360_mcp import tools
-from fusion360_mcp.tools import TOOLS, get_tool_by_name, get_tool_list
+from autodesk_fusion_mcp import tools
+from autodesk_fusion_mcp.tools import TOOLS, get_tool_by_name, get_tool_list
 
 
 def test_all_tools_have_required_keys():
@@ -325,7 +325,7 @@ def test_the_stock_mode_enum_is_the_rules_table():
     schema gate only checks that an enum is *enforced*, not where it came from - while
     the two vocabularies drifted apart again, which is the defect this change closes.
     """
-    from fusion360_mcp._rules import CAM_STOCK_MODES
+    from autodesk_fusion_mcp._rules import CAM_STOCK_MODES
 
     tool = get_tool_by_name("cam_create_setup")
     assert tool is not None

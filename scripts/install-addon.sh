@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 ADDON_SRC="$REPO_DIR/addon"
 
-# Determine Fusion 360 AddIns folder
+# Determine Fusion AddIns folder
 if [[ "$OSTYPE" == "darwin"* ]]; then
     ADDINS_DIR="$HOME/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns"
 elif [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "cygwin" ]] || [[ "$OSTYPE" == "win32" ]]; then
@@ -73,7 +73,7 @@ ln -s "$ADDON_SRC" "$TARGET"
 echo "  ✓ Installed via symlink"
 echo ""
 echo "Next steps:"
-echo "  1. Open Fusion 360"
+echo "  1. Open Fusion"
 echo "  2. Press Shift+S to open Scripts and Add-Ins"
 echo "  3. Find '$ADD_IN_NAME' in the Add-Ins tab"
 echo "  4. Click 'Run' to start the add-in"

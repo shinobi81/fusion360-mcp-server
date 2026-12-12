@@ -632,7 +632,7 @@ class SceneCommands(_Contract):
         app_lib = self.app.materialLibraries.itemByName("Fusion Appearance Library")
         if app_lib is None:
             app_lib = self.app.materialLibraries.itemByName(
-                "Fusion 360 Appearance Library"
+                "Fusion Appearance Library"
             )
         if app_lib is None:
             # Fall back to searching all libraries

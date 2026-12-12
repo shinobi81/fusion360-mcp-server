@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Bridges the Fusion 360 MCP add-in from Windows localhost to the Docker/WSL2 container network.
+    Bridges the Fusion MCP add-in from Windows localhost to the Docker/WSL2 container network.
 
 .DESCRIPTION
     The Fusion MCP add-in binds to 127.0.0.1 on Windows. Docker containers reach the Windows
@@ -152,7 +152,7 @@ Write-Host ""
 Write-Host "Bridge setup complete." -ForegroundColor Green
 Write-Host ""
 Write-Host "Next steps:"
-Write-Host "  1. Open Fusion 360 and enable the MCP add-in (if not already)"
+Write-Host "  1. Open Fusion and enable the MCP add-in (if not already)"
 Write-Host "  2. Confirm the add-in port matches: $Port"
 Write-Host "     If it differs, re-run: .\fusion-mcp-bridge.ps1 -Port <actual-port>"
 Write-Host "  3. From inside the devcontainer, test connectivity:"

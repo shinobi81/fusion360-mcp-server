@@ -21,7 +21,7 @@ from .hints import classify
 
 log = get_logger("bridge")
 
-CUSTOM_EVENT_ID = "Fusion360MCP_BridgeEvent"
+CUSTOM_EVENT_ID = "AutodeskFusionMCP_BridgeEvent"
 TIMER_INTERVAL_MS = 200  # backup polling interval
 
 #: The modules under ``server/`` that declare command methods, in reload order:

@@ -42,7 +42,7 @@ def _clean_logging():
     """
     import addon.server as server
 
-    logger = logging.getLogger("fusion360mcp")
+    logger = logging.getLogger("autodeskfusionmcp")
     saved_handlers = logger.handlers[:]
     yield
     logger.handlers[:] = saved_handlers
@@ -138,7 +138,8 @@ def test_importing_the_package_creates_no_log_file(tmp_path):
     """``RotatingFileHandler`` opens its file when constructed.
 
     It used to be constructed at import of ``addon.server``, so merely importing the
-    add-in created ``~/fusion360mcp.log``.  Making ``get_logger`` lazy is not enough:
+    add-in created ``~/autodeskfusionmcp.log``.  Making ``get_logger`` lazy is not
+    enough:
     three modules call it at module scope.
     """
     result = _import_in_subprocess(tmp_path, "addon.server")
@@ -151,13 +152,13 @@ def test_configure_is_idempotent(tmp_path, monkeypatch, _clean_logging):
     """A second ``run()`` must not double every log line."""
     from addon.server import configure
 
-    log_path = tmp_path / "fusion360mcp.log"
+    log_path = tmp_path / "autodeskfusionmcp.log"
     monkeypatch.setattr("addon.server.LOG_PATH", str(log_path))
 
     configure()
     configure()
 
-    logger = logging.getLogger("fusion360mcp")
+    logger = logging.getLogger("autodeskfusionmcp")
     file_handlers = [
         handler
         for handler in logger.handlers

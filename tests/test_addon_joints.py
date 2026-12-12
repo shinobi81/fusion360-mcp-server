@@ -40,7 +40,7 @@ from __future__ import annotations
 import pytest
 
 from addon.server import rules
-from fusion360_mcp.tools import TOOLS
+from autodesk_fusion_mcp.tools import TOOLS
 from tests.fakes.bodies import FakeBody, FakeFace
 from tests.fakes.collection import FakeCollection
 from tests.fakes.design import FakeComponent, FakeDesign, FakeOccurrence

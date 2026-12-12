@@ -5,9 +5,9 @@ import base64
 import mcp.types as types
 import pytest
 
-from fusion360_mcp.hints import Refusal, classify
-from fusion360_mcp.mock import _MUTATION_MOCKS, _NO_SYNTHETIC_DELTAS, mock_command
-from fusion360_mcp.server import _format_result
+from autodesk_fusion_mcp.hints import Refusal, classify
+from autodesk_fusion_mcp.mock import _MUTATION_MOCKS, _NO_SYNTHETIC_DELTAS, mock_command
+from autodesk_fusion_mcp.server import _format_result
 
 
 def _blocks(result):

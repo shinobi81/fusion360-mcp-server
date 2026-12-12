@@ -39,10 +39,10 @@ import json
 import sys
 import time
 
-from fusion360_mcp.connection import Fusion360Connection, FusionError
+from autodesk_fusion_mcp.connection import FusionConnection, FusionError
 
 
-def poll(connection: Fusion360Connection, timeout: float) -> tuple[int, dict]:
+def poll(connection: FusionConnection, timeout: float) -> tuple[int, dict]:
     """One health call; returns (exit code, what to print)."""
     try:
         reply = connection.health(timeout=timeout)
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # The package's own defaults apply only when the key is absent: a `None` reaches
     # `s.connect((None, None))` and swallows the TypeError into "not connected".
-    connection = Fusion360Connection(
+    connection = FusionConnection(
         **{
             key: value
             for key, value in (("host", args.host), ("port", args.port))
@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             f"no add-in listening on {connection.host}:{connection.port}",
             file=sys.stderr,
         )
-        print("start Fusion and run the Fusion360MCP add-in", file=sys.stderr)
+        print("start Fusion and run the AutodeskFusionMCP add-in", file=sys.stderr)
         return 2
 
     code = 0

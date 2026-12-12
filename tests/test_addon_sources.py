@@ -145,8 +145,8 @@ def test_the_add_in_tolerates_a_bad_port_like_the_server_does():
     server that falls back to 9876 while the add-in refuses to start leaves the
     user with an add-in that is running nothing and a server looking for it.
     """
-    add_in = (ADDON / "Fusion360MCP.py").read_text(encoding="utf-8")
-    server = (ADDON.parent / "src" / "fusion360_mcp" / "connection.py").read_text(
+    add_in = (ADDON / "AutodeskFusionMCP.py").read_text(encoding="utf-8")
+    server = (ADDON.parent / "src" / "autodesk_fusion_mcp" / "connection.py").read_text(
         encoding="utf-8"
     )
 

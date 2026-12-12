@@ -39,9 +39,9 @@ only the WSL stub is found. The socket tests bind `127.0.0.1` and close immediat
 ## The coverage floor
 
 `addopts` in `pyproject.toml` measures coverage on every run and fails below the floor
-recorded there: **95** for the whole suite, which measures `src/fusion360_mcp` **and**
+recorded there: **95** for the whole suite, which measures `src/autodesk_fusion_mcp` **and**
 `addon/server`. CI adds a second gate at the same number for the package alone —
-`uv run coverage report --include="src/fusion360_mcp/*" --fail-under=95` — so an add-in
+`uv run coverage report --include="src/autodesk_fusion_mcp/*" --fail-under=95` — so an add-in
 regression cannot buy slack for what users install.
 
 The combined floor was **59** for as long as the add-in's Fusion-only paths were the
@@ -170,7 +170,8 @@ New functionality arrives with tests in the same pull request, and a bug fix sta
 a test watched failing for the right reason. This is the rule in `CONTRIBUTING.md`, in
 `.github/PULL_REQUEST_TEMPLATE.md` (tick-boxes for the suite, the linter and markdownlint)
 and in `AGENTS.md` under "Adding a tool". The mock is part of it: every tool has a
-handler in `src/fusion360_mcp/mock.py`, and `tests/test_addon_sync.py` fails if a command
+handler in `src/autodesk_fusion_mcp/mock.py`, and `tests/test_addon_sync.py` fails if a
+command
 exists on one side but not the other.
 
 When a fuzz target finds something, the order is: keep the crashing input, turn it into

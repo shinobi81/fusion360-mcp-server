@@ -15,8 +15,8 @@ from __future__ import annotations
 import pytest
 
 from addon.server import hints as addon_hints
-from fusion360_mcp.hints import classify
-from fusion360_mcp.mock import mock_command
+from autodesk_fusion_mcp.hints import classify
+from autodesk_fusion_mcp.mock import mock_command
 from tests.fakes.bodies import (
     FakeBody,
     FakeBoundingBox,
@@ -256,7 +256,7 @@ BRANCH_BODY = [
 
 def test_every_advertised_edge_selection_has_a_branch_of_its_own():
     """A fifth selector must get a branch, not the vertical filter's answer."""
-    from fusion360_mcp import tools
+    from autodesk_fusion_mcp import tools
 
     assert set(SELECTION_BRANCHES) == set(tools.EDGE_SELECTIONS)
 
@@ -741,7 +741,7 @@ def test_the_edge_selection_enum_agrees_in_all_three_places():
     mock mode refuses it because it refuses with the same function.
     """
     from addon.server import rules
-    from fusion360_mcp import _rules, tools
+    from autodesk_fusion_mcp import _rules, tools
 
     advertised = set()
     for tool in tools.TOOLS:

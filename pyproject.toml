@@ -1,10 +1,10 @@
 [project]
-name = "fusion360-mcp-server"
+name = "autodesk-fusion-mcp"
 version = "0.15.0"
-description = "MCP server for Autodesk Fusion 360 — bridges AI coding agents to the add-in"
+description = "MCP server for Autodesk Fusion — bridges AI coding agents to the add-in"
 readme = "README.md"
 requires-python = ">=3.14"
-keywords = ["fusion360", "autodesk", "cad", "mcp", "model-context-protocol", "ai-agents"]
+keywords = ["autodesk-fusion", "autodesk", "cad", "mcp", "model-context-protocol", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -29,23 +29,23 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/shinobi81/fusion360-mcp-server"
-Repository = "https://github.com/shinobi81/fusion360-mcp-server"
-Issues = "https://github.com/shinobi81/fusion360-mcp-server/issues"
+Homepage = "https://github.com/shinobi81/autodesk-fusion-mcp"
+Repository = "https://github.com/shinobi81/autodesk-fusion-mcp"
+Issues = "https://github.com/shinobi81/autodesk-fusion-mcp/issues"
 Upstream = "https://github.com/faust-machines/fusion360-mcp-server"
 
 [project.scripts]
-fusion360-mcp-server = "fusion360_mcp:main"
+autodesk-fusion-mcp = "autodesk_fusion_mcp:main"
 
 [tool.setuptools]
 # `addon/` is outside `src/`, so these mappings are what put it into the wheel; a new
 # package under `src/` must be listed in `packages` (a test fails when one is not).
-package-dir = { "" = "src", "fusion360_mcp.addon" = "addon", "fusion360_mcp.addon.server" = "addon/server" }
-packages = ["fusion360_mcp", "fusion360_mcp.addon", "fusion360_mcp.addon.server"]
+package-dir = { "" = "src", "autodesk_fusion_mcp.addon" = "addon", "autodesk_fusion_mcp.addon.server" = "addon/server" }
+packages = ["autodesk_fusion_mcp", "autodesk_fusion_mcp.addon", "autodesk_fusion_mcp.addon.server"]
 
 [tool.setuptools.package-data]
 # Only the manifest is data by suffix; the `.py` files are copied as package modules.
-"fusion360_mcp.addon" = ["*.manifest"]
+"autodesk_fusion_mcp.addon" = ["*.manifest"]
 
 [build-system]
 requires = ["setuptools>=84.2.1"]
@@ -101,7 +101,7 @@ pythonVersion = "3.14"
 [tool.mypy]
 exclude = ["^addon/", "^build/"]
 ignore_missing_imports = true
-# `src/fusion360_mcp/{hints,_rules,_mutation_commands}.py` import the add-in's canonical
+# `src/autodesk_fusion_mcp/{hints,_rules,_mutation_commands}.py` import the add-in's canonical
 # files, which live outside `src/`.  Without this the import is missing, and
 # `ignore_missing_imports` turns the tables into `Any` without a word.  Resolved from
 # the config file rather than `.`, so the gate does not depend on the caller's
@@ -124,7 +124,7 @@ fuzz = [
 ]
 
 [tool.coverage.run]
-source = ["src/fusion360_mcp", "addon/server"]
+source = ["src/autodesk_fusion_mcp", "addon/server"]
 
 [tool.coverage.report]
 omit = ["*/tests/*"]

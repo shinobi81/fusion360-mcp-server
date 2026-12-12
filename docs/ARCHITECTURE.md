@@ -6,9 +6,9 @@ conventions live in [AGENTS.md](../AGENTS.md); the catalogue is [TOOLS.md](TOOLS
 ## Two processes, one thread boundary
 
 ```text
-MCP client            this repo                      Fusion 360
+MCP client            this repo                      Fusion
 ──────────            ─────────────────              ──────────
-stdio  ──────────▶  src/fusion360_mcp/server.py
+stdio  ──────────▶  src/autodesk_fusion_mcp/server.py
                         │  connection.py
                         │  newline-delimited JSON over TCP 127.0.0.1:9876
                         ▼
@@ -36,14 +36,14 @@ explains most of the system's design:
 
 | Path | Role |
 | --- | --- |
-| `src/fusion360_mcp/server.py` | MCP surface: stdio transport, tools, resources, prompts, result formatting |
-| `src/fusion360_mcp/connection.py` | TCP client, newline-delimited JSON, per-command timeouts |
-| `src/fusion360_mcp/tools.py` | tool schemas — the contract agents read |
-| `src/fusion360_mcp/hints.py` | error-kind table, imported from the add-in's file by `_canonical.py` |
-| `src/fusion360_mcp/_mutation_commands.py` | mutation set, the no-op exemptions and their judgement (imported the same way) |
-| `src/fusion360_mcp/_rules.py` | validation the add-in and mock mode share: refusals, and the sketch-plane `z` note (imported the same way) |
-| `src/fusion360_mcp/mock.py` | `--mode mock` responses, so the envelope is testable without Fusion |
-| `src/fusion360_mcp/_canonical.py` | finds the add-in's `server/` directory and imports the three tables above through a private namespace package |
+| `src/autodesk_fusion_mcp/server.py` | MCP surface: stdio transport, tools, resources, prompts, result formatting |
+| `src/autodesk_fusion_mcp/connection.py` | TCP client, newline-delimited JSON, per-command timeouts |
+| `src/autodesk_fusion_mcp/tools.py` | tool schemas — the contract agents read |
+| `src/autodesk_fusion_mcp/hints.py` | error-kind table, imported from the add-in's file by `_canonical.py` |
+| `src/autodesk_fusion_mcp/_mutation_commands.py` | mutation set, the no-op exemptions and their judgement (imported the same way) |
+| `src/autodesk_fusion_mcp/_rules.py` | validation the add-in and mock mode share: refusals, and the sketch-plane `z` note (imported the same way) |
+| `src/autodesk_fusion_mcp/mock.py` | `--mode mock` responses, so the envelope is testable without Fusion |
+| `src/autodesk_fusion_mcp/_canonical.py` | finds the add-in's `server/` directory and imports the three tables above through a private namespace package |
 | `addon/server/socket_server.py` | listener, per-client threads, framing, malformed-input handling |
 | `addon/server/event_bridge.py` | CustomEvent bridge and the work queue |
 | `addon/server/command_handler.py` | the composed `CommandHandler`: `HandlerBase` plus one class per domain, declaring no command itself |
@@ -52,7 +52,8 @@ explains most of the system's design:
 | `addon/server/{hints,rules,mutation_commands}.py` | the canonical error table, validation rules and mutation set; each `src/` module above imports its file by path |
 
 `addon/` and `src/` are separate installables: the add-in is copied into Fusion's AddIns
-directory and cannot import from the package, so `src/fusion360_mcp/_canonical.py` finds
+directory and cannot import from the package, so `src/autodesk_fusion_mcp/_canonical.py`
+finds
 the add-in's `server/` directory and imports the three tables through it — beside the
 package inside a wheel, beside `src/` in a checkout. They are one object, not a copy,
 and `tests/test_shared_tables.py` fails if the two ever become two objects.

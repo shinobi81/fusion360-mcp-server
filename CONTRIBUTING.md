@@ -7,7 +7,8 @@ architecture and tool conventions live in [AGENTS.md](AGENTS.md).
 
 Two pieces that talk over TCP:
 
-1. **MCP server** (`src/fusion360_mcp/`) — speaks the Model Context Protocol over stdio
+1. **MCP server** (`src/autodesk_fusion_mcp/`) — speaks the Model Context Protocol over
+   stdio
    and forwards commands to Fusion as JSON.
 2. **Fusion add-in** (`addon/`) — runs inside Fusion, executes commands on the main
    thread through a CustomEvent bridge.
@@ -17,8 +18,8 @@ A change usually touches both, plus a mock handler and tests.
 ## Getting set up
 
 ```bash
-git clone https://github.com/shinobi81/fusion360-mcp-server
-cd fusion360-mcp-server
+git clone https://github.com/shinobi81/autodesk-fusion-mcp
+cd autodesk-fusion-mcp
 uv sync --locked               # python deps into .venv; refuses a stale lock
 uv run pytest -q               # suite runs without Fusion
 uv run ruff check src/ tests/ fuzz/ addon/ scripts/  # what CI runs
@@ -28,12 +29,12 @@ uv run mypy src                # what CI runs; addon/ is excluded (adsk is unres
 
 Optional, for live testing against Fusion:
 
-1. Fusion → **Utilities → Add-Ins → Add** → point at `addon/Fusion360MCP.manifest`
-2. Run it, then `uv run fusion360-mcp-server --mode socket`
+1. Fusion → **Utilities → Add-Ins → Add** → point at `addon/AutodeskFusionMCP.manifest`
+2. Run it, then `uv run autodesk-fusion-mcp --mode socket`
 3. `ping` should answer `pong`
 
 **Windows note:** `uv run` rebuilds the package when `pyproject.toml` changes, and Windows
-will not let it replace `.venv/Scripts/fusion360-mcp-server.exe` while a running MCP server
+will not let it replace `.venv/Scripts/autodesk-fusion-mcp.exe` while a running MCP server
 holds it (`os error 32`). Stop the server, or use `uv run --no-sync ...`.
 
 ## Making a change
@@ -68,13 +69,13 @@ Guidelines that actually get followed here:
 - **Test first when fixing a bug.** Write the failing test, watch it fail for the right
   reason, then fix it. Tests here assert on real behaviour (what the Fusion API is asked
   to do), not on mock internals.
-- **Keep the mock in step.** Every tool has a handler in `src/fusion360_mcp/mock.py`;
+- **Keep the mock in step.** Every tool has a handler in `src/autodesk_fusion_mcp/mock.py`;
   `tests/test_mock.py` fails if one is missing, and `tests/test_addon_sync.py` if the
   command list and `tools.py` drift apart.
 - **Errors are data.** Return `{"ok": false, "error_kind": ..., "hints": [...]}`, don't
   raise through the bridge. New failure modes get a rule in `addon/server/hints.py` — the
   canonical table, since the add-in cannot import this package;
-  `src/fusion360_mcp/hints.py` imports it by path, so there is no second copy to drift,
+  `src/autodesk_fusion_mcp/hints.py` imports it by path, so there is no second copy to drift,
   and `tests/test_shared_tables.py` fails if the two ever become two objects.
 - **Units are centimetres.** Fusion's internal unit. Not millimetres.
 
@@ -143,7 +144,7 @@ and this rule replaces them.
 
 1. Classify the range since the last tag against the table above, and put the bump in the
    release PR's body. A judgement that is not written down cannot be reviewed.
-2. Move `version` in `pyproject.toml`, `addon/Fusion360MCP.manifest` and the install
+2. Move `version` in `pyproject.toml`, `addon/AutodeskFusionMCP.manifest` and the install
    snippets in `README.md`, and on a **minor or major** both rows of `SECURITY.md`'s
    supported-versions table — the new `<major>.<minor>.x` Yes row and its
    `< major.minor` No row beneath it, in the shape that file already uses. Then
@@ -152,7 +153,7 @@ and this rule replaces them.
    the fix, and the pin guard also gives the line.
 3. Write the `CHANGELOG.md` entry: the heading `## [X.Y.Z] - YYYY-MM-DD`, the sections
    under it, and the compare link at the bottom of the file in the shape the others use,
-   `[X.Y.Z]: https://github.com/shinobi81/fusion360-mcp-server/compare/vX.Y.W...vX.Y.Z`.
+   `[X.Y.Z]: https://github.com/shinobi81/autodesk-fusion-mcp/compare/vX.Y.W...vX.Y.Z`.
    Three guards read it — the opening heading, its date, and that link — and each names
    what is missing. The entry is written **in this PR**, while the reason for every
    change is still in hand; that is the practice `CHANGELOG.md`'s 0.7.3 entry records.
@@ -187,8 +188,8 @@ and this rule replaces them.
 7. Verify the tag actually installs:
 
    ```bash
-   uvx --from 'git+https://github.com/shinobi81/fusion360-mcp-server@vX.Y.Z' \
-     fusion360-mcp-server --help
+   uvx --from 'git+https://github.com/shinobi81/autodesk-fusion-mcp@vX.Y.Z' \
+     autodesk-fusion-mcp --help
    ```
 
    Then confirm the **release** published, not only the tag: this is the one step that
