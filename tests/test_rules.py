@@ -1099,8 +1099,62 @@ def test_the_advertised_strategies_split_between_aimable_and_not():
         "adaptive",
         "pocket_clearing",
         "face",
+        "slot",
+        "trace",
+        "engrave",
     }
-    assert refused == {"bore", "slot", "trace", "engrave"}
+    assert refused == {"bore"}
+
+
+def test_bore_is_refused_with_the_reason_it_cannot_be_aimed():
+    """``bore`` finds its holes in the model; the generic sentence does not say so.
+
+    Measured on 2707.1.23: of its 385 parameters the only contour value is
+    ``containmentBoundary``, and a face selection written into that boundary generates
+    "No machinable faces found" - a boundary is not geometry.
+    """
+    params = {"strategy": "bore", "body_name": "Body1", "face_indices": [0]}
+
+    refused = rules.cam_geometry_refusal(params)
+
+    assert refused is not None
+    assert refused.error_kind == "INVALID_INPUT"
+    assert "bore" in str(refused)
+    assert "holes from the model" in " ".join(refused.hints or ())
+
+    mirrored = mock._cam_create_operation({"setup_name": "Setup1", **params})
+
+    assert mirrored["error_kind"] == "INVALID_INPUT"
+    assert mirrored["error_message"] == str(refused)
+
+
+@pytest.mark.parametrize("strategy", ["slot", "trace", "engrave"])
+def test_a_bad_index_is_still_judged_before_the_strategy(strategy):
+    """The list's shape is refused first, so a newly mapped strategy inherits it."""
+    empty = rules.cam_geometry_refusal(
+        {"strategy": strategy, "body_name": "Body1", "face_indices": []}
+    )
+    not_an_int = rules.cam_geometry_refusal(
+        {"strategy": strategy, "body_name": "Body1", "face_indices": ["0"]}
+    )
+
+    assert "face_indices is empty" in str(empty)
+    assert "not a whole number" in str(not_an_int)
+
+
+@pytest.mark.parametrize("strategy", ["slot", "trace", "engrave"])
+def test_a_newly_mapped_strategy_still_requires_a_body_name(strategy):
+    """Mapping these three made the body-name branch reachable for the first time.
+
+    The sentence is the one ``body_name_required_refusal`` builds - "A body name is
+    required" - not the strategy refusal, which is what a caller got until these three
+    joined the map.
+    """
+    refused = rules.cam_geometry_refusal({"strategy": strategy, "face_indices": [0]})
+
+    assert refused is not None
+    assert str(refused) == "A body name is required"
+    assert "takes no geometry selection" not in str(refused)
 
 
 def test_the_handler_and_the_mock_refuse_an_unknown_axis_alike(bound_handler):
