@@ -11,6 +11,10 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # The name a PyPI trusted publisher is scoped to.  It also gives the project an
+    # environment, so a repository rule can require an approval on it later without
+    # touching this workflow.
+    environment: pypi
 
     permissions:
       contents: write  # create the release and upload assets
@@ -49,6 +53,15 @@ jobs:
         id: attest
         with:
           subject-path: "dist/*.whl, dist/*.tar.gz"
+
+      # Trusted Publishing: no token and no secret.  PyPI trusts this repository, this
+      # workflow and the `pypi` environment, and the OIDC token from `id-token: write`
+      # proves the run is this one.  Before the GitHub release on purpose: a publish
+      # that fails here leaves nothing published, rather than a release announcing a
+      # version PyPI does not have.
+      # pypa/gh-action-pypi-publish v1.14.3
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
 
       # Scorecard's Signed-Releases check reads release asset *names* only: its
       # releasesAreSigned probe looks for .asc/.minisig/.sig/.sign/.sigstore/
