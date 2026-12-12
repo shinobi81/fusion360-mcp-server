@@ -2093,9 +2093,7 @@ def test_the_old_name_survives_only_where_it_names_someone_else():
                 continue
             if relative == "CHANGELOG.md":
                 continue
-            if identifier is None and any(
-                marker in line for marker in _AUTODESK_OWNS
-            ):
+            if identifier is None and any(marker in line for marker in _AUTODESK_OWNS):
                 # Autodesk's name for their own folder, and one historical note -
                 # neither is this project's name.  Narrow on purpose: a line that also
                 # spells an old identifier is still a miss, or the install paths would
