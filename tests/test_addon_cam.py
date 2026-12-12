@@ -951,6 +951,60 @@ def test_create_operation_puts_a_face_selection_on_the_strategy_parameter(
     assert result["geometry"] == {"parameter": "contours", "face_indices": [2, 0]}
 
 
+@pytest.mark.parametrize(
+    "strategy,parameter",
+    [
+        ("slot", "pockets"),
+        ("trace", "curves"),
+        ("engrave", "contours"),
+    ],
+)
+def test_a_newly_mapped_strategy_writes_the_parameter_the_table_names(
+    handler_module, strategy, parameter
+):
+    """The table is read first; discovery is the fallback, not the route.
+
+    A decoy that accepts a selection sits *before* the table's parameter, so the only
+    way ``parameter`` is the one written is that the mapped name was matched first.
+    """
+    applied = []
+
+    class _Selections:
+        def clear(self):
+            pass
+
+        def createNewFaceContourSelection(self):
+            return SimpleNamespace(inputGeometry=None)
+
+    class _Value:
+        def __init__(self, held):
+            self.held = held
+
+        def getCurveSelections(self):
+            return _Selections()
+
+        def applyCurveSelections(self, selections):
+            applied.append(self.held)
+
+    operation = SimpleNamespace(
+        name=None,
+        strategy=strategy,
+        parameters=[
+            SimpleNamespace(name="decoyContours", value=_Value("decoyContours")),
+            SimpleNamespace(name=parameter, value=_Value(parameter)),
+        ],
+    )
+    operation.deleteMe = lambda: None
+    handler = _creation_handler(handler_module, operation, faces=2)
+
+    result = handler.cam_create_operation(
+        setup_name="Setup1", strategy=strategy, body_name="Body1", face_indices=[0]
+    )
+
+    assert applied == [parameter], "discovery would have written the decoy"
+    assert result["geometry"] == {"parameter": parameter, "face_indices": [0]}
+
+
 def test_a_face_operation_is_aimed_through_its_stock_contours(handler_module):
     """``face`` has no selection of its own, so the table names its stock boundary.
 
@@ -2262,3 +2316,42 @@ def test_a_missing_cam_name_reaches_the_caller_as_name_not_found(handler_module)
         kind, hints = addon_hints.classify(raised.value)
         assert kind == "NAME_NOT_FOUND"
         assert any("cam_list_setups" in hint for hint in hints), hints
+
+
+def test_a_mapped_strategy_falls_through_to_discovery_when_the_name_moves(
+    handler_module,
+):
+    """The table is a measurement, not a contract: a build that renames the parameter
+    must reach the old discovery path instead of raising out of the selection step."""
+    applied = {}
+
+    class _Selections:
+        def clear(self):
+            pass
+
+        def createNewFaceContourSelection(self):
+            return SimpleNamespace(inputGeometry=None)
+
+    class _Value:
+        def getCurveSelections(self):
+            return _Selections()
+
+        def applyCurveSelections(self, selections):
+            applied["param"] = held_name
+
+    held_name = "pocketsRenamed"
+    value = _Value()
+    operation = SimpleNamespace(
+        name=None,
+        strategy="slot",
+        parameters=[SimpleNamespace(name=held_name, value=value)],
+    )
+    operation.deleteMe = lambda: None
+    handler = _creation_handler(handler_module, operation, faces=2)
+
+    result = handler.cam_create_operation(
+        setup_name="Setup1", strategy="slot", body_name="Body1", face_indices=[0]
+    )
+
+    assert applied["param"] == held_name
+    assert result["geometry"]["parameter"] == held_name

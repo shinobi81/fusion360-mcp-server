@@ -457,18 +457,18 @@ class CamCommands(_Contract):
         """Apply a face selection to the parameter that aims the operation.
 
         The parameter name is strategy-dependent and measured per strategy in
-        ``rules.CAM_GEOMETRY_PARAMETERS`` - ``contours`` for ``contour2d``, ``pockets``
-        for ``pocket2d`` and ``adaptive2d``, ``machiningBoundarySel`` for ``adaptive``
-        and ``pocket_clearing``, and ``stockContours`` for ``face``, which has no
-        selection of its own: measured on 2706.1.17, a ``FaceContourSelection`` written
-        into its stock boundary is accepted (``isValid: true``) and the operation
-        regenerates with a toolpath, so the boundary is how a face operation is aimed.
+        ``rules.CAM_GEOMETRY_PARAMETERS``, which names it for every strategy the table
+        maps - re-enumerating them here is how a comment comes to claim six after the
+        table has nine.  ``face`` has no selection of its own, so its entry is the stock
+        boundary: measured on 2706.1.17, a ``FaceContourSelection`` written into it is
+        accepted (``isValid: true``) and the operation regenerates with a toolpath, so
+        the boundary is how a face operation is aimed.
 
         The table is the measurement, so it is read first; the old discovery - the one
         CAD-contour value that is not the stock boundary - stays as the fallback for a
-        build that spells one of the five 2D/3D parameters differently (it skips the
-        stock boundary by name, so it cannot serve ``face``).  ``FaceContourSelection``
-        was measured to be accepted by all six.
+        build that spells a mapped parameter differently (it skips the stock boundary by
+        name, so it cannot serve ``face``).  ``FaceContourSelection`` was measured to be
+        accepted by every mapped strategy, the last three on 2707.1.23.
 
         Reaching the discovery failure means the measurement moved under us, and the
         operation is removed again rather than left half-configured; the strategy is

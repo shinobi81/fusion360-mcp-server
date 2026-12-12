@@ -94,11 +94,13 @@ CAM_STRATEGIES = (
 )
 
 #: The parameter ``face_indices`` is written into, per strategy, measured one operation
-#: at a time on 2706.1.17.  ``face`` has no selection of its own, so its entry is the
-#: stock boundary, which accepts a ``FaceContourSelection`` - see the note on its entry.
-#: The handler reads this table first and falls back to discovery only when a build
-#: spells one of the five 2D/3D parameters differently - the discovery skips the stock
-#: boundary by name, so it cannot serve ``face``.  Mock mode answers from this table.
+#: at a time; each entry's note names the build it came from (2706.1.17 for the first
+#: six, 2707.1.23 for ``slot``/``trace``/``engrave``).  ``face`` has no selection of its
+#: own, so its entry is the stock boundary, which accepts a ``FaceContourSelection`` -
+#: see the note on its entry.  The handler reads this table first and falls back to
+#: discovery only when a build spells a mapped parameter differently - the discovery
+#: skips the stock boundary by name, so it cannot serve ``face``.  Mock mode answers
+#: from this table.
 CAM_GEOMETRY_PARAMETERS = {
     "contour2d": "contours",
     "pocket2d": "pockets",
@@ -111,10 +113,33 @@ CAM_GEOMETRY_PARAMETERS = {
     # with `has_toolpath: true`.  So `face_indices` aims it through that boundary, which
     # Fusion honours while `useStockContours` is true - its default.
     "face": "stockContours",
+    # Measured on 2707.1.23, one operation per strategy, reading every parameter whose
+    # value carries a selection: `slot` exposes `pockets`, `trace` `curves`, `engrave`
+    # `contours`.  None of the three exposes a `stockContours`, so each has exactly one
+    # contour parameter and the table names it.  `slot` and `trace` were then proved end
+    # to end - a `FaceContourSelection` written into the named parameter, a flat end
+    # mill attached, `has_toolpath: true` after generating.  `engrave` took the same
+    # selection and Fusion refused the *tool* for the strategy, not the geometry.
+    "slot": "pockets",
+    "trace": "curves",
+    "engrave": "contours",
 }
 
 #: The strategies ``face_indices`` can be given to: the map's keys, in one place.
 CAM_GEOMETRY_STRATEGIES = tuple(CAM_GEOMETRY_PARAMETERS)
+
+#: Why a strategy exposes no parameter ``face_indices`` can write, where the reason is
+#: known and saves the caller a probe of their own.  One sentence, read by the refusal
+#: that mock mode answers too.  ``bore`` is measured on 2707.1.23: of its 385 parameters
+#: the only contour value is ``containmentBoundary``, and a face selection written into
+#: that boundary generates "No machinable faces found" - a bore takes its holes from the
+#: model, so no face can aim it.
+CAM_NO_GEOMETRY_REASONS = {
+    "bore": (
+        "bore takes its holes from the model, not from a face selection - model the "
+        "holes, then create the operation without face_indices"
+    ),
+}
 
 
 def cam_strategy_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
@@ -176,10 +201,14 @@ def cam_geometry_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
                 "0-based in the body's own order",
             )
     if strategy not in CAM_GEOMETRY_PARAMETERS:
+        reason = (
+            CAM_NO_GEOMETRY_REASONS.get(strategy) if isinstance(strategy, str) else None
+        )
         return _hints.Refusal(
             "INVALID_INPUT",
             f"Strategy {strategy!r} takes no geometry selection - use face_indices "
             f"with one of: {', '.join(CAM_GEOMETRY_STRATEGIES)}",
+            hints=(reason,) if reason else (),
         )
     if not body_name:
         # The same sentence ``_body_by_name`` would raise, from the parameters alone -

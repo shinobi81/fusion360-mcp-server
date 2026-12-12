@@ -2566,9 +2566,9 @@ TOOLS: list[dict] = [
             "description": (
                 "Faces to machine, by 0-based index in the body's own order "
                 "(list_faces reports them, with each face's surface_type). Applied "
-                "to the strategy's geometry parameter (contours/pockets/"
-                "machiningBoundarySel/stockContours). Refused for any strategy "
-                "without one."
+                "to the strategy's geometry parameter "
+                f"({', '.join(sorted(set(CAM_GEOMETRY_PARAMETERS.values())))}). "
+                "Refused for any strategy without one."
             ),
         },
         checkpoint={
