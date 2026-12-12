@@ -12,8 +12,8 @@ import sys
 
 from mcp import types
 
-from fusion360_mcp.mock import mock_command
-from fusion360_mcp.server import _format_result
+from autodesk_fusion_mcp.mock import mock_command
+from autodesk_fusion_mcp.server import _format_result
 
 if isinstance(sys.stdout, io.TextIOWrapper):
     # Not every stdout is a TextIOWrapper (pytest replaces it, IDEs wrap it), and

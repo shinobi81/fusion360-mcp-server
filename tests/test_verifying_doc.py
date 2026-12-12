@@ -123,7 +123,7 @@ def _coverage_gaps(
 
 def _check_tools(cell: str) -> set[str]:
     """The registered tool names this cell names."""
-    from fusion360_mcp.tools import TOOLS
+    from autodesk_fusion_mcp.tools import TOOLS
 
     return set(_IDENTIFIER.findall(cell)) & {tool["name"] for tool in TOOLS}
 

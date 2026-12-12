@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from addon.server.hints import classify
-from fusion360_mcp.mock import mock_command
+from autodesk_fusion_mcp.mock import mock_command
 from tests.fakes.design import FakeDesign
 from tests.fakes.runtime import FakeValueInput
 

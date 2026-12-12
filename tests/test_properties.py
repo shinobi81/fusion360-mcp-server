@@ -20,7 +20,7 @@ import pytest
 from hypothesis import given, settings  # pyright: ignore[reportMissingImports]
 from hypothesis import strategies as st  # pyright: ignore[reportMissingImports]
 
-from fusion360_mcp.hints import classify
+from autodesk_fusion_mcp.hints import classify
 
 TEXT = st.text(max_size=200)
 NOISY = st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=200)

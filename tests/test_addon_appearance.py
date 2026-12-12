@@ -194,14 +194,12 @@ def test_set_appearance_prefers_the_library_fusion_names_first(bound_handler):
 
 
 def test_set_appearance_falls_back_to_the_fusion_360_named_library(bound_handler):
-    """The second known name: ``"Fusion 360 Appearance Library"``, not the first."""
+    """The second known name: ``"Fusion Appearance Library"``, not the first."""
     handler, _design, plate = _handler_and_bodies(
         bound_handler,
         _app_with(
             FakeMaterialLibrary("Custom Appearances", [FakeAppearance("Steel")]),
-            FakeMaterialLibrary(
-                "Fusion 360 Appearance Library", [FakeAppearance("Brass")]
-            ),
+            FakeMaterialLibrary("Fusion Appearance Library", [FakeAppearance("Brass")]),
         ),
     )
 

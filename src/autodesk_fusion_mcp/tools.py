@@ -1,5 +1,5 @@
 """
-MCP tool definitions for every command the Fusion360MCP add-in supports.
+MCP tool definitions for every command the AutodeskFusionMCP add-in supports.
 
 Each entry becomes a tool an MCP client can call.  The ``inputSchema`` is
 JSON Schema that the MCP SDK validates before forwarding arguments.
@@ -593,7 +593,7 @@ TOOLS: list[dict] = [
         "execute_code",
         "Execute Code",
         (
-            "Run arbitrary Python in Fusion 360. "
+            "Run arbitrary Python in Fusion. "
             "The last expression's value is returned (REPL-style). "
             "Pre-defined names: app, ui, design, component, adsk, math. "
             "A script the gate proves cannot write answers `read_only: true` and "
@@ -950,7 +950,7 @@ TOOLS: list[dict] = [
     _tool(
         "export_f3d",
         "Export F3D",
-        "Export the design as a native Fusion 360 archive (.f3d)",
+        "Export the design as a native Fusion archive (.f3d)",
         file_path={
             "type": "string",
             "description": ("Destination path (default: ~/Desktop/<design_name>.f3d)"),

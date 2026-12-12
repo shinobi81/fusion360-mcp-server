@@ -1,4 +1,4 @@
-"""Allow ``python -m fusion360_mcp``."""
+"""Allow ``python -m autodesk_fusion_mcp``."""
 
 from . import main
 

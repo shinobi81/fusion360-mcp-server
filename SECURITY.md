@@ -14,7 +14,7 @@ breaks under mcp 2.x.
 ## Reporting a vulnerability
 
 **Do not open a public issue.** Use GitHub's private reporting:
-<https://github.com/shinobi81/fusion360-mcp-server/security/advisories/new>
+<https://github.com/shinobi81/autodesk-fusion-mcp/security/advisories/new>
 
 Please include: affected version/tag, the Fusion build, the tool name, and the tool
 result (this server returns failures as data — `ok`, `error_kind`, `error_message`,
@@ -42,6 +42,6 @@ user's design or machine are prioritised.
 In scope: the MCP server (`src/`), the add-in (`addon/`), the packaging and install
 path, and anything that could corrupt a Fusion design or execute unintended code.
 
-Out of scope: vulnerabilities in Autodesk Fusion 360 itself (report those to Autodesk),
+Out of scope: vulnerabilities in Autodesk Fusion itself (report those to Autodesk),
 in third-party dependencies (report upstream, and here if this project needs to work
 around it), and the local-trust model described above.

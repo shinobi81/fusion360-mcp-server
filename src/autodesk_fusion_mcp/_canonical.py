@@ -1,7 +1,8 @@
 """Import the add-in's own copies of the tables both halves share.
 
 The add-in's file is canonical and lives in ``addon/server/``.  Inside a wheel that
-directory is ``fusion360_mcp/addon/server``, because ``pyproject.toml`` maps it there;
+directory is ``autodesk_fusion_mcp/addon/server``, because
+``pyproject.toml`` maps it there;
 in a source checkout it is beside ``src/``, two levels above the package.  Neither
 layout gives those files a name the package can import in both, which is why they were
 copied — so this resolves the directory and registers it as a namespace package, and
@@ -18,7 +19,8 @@ from pathlib import Path
 _PACKAGE = f"{__package__}._addon_server"
 
 #: The names a shim must keep as its own: copying them over would make the module answer
-#: to the canonical file's identity, and ``import fusion360_mcp.<name>`` reads them.
+#: to the canonical file's identity, and ``import autodesk_fusion_mcp.<name>`` reads
+#: them.
 #: ``__file__`` and ``__doc__`` are deliberately *not* skipped: they move to the
 #: canonical file, so ``help()`` prints the canonical docstring and
 #: ``inspect.getsource(module)`` resolves to the file that ran.

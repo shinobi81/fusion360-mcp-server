@@ -18,10 +18,11 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from fusion360_mcp import addon_install
-from fusion360_mcp.addon_install import (
+from autodesk_fusion_mcp import addon_install
+from autodesk_fusion_mcp.addon_install import (
     ADD_INS_TAIL,
     DARWIN_TAIL,
+    FUSION_ROOT_NAME,
     InstallRefused,
     add_ins_dir,
     add_on_source,
@@ -30,7 +31,7 @@ from fusion360_mcp.addon_install import (
     manifest_for,
     target_for,
 )
-from fusion360_mcp.server import main
+from autodesk_fusion_mcp.server import main
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,8 +41,8 @@ MANIFEST = '{"type": "addin", "version": "0.7.3"}'
 # it can get wrong: a root manifest and entry module, a module at two depths, a nested
 # manifest nothing copies, and three suffixes a whitelist has to keep out.
 COPY_RULE_PATHS = (
-    "Fusion360MCP.manifest",
-    "Fusion360MCP.py",
+    "AutodeskFusionMCP.manifest",
+    "AutodeskFusionMCP.py",
     "server/hints.py",
     "server/deep/mod.py",
     "server/Other.manifest",
@@ -63,8 +64,8 @@ def _add_on_tree(tmp_path: Path, *, extra: dict[str, str] | None = None) -> Path
     """A stand-in for the packaged add-in: a manifest, an entry point, one module."""
     source = tmp_path / "addon"
     (source / "server").mkdir(parents=True)
-    (source / "Fusion360MCP.manifest").write_text(MANIFEST, encoding="utf-8")
-    (source / "Fusion360MCP.py").write_text("import os\n", encoding="utf-8")
+    (source / "AutodeskFusionMCP.manifest").write_text(MANIFEST, encoding="utf-8")
+    (source / "AutodeskFusionMCP.py").write_text("import os\n", encoding="utf-8")
     (source / "server" / "__init__.py").write_text("", encoding="utf-8")
     (source / "server" / "hints.py").write_text("X = 1\n", encoding="utf-8")
     for name, text in (extra or {}).items():
@@ -76,13 +77,13 @@ def _add_on_tree(tmp_path: Path, *, extra: dict[str, str] | None = None) -> Path
 
 def test_the_copy_mirrors_the_layout_and_reports_what_it_wrote(tmp_path: Path):
     source = _add_on_tree(tmp_path)
-    target = tmp_path / "AddIns" / "Fusion360MCP"
+    target = tmp_path / "AddIns" / "AutodeskFusionMCP"
 
     copied = copy_add_on(source, target)
 
     assert copied == [
-        "Fusion360MCP.manifest",
-        "Fusion360MCP.py",
+        "AutodeskFusionMCP.manifest",
+        "AutodeskFusionMCP.py",
         "server/__init__.py",
         "server/hints.py",
     ]
@@ -103,8 +104,8 @@ def test_a_developer_dotfile_never_travels(tmp_path: Path):
 
     assert not any("env" in p or "vscode" in p or "pyc" in p for p in copied)
     assert sorted(p.name for p in (tmp_path / "out").rglob("*")) == [
-        "Fusion360MCP.manifest",
-        "Fusion360MCP.py",
+        "AutodeskFusionMCP.manifest",
+        "AutodeskFusionMCP.py",
         "__init__.py",
         "hints.py",
         "server",
@@ -129,7 +130,7 @@ def test_a_source_without_an_add_on_directory_is_refused(tmp_path: Path):
 def test_the_name_comes_from_the_root_manifest(tmp_path: Path):
     source = _add_on_tree(tmp_path)
 
-    assert manifest_for(source).name == "Fusion360MCP.manifest"
+    assert manifest_for(source).name == "AutodeskFusionMCP.manifest"
 
 
 def test_no_manifest_is_refused_without_inventing_a_name(tmp_path: Path):
@@ -170,7 +171,7 @@ def test_a_dot_prefixed_manifest_beside_a_real_one_is_ignored(tmp_path: Path):
     source = _add_on_tree(tmp_path)
     (source / ".Hidden.manifest").write_text(MANIFEST, encoding="utf-8")
 
-    assert manifest_for(source).name == "Fusion360MCP.manifest"
+    assert manifest_for(source).name == "AutodeskFusionMCP.manifest"
 
 
 @pytest.mark.skipif(
@@ -213,7 +214,7 @@ def test_a_name_in_a_refusal_cannot_add_a_line(tmp_path: Path):
     message = str(exc.value)
     listed = [line for line in message.splitlines() if line.startswith("  ")]
     assert listed == [
-        "  Fusion360MCP.manifest",
+        "  AutodeskFusionMCP.manifest",
         "  Odd name.manifest",
         "  Other.manifest",
     ]
@@ -252,7 +253,7 @@ def test_the_banner_stays_one_line_per_item(tmp_path: Path, capsys):
     reason as the listing test: Windows cannot create the name.
     """
     source = _add_on_tree(tmp_path / "Odd\nroot")
-    (source / "Fusion360MCP.manifest").unlink()
+    (source / "AutodeskFusionMCP.manifest").unlink()
     (source / "Odd\nname.manifest").write_text(MANIFEST, encoding="utf-8")
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
@@ -279,7 +280,9 @@ def test_a_version_carrying_a_line_break_prints_as_one_line(tmp_path: Path, caps
     """
     source = _add_on_tree(
         tmp_path,
-        extra={"Fusion360MCP.manifest": '{"version": "0.8.0\\nnot a banner line"}'},
+        extra={
+            "AutodeskFusionMCP.manifest": '{"version": "0.8.0\\nnot a banner line"}'
+        },
     )
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
@@ -309,12 +312,13 @@ def test_a_manifest_that_is_not_a_regular_file_is_refused(tmp_path: Path):
 def test_a_nested_manifest_does_not_name_the_add_in(tmp_path: Path):
     source = _add_on_tree(tmp_path, extra={"server/Other.manifest": MANIFEST})
 
-    assert manifest_for(source).name == "Fusion360MCP.manifest"
+    assert manifest_for(source).name == "AutodeskFusionMCP.manifest"
     assert "server/Other.manifest" not in copy_add_on(source, tmp_path / "out")
 
 
 def test_a_source_checkout_is_named_as_the_development_path(tmp_path: Path):
-    """In a checkout `src/fusion360_mcp/addon` does not exist, so the refusal names
+    """In a checkout `src/autodesk_fusion_mcp/addon` does not exist, so the refusal
+    names
     the script that *is* the development path rather than a wheel bug."""
     source = add_on_source(package=tmp_path)
 
@@ -325,11 +329,11 @@ def test_a_source_checkout_is_named_as_the_development_path(tmp_path: Path):
 
 
 def test_windows_reads_appdata(tmp_path: Path):
-    (tmp_path / "Autodesk" / "Autodesk Fusion 360").mkdir(parents=True)
+    (tmp_path / "Autodesk" / FUSION_ROOT_NAME).mkdir(parents=True)
 
     path = add_ins_dir(environ={"APPDATA": str(tmp_path)}, system="windows")
 
-    assert path == tmp_path / "Autodesk" / "Autodesk Fusion 360" / "API" / "AddIns"
+    assert path == tmp_path / "Autodesk" / FUSION_ROOT_NAME / "API" / "AddIns"
 
 
 def test_both_layouts_are_spelled_out_verbatim():
@@ -368,11 +372,7 @@ def test_windows_without_appdata_is_refused_not_guessed():
 def test_macos_reads_home(tmp_path: Path):
     (tmp_path / "Library" / "Application Support" / "Autodesk").mkdir(parents=True)
     (
-        tmp_path
-        / "Library"
-        / "Application Support"
-        / "Autodesk"
-        / "Autodesk Fusion 360"
+        tmp_path / "Library" / "Application Support" / "Autodesk" / FUSION_ROOT_NAME
     ).mkdir()
 
     path = add_ins_dir(environ={"HOME": str(tmp_path)}, system="darwin")
@@ -382,7 +382,7 @@ def test_macos_reads_home(tmp_path: Path):
         / "Library"
         / "Application Support"
         / "Autodesk"
-        / "Autodesk Fusion 360"
+        / FUSION_ROOT_NAME
         / "API"
         / "AddIns"
     )
@@ -396,7 +396,7 @@ def test_an_unsupported_os_is_refused():
 
 
 def test_the_add_ins_directory_is_created_under_an_existing_fusion_root(tmp_path: Path):
-    (tmp_path / "Autodesk" / "Autodesk Fusion 360").mkdir(parents=True)
+    (tmp_path / "Autodesk" / FUSION_ROOT_NAME).mkdir(parents=True)
 
     path = add_ins_dir(environ={"APPDATA": str(tmp_path)}, system="windows")
 
@@ -412,7 +412,7 @@ def test_a_read_only_fusion_root_is_refused_as_a_line(
     only answer is an exit code.
     """
     source = _add_on_tree(tmp_path)
-    (tmp_path / "Autodesk" / "Autodesk Fusion 360").mkdir(parents=True)
+    (tmp_path / "Autodesk" / FUSION_ROOT_NAME).mkdir(parents=True)
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.setattr(addon_install, "_current_system", lambda: "windows")
 
@@ -426,20 +426,20 @@ def test_a_read_only_fusion_root_is_refused_as_a_line(
 
     assert code == 1
     assert "cannot create" in err
-    assert not (tmp_path / "Autodesk" / "Autodesk Fusion 360" / "API").exists()
+    assert not (tmp_path / "Autodesk" / FUSION_ROOT_NAME / "API").exists()
 
 
 def test_a_missing_fusion_root_is_refused_and_nothing_is_created(tmp_path: Path):
     with pytest.raises(InstallRefused) as exc:
         add_ins_dir(environ={"APPDATA": str(tmp_path)}, system="windows")
 
-    assert "Fusion 360" in str(exc.value)
+    assert "Fusion" in str(exc.value)
     assert not (tmp_path / "Autodesk").exists()
 
 
 def test_the_environment_defaults_to_this_process(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    (tmp_path / "Autodesk" / "Autodesk Fusion 360").mkdir(parents=True)
+    (tmp_path / "Autodesk" / FUSION_ROOT_NAME).mkdir(parents=True)
 
     assert add_ins_dir(system="windows") == tmp_path / ADD_INS_TAIL
 
@@ -460,14 +460,14 @@ def test_install_add_on_reports_success_and_copies(tmp_path: Path, capsys):
     code = install_addon(addin_dir=target_root, source=source)
 
     assert code == 0
-    assert (target_root / "Fusion360MCP" / "server" / "hints.py").is_file()
+    assert (target_root / "AutodeskFusionMCP" / "server" / "hints.py").is_file()
     assert "0.7.3" in capsys.readouterr().out
 
 
 def test_the_reported_version_comes_from_the_manifest(tmp_path: Path, capsys):
     """One version source: the number printed is the manifest's, not a literal here."""
     source = _add_on_tree(
-        tmp_path, extra={"Fusion360MCP.manifest": '{"version": "9.9.9"}'}
+        tmp_path, extra={"AutodeskFusionMCP.manifest": '{"version": "9.9.9"}'}
     )
 
     assert install_addon(addin_dir=tmp_path / "AddIns", source=source) == 0
@@ -488,7 +488,7 @@ def test_a_path_with_spaces_and_non_ascii_characters_still_installs(tmp_path: Pa
     code = install_addon(addin_dir=awkward / "AddIns", source=source)
 
     assert code == 0
-    assert (awkward / "AddIns" / "Fusion360MCP" / "Fusion360MCP.py").is_file()
+    assert (awkward / "AddIns" / "AutodeskFusionMCP" / "AutodeskFusionMCP.py").is_file()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="a POSIX symlink needs no privilege")
@@ -502,14 +502,16 @@ def test_a_symlinked_target_is_refused_and_the_repo_is_untouched(
     checkout = _add_on_tree(tmp_path)
     add_ins = tmp_path / "AddIns"
     add_ins.mkdir()
-    (add_ins / "Fusion360MCP").symlink_to(checkout, target_is_directory=True)
+    (add_ins / "AutodeskFusionMCP").symlink_to(checkout, target_is_directory=True)
 
     code = install_addon(addin_dir=add_ins, source=checkout)
     err = capsys.readouterr().err
 
     assert code == 1
     assert "is a symlink or junction" in err
-    assert (checkout / "Fusion360MCP.py").read_text(encoding="utf-8") == "import os\n"
+    assert (checkout / "AutodeskFusionMCP.py").read_text(
+        encoding="utf-8"
+    ) == "import os\n"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="junctions exist only on Windows")
@@ -524,7 +526,14 @@ def test_a_junction_target_is_refused_and_the_repo_is_untouched(tmp_path: Path, 
     add_ins = tmp_path / "AddIns"
     add_ins.mkdir()
     subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(add_ins / "Fusion360MCP"), str(checkout)],
+        [
+            "cmd",
+            "/c",
+            "mklink",
+            "/J",
+            str(add_ins / "AutodeskFusionMCP"),
+            str(checkout),
+        ],
         check=True,
         capture_output=True,
     )
@@ -534,12 +543,14 @@ def test_a_junction_target_is_refused_and_the_repo_is_untouched(tmp_path: Path, 
 
     assert code == 1
     assert "is a symlink or junction" in err
-    assert (checkout / "Fusion360MCP.py").read_text(encoding="utf-8") == "import os\n"
+    assert (checkout / "AutodeskFusionMCP.py").read_text(
+        encoding="utf-8"
+    ) == "import os\n"
 
 
 def test_a_target_that_is_a_regular_file_is_refused(tmp_path: Path, capsys):
     source = _add_on_tree(tmp_path)
-    add_ins = tmp_path / "AddIns" / "Fusion360MCP"
+    add_ins = tmp_path / "AddIns" / "AutodeskFusionMCP"
     add_ins.parent.mkdir()
     add_ins.write_text("not a directory", encoding="utf-8")
 
@@ -552,14 +563,14 @@ def test_a_target_that_is_a_regular_file_is_refused(tmp_path: Path, capsys):
 def test_a_stale_install_is_replaced(tmp_path: Path):
     source = _add_on_tree(tmp_path)
     add_ins = tmp_path / "AddIns"
-    stale = add_ins / "Fusion360MCP"
+    stale = add_ins / "AutodeskFusionMCP"
     stale.mkdir(parents=True)
     (stale / "gone.py").write_text("", encoding="utf-8")
 
     assert install_addon(addin_dir=add_ins, source=source) == 0
 
     assert not (stale / "gone.py").exists()
-    assert (stale / "Fusion360MCP.py").is_file()
+    assert (stale / "AutodeskFusionMCP.py").is_file()
 
 
 def test_a_stem_that_escapes_the_add_ins_directory_is_refused(tmp_path: Path):
@@ -594,7 +605,7 @@ def test_a_write_that_fails_is_reported_as_a_line(tmp_path: Path, monkeypatch, c
     an exit code rather than a traceback."""
     source = _add_on_tree(tmp_path)
     add_ins = tmp_path / "AddIns"
-    (add_ins / "Fusion360MCP").mkdir(parents=True)
+    (add_ins / "AutodeskFusionMCP").mkdir(parents=True)
 
     def read_only(path, *args, **kwargs):
         raise PermissionError(f"{path} is read-only")
@@ -608,7 +619,7 @@ def test_a_write_that_fails_is_reported_as_a_line(tmp_path: Path, monkeypatch, c
 
 
 def test_a_manifest_that_is_not_json_is_refused_as_a_line(tmp_path: Path, capsys):
-    source = _add_on_tree(tmp_path, extra={"Fusion360MCP.manifest": "not json"})
+    source = _add_on_tree(tmp_path, extra={"AutodeskFusionMCP.manifest": "not json"})
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
 
@@ -618,39 +629,42 @@ def test_a_manifest_that_is_not_json_is_refused_as_a_line(tmp_path: Path, capsys
 
 def test_a_manifest_without_a_version_is_refused_as_a_line(tmp_path: Path, capsys):
     source = _add_on_tree(
-        tmp_path, extra={"Fusion360MCP.manifest": '{"type": "addin"}'}
+        tmp_path, extra={"AutodeskFusionMCP.manifest": '{"type": "addin"}'}
     )
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
 
     assert code == 1
     assert "no version" in capsys.readouterr().err
-    assert not (tmp_path / "AddIns" / "Fusion360MCP").exists()
+    assert not (tmp_path / "AddIns" / "AutodeskFusionMCP").exists()
 
 
 def test_a_null_version_is_refused_as_a_line(tmp_path: Path, capsys):
     """`json` reads `null` as `None`, and `str(None)` follows: the key being present
     was never the contract, its value is."""
     source = _add_on_tree(
-        tmp_path, extra={"Fusion360MCP.manifest": '{"type": "addin", "version": null}'}
+        tmp_path,
+        extra={"AutodeskFusionMCP.manifest": '{"type": "addin", "version": null}'},
     )
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
 
     assert code == 1
     assert "no version" in capsys.readouterr().err
-    assert not (tmp_path / "AddIns" / "Fusion360MCP").exists()
+    assert not (tmp_path / "AddIns" / "AutodeskFusionMCP").exists()
 
 
 def test_an_empty_version_is_refused_as_a_line(tmp_path: Path, capsys):
     """An empty string would install and print an empty ``Version:`` line."""
-    source = _add_on_tree(tmp_path, extra={"Fusion360MCP.manifest": '{"version": ""}'})
+    source = _add_on_tree(
+        tmp_path, extra={"AutodeskFusionMCP.manifest": '{"version": ""}'}
+    )
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
 
     assert code == 1
     assert "no version" in capsys.readouterr().err
-    assert not (tmp_path / "AddIns" / "Fusion360MCP").exists()
+    assert not (tmp_path / "AddIns" / "AutodeskFusionMCP").exists()
 
 
 def test_a_whitespace_only_version_is_refused_as_a_line(tmp_path: Path, capsys):
@@ -659,20 +673,22 @@ def test_a_whitespace_only_version_is_refused_as_a_line(tmp_path: Path, capsys):
     The emptiness check was truthiness, and a space is truthy - so the collapse turned
     it into exactly the outcome `_manifest_version` says it exists to prevent.
     """
-    source = _add_on_tree(tmp_path, extra={"Fusion360MCP.manifest": '{"version": " "}'})
+    source = _add_on_tree(
+        tmp_path, extra={"AutodeskFusionMCP.manifest": '{"version": " "}'}
+    )
 
     code = install_addon(addin_dir=tmp_path / "AddIns", source=source)
 
     assert code == 1
     assert "no version" in capsys.readouterr().err
-    assert not (tmp_path / "AddIns" / "Fusion360MCP").exists()
+    assert not (tmp_path / "AddIns" / "AutodeskFusionMCP").exists()
 
 
 def test_an_unset_system_is_derived_from_this_machine(tmp_path: Path, monkeypatch):
     """`system=None` is the only value that dispatches to this machine.  A set-but-empty
     system is an unknown one, which `add_ins_dir` refuses rather than overrides."""
     monkeypatch.setattr(addon_install, "_current_system", lambda: "windows")
-    (tmp_path / "Autodesk" / "Autodesk Fusion 360").mkdir(parents=True)
+    (tmp_path / "Autodesk" / FUSION_ROOT_NAME).mkdir(parents=True)
 
     path = add_ins_dir(environ={"APPDATA": str(tmp_path)}, system=None)
 
@@ -683,7 +699,7 @@ def test_an_empty_system_is_refused_not_replaced_by_this_machine():
     with pytest.raises(InstallRefused) as exc:
         add_ins_dir(environ={"HOME": "/tmp"}, system="")
 
-    assert "Fusion 360 runs on Windows and macOS only" in str(exc.value)
+    assert "Fusion runs on Windows and macOS only" in str(exc.value)
 
 
 def test_the_copy_rule_matches_the_release_check():
@@ -722,9 +738,9 @@ def test_the_flag_installs_and_exits_without_starting_a_server(
     result = CliRunner().invoke(main, ["--install-addon", "--addin-dir", str(add_ins)])
 
     assert result.exit_code == 0, result.stderr
-    assert (add_ins / "Fusion360MCP" / "Fusion360MCP.py").is_file()
+    assert (add_ins / "AutodeskFusionMCP" / "AutodeskFusionMCP.py").is_file()
     assert "files copied" in result.stdout
-    assert "Fusion360MCP" in result.stdout
+    assert "AutodeskFusionMCP" in result.stdout
 
 
 def test_the_flag_sets_a_failing_exit_status_on_refusal(tmp_path: Path, monkeypatch):

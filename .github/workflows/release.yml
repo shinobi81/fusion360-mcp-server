@@ -38,7 +38,7 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         run: |
           uv export --no-hashes --format requirements-txt -o /tmp/req.txt
-          grep -v '^fusion360-mcp-server' /tmp/req.txt > /tmp/req-audited.txt || true
+          grep -v '^autodesk-fusion-mcp' /tmp/req.txt > /tmp/req-audited.txt || true
           uvx --from cyclonedx-bom cyclonedx-py requirements /tmp/req-audited.txt \
             --output-format JSON -o dist/sbom.cdx.json
 

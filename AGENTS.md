@@ -2,11 +2,11 @@
 
 ## Overview
 
-An MCP server (104 tools) connecting AI coding agents to Autodesk Fusion 360 for CAD
+An MCP server (104 tools) connecting AI coding agents to Autodesk Fusion for CAD
 automation. Two pieces:
 
 1. **MCP server** (this repo) — speaks MCP over stdio, forwards commands over TCP
-2. **Fusion 360 add-in** — runs inside Fusion, executes commands on the main thread
+2. **Fusion add-in** — runs inside Fusion, executes commands on the main thread
 
 ```text
 MCP client ──stdio──> MCP Server ──TCP :9876──> Fusion Add-in ──CustomEvent──> Main Thread
@@ -45,7 +45,7 @@ Ruff's one drift into it is PEP 758 (`except A, B:`), which
 `tests/test_addon_sources.py` fails the suite on.
 
 `uv run` **rebuilds the package** when `pyproject.toml` changes, and Windows will not let
-it replace `.venv/Scripts/fusion360-mcp-server.exe` while a running MCP server holds it
+it replace `.venv/Scripts/autodesk-fusion-mcp.exe` while a running MCP server holds it
 (`os error 32`). Use `uv run --no-sync …`, or stop the server first.
 
 Coverage is two gates: `pytest` floors the combined `src/` + `addon/server` total at 95
@@ -68,10 +68,11 @@ backlog only shrinks: a row nobody can demonstrate is not a tool to merge.
    nothing — and its name in `HandlerBase._COMMAND_NAMES`
    — `__init__` builds `self._commands` from that set, so a name with no method cannot be
    listed and a method with no name is unreachable
-2. Tool definition in `src/fusion360_mcp/tools.py` (`name` must match the command exactly)
-3. Mock handler in `src/fusion360_mcp/mock.py` + `_DISPATCH` entry
+2. Tool definition in `src/autodesk_fusion_mcp/tools.py` (`name` must match the command
+   exactly)
+3. Mock handler in `src/autodesk_fusion_mcp/mock.py` + `_DISPATCH` entry
 4. Mutations also go in `addon/server/mutation_commands.py`, the one canonical set; mock
-   mode and the connection read it through `src/fusion360_mcp/_mutation_commands.py`,
+   mode and the connection read it through `src/autodesk_fusion_mcp/_mutation_commands.py`,
    which imports that file by path — `tests/test_shared_tables.py` fails if the two ever
    become two objects
 5. Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`
@@ -92,7 +93,7 @@ backlog only shrinks: a row nobody can demonstrate is not a tool to merge.
 
 The MCP server forwards tool calls 1:1 — there is no mapping layer to touch — with one
 documented exception: a tool with its own client-side bound (`health`) needs a method on
-`Fusion360Connection` and a branch in `server._send`, or an MCP caller gets the generic
+`FusionConnection` and a branch in `server._send`, or an MCP caller gets the generic
 45 s and its retries.
 
 ## Conventions
@@ -107,7 +108,7 @@ documented exception: a tool with its own client-side bound (`health`) needs a m
 - Wire format is newline-delimited JSON over TCP; `ping` never touches the Fusion API.
 - Errors are data (`ok: false`, `error_kind`, `hints`), never raised across the wire. A
   new failure mode gets a rule in `addon/server/hints.py` — the canonical table, which
-  `src/fusion360_mcp/hints.py` imports by path rather than copying.
+  `src/autodesk_fusion_mcp/hints.py` imports by path rather than copying.
 - A parameter the add-in can refuse from the parameters alone belongs in
   `addon/server/rules.py`, which the handler raises from and mock mode answers with: one
   message, one `error_kind`, both sides. `tests/test_rules.py` compares the two answers.
@@ -202,7 +203,7 @@ too — fix each one, or record in the thread why it does not apply.
 ## Available tools (104)
 
 Grouped by area; `docs/TOOLS.md` has the argument-level description of each tool and
-`src/fusion360_mcp/tools.py` is the schema. A name not in this table is not a tool:
+`src/autodesk_fusion_mcp/tools.py` is the schema. A name not in this table is not a tool:
 list_tools returns exactly these, and the add-in dispatches on the same strings.
 `docs/TOOLS.md` records which of them has answered a real Fusion and what it answered —
 date, `app.version` and PR in each row's `Evidence` cell, `unproven` with a reason where
@@ -277,7 +278,7 @@ Six measured behaviours, worth reading instead of guessing:
   the operation reports `has_toolpath: true` through `cam_get_operation_info` (or
   `cam_list_operations`) — `cam_generate_toolpath` itself answers `generated`, `scope`
   and the name it resolved, and never whether the toolpath is valid.
-  **A partial object is not refused — it crashed Fusion 360**
+  **A partial object is not refused — it crashed Fusion**
   (no `holder`, empty `start-values`), taking the document's unsaved state with it, which
   is why `addon/server/cam_tool.py` emits the whole shape — and why a caller-supplied
   `tool_json` is only shape-checked: 257 of Fusion's own 807 sample tools carry no
@@ -356,8 +357,8 @@ the _right_ thing.
 - **Tool annotations** — `readOnlyHint`, `destructiveHint`, `idempotentHint` on every tool.
   Untrusted behavioural hints, not authorization. See the
   [MCP Tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools).
-- **Resources** — `fusion360://status`, `fusion360://design`, `fusion360://parameters`
-- **Resource templates** — `fusion360://body/{name}`, `fusion360://component/{name}`
+- **Resources** — `autodesk-fusion-mcp://status`, `autodesk-fusion-mcp://design`, `autodesk-fusion-mcp://parameters`
+- **Resource templates** — `autodesk-fusion-mcp://body/{name}`, `autodesk-fusion-mcp://component/{name}`
 - **Prompts** — `create-box`, `model-threaded-bolt`, `sheet-metal-enclosure`
 - **Structured errors** — `isError=True` when the add-in reports a failure, carrying
   `error_kind`, `hints` and a traceback so an agent can branch on the failure mode.
@@ -401,4 +402,4 @@ the _right_ thing.
   the running class answers exactly the methods the command modules declare (see
   `docs/TESTING.md`).
 - After any error, call `get_scene_info` to check whether the operation partially applied.
-- Logs are written to `~/fusion360mcp.log` by the add-in.
+- Logs are written to `~/autodeskfusionmcp.log` by the add-in.

@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from fusion360_mcp import reporting
+from autodesk_fusion_mcp import reporting
 
 
 @pytest.fixture(autouse=True)
@@ -108,7 +108,7 @@ class TestScrub:
 
     def test_an_absolute_path_outside_home_keeps_its_file_name(self):
         text, counts = reporting.scrub(
-            r"opened D:\git\fusion360-mcp-server\src\thing.py", home=self.HOME
+            r"opened D:\git\autodesk-fusion-mcp\src\thing.py", home=self.HOME
         )
 
         assert text == "opened thing.py"

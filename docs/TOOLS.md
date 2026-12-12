@@ -29,9 +29,9 @@ Each row is one tool, across four columns:
 - **Use cases** — one line per case, `✅` or `❌`, joined with `<br>`, with `— <why>` on
   every `❌`. This is the column that says whether a tool is tested: a row with no `✅`
   has no passing case, and a row with both tells you exactly which behaviour was tried.
-- **Fusion360 version** — the `app.version` the passing case answered on, or `—` when
+- **AutodeskFusion version** — the `app.version` the passing case answered on, or `—` when
   there is no passing case to name. The Diagnostics table heads it
-  `fusion360-mcp-server version` instead, because the data is read where there is no
+  `autodesk-fusion-mcp version` instead, because the data is read where there is no
   Fusion build to cite: a draft built by the MCP server records Fusion's version when the
   call reached it and the package version otherwise.
 - **Description** — what the tool does, in the short form a caller scans.
@@ -59,10 +59,10 @@ The tables are not column-padded, so a row can be edited without touching its ne
 
 ## Scene & Query
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `ping` | ✅ answered `{status: pong}` | 2706.1.17 | Health check (instant, no Fusion API) |
-| `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion 360: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
+| `health` | ✅ answered `app_version` `2706.1.17`<br>❌ main thread wedged — no answer in the 3 s bound — `Lost connection to Fusion: timed out` — while the main thread ran a 12 s `execute_code` and `ping` answered in 0.00 s (#161) | 2706.1.17 | Health check on Fusion's main thread: `app_version`, `active_document`, `queue_depth`; times out when the thread is wedged, where `ping` still answers |
 | `get_scene_info` | ✅ reported a 62-entry timeline's 5 bodies, each with the component that holds it (#205)<br>✅ reported each body's `occurrence` beside its `component` (#212 — on 2707.1.23) | 2707.1.23 | Design name, bodies (the root's own and every occurrence's, with `component` and `occurrence`), sketches and features (each the root's own count), camera |
 | `get_object_info` | ✅ answered a body's face/edge/vertex counts, volume and bbox, naming its `component` (#205)<br>✅ refused a bare `Body1` two components share as `BODY_AMBIGUOUS`, naming `Base/Body1` and `Sopra/Body1` (#212)<br>✅ answered `Base/Body1` (volume 8.0) and `Sopra/Body1` (volume 1.0), each naming its component (#212) | 2707.1.23 | Detailed info about a named body or sketch; `name` takes `Component/Body`, and a bare name two components share is refused rather than answered for the first match |
 | `list_edges` | ✅ answered a box's twelve edges with index and midpoint<br>✅ resolved `body_name="Sopra"` to the component's single body and reported `component: Sopra` with its 12 edges (#212) | 2707.1.23 | A body's edges: index, endpoints, midpoint, length, curve type, and the `component`/`occurrence` the name resolved to; `body_name` takes `Component/Body` |
@@ -129,7 +129,7 @@ it), and the leaf is accepted as a qualifier while no other occurrence shares it
 
 ## Document
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `new_document` | ✅ created an active parametric design document | 2706.1.17 | Create a design document and make it active — the way in from a cold start; a document made in Fusion's UI is not the same thing and rejects `addNewComponent` |
 | `save_document` | ✅ refused an untitled document with no name (nothing written) | 2706.1.17 | Save the active document in place, or an untitled one by name into Fusion's active data folder (no local-file save exists in this API); answers `saved`, `name`, `folder`, `saved_as` and `is_modified`; a `name` passed for an already-saved document is ignored and echoed as `name_ignored` |
@@ -159,7 +159,7 @@ parametric: `changed: true` both ways
 
 ## Sketching
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `create_sketch` | ✅ created `Sketch1` on xy with a z offset | 2706.1.17 | New sketch on xy/yz/xz plane, optional offset |
 | `draw_rectangle` | ✅ reported `model_origin` for a 10x10 rectangle | 2706.1.17 | Rectangle in most recent sketch, or in `sketch_name` |
@@ -251,7 +251,7 @@ at all is refused instead — `INVALID_INPUT`, where Fusion's own message is
 
 ## Features
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `extrude` | ✅ cut a 15.7 g void from a box<br>✅ extruded a 3x3 rectangle 1 cm three ways — `positive`, `negative` and `symmetric` — each on the side it named (2707.1.23) (#232)<br>✅ cut 0.5 cm deep on the negative side from a 24 cm³ box (2707.1.23) (#232)<br>❌ `direction` `"both"` or `"Negative"` — refused as `INVALID_INPUT`: the value cannot be read, and defaulting it would build on the positive side and answer `ok: true` (2707.1.23) (#232) | 2707.1.23 | Extrude a sketch profile; `direction` (`positive`/`negative`/`symmetric`) picks the side, and `target_body` limits a cut/join/intersect |
 | `revolve` | ✅ revolved a 2x4 cm rectangle 360 deg<br>❌ axis out of the sketch plane — refused as `AXIS_OUT_OF_PLANE`: the axis left the profile's sketch plane, so Fusion never saw the call (2706.1.17) | 2706.1.17 | Revolve about a model-space axis (must be coplanar with the profile); `target_body` limits a cut/join/intersect |
@@ -390,7 +390,7 @@ what a selection returns.
 
 ## Body Operations
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `move_body` | ✅ moved a body and the root bbox followed, measured (#157) | 2706.1.17 | Translate a body by (x, y, z) |
 | `rename_body` | ✅ renamed a body, reporting `old_name` and `new_name` (#157) | 2706.1.17 | Rename a body (searches root and all components) |
@@ -419,7 +419,7 @@ reported what it removed (#157)
 
 ## Timeline
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `get_timeline` | ✅ read a 62-entry timeline at marker 62, and `limit=3` answered `truncated: true` (#205) | 2706.1.17 | Read the timeline: entries, applied state, health, marker |
 | `set_timeline_position` | ✅ rolled 62 → 30 → 62, each read back, with `index`, `direction` and `bodies_visible` (#205) | 2706.1.17 | Move the timeline marker to a position or a named feature, verified; `index` is the 0-based entry it now sits after |
@@ -454,7 +454,7 @@ delete pulls the marker back with the entry). A mid-history name was refused wit
 
 ## Direct Primitives
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `create_box` | ✅ reported `deltas` body_count 0 -> 1 and 502.4 g | 2706.1.17 | Box (via TemporaryBRepManager, history-less), centred on `center_x`/`center_y`/`center_z`: it spans half its size either side of that point on every axis |
 | `create_box_parametric` | ✅ reported `deltas` body_count 0 -> 1 and 62.8 g (#157) | 2706.1.17 | History-based box: sketch rectangle + dimensions + extrude. `length`/`width`/`height` accept numbers (cm) or string expressions referencing User Parameters (e.g. `"boxL"`, `"outer - 2*wall_t"`) |
@@ -483,7 +483,7 @@ minor 1 at (50,0,0)
 
 ## Surface Operations
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `patch_surface` | ✅ created a surface body, body_count +1 (#157) | 2706.1.17 | Create a patch surface from a sketch profile. `continuity` applies to B-Rep edge boundaries and is ignored for sketch curves, which is this tool's only accepted boundary |
 | `stitch_surfaces` | ✅ stitched a patch with the surface ruled off its edge | 2706.1.17 | Stitch surface bodies into one |
@@ -541,7 +541,7 @@ answer for one body named two ways, `Component1/Body1` with `tool_name: "Body1"`
 
 ## Sheet Metal
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `create_flange` | ✅ a 2 cm, 90 deg edge flange on a sheet-metal body | 2706.1.17 | Create an edge flange. `distance` is the flange length; `bend_radius_override` applies to this flange only |
 | `create_bend` | ✅ a 90 deg fold along a sketch line on the bottom face | 2706.1.17 | Fold along a sketch line. `stationary_face_index` is the face that stays fixed - a wrong one bends the part the wrong way; `line_position` is where the line sits in the flat state |
@@ -569,7 +569,7 @@ which Fusion refuses with `a side face may have been selected`
 
 ## Construction Geometry
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `create_construction_plane` | ✅ built a plane (`Plane1`, then `Plane2` for `edge_name="Y"`) | 2706.1.17 | Offset, angle, midplane, 3-point, tangent (`body_name` + `face_index`; `angle` + `plane`, or `point_one`) |
 | `create_construction_axis` | ✅ `perpendicular_at_point` on face 0 of a box | 2706.1.17 | Two-point, intersection, edge, perpendicular (`face_index` + `point_one`) |
@@ -618,7 +618,7 @@ Passing both is refused from the parameters alone, so real and mock mode answer 
 
 ## Assembly
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `create_component` | ✅ created `C1` | 2706.1.17 | Create a sub-assembly component |
 | `add_joint` | ✅ a revolute joint from two Ø10 mm cylindrical faces | 2706.1.17 | Joint between two components |
@@ -696,7 +696,7 @@ Every `add_joint` result carries the measurements behind that:
 
 ## Inspection & Analysis
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `measure_distance` | ✅ measured 1.0 cm between two points given as `x,y,z` strings<br>✅ measured `Base/Body1` against `Sopra/Body1` (#212 — on 2707.1.23) | 2707.1.23 | Minimum distance between a body and another body or a point; each entity is a body name (`Component/Body` accepted) or `x,y,z` |
 | `measure_angle` | ✅ answered 90.0 deg between face 0 of two boxes | 2706.1.17 | Angle between the first face of two bodies, by body name (`Component/Body` accepted) |
@@ -737,7 +737,7 @@ the same STL imported twice: 20 nodes, every deviation 0.0
 
 ## Appearance
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `set_appearance` | ✅ applied `Steel - Satin` to a body | 2706.1.17 | Assign material appearance from library |
 | `set_color` | ✅ answered `ok` with identical deltas and no no-op warning | 2706.1.17 | **(2026+)** Assign a flat RGB color (+ opacity) to a body |
@@ -754,7 +754,7 @@ no no-op warning (#157)
 
 ## Parameters
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `get_parameters` | ✅ answered `count: 0` and an empty parameter list | 2706.1.17 | List all user parameters |
 | `create_parameter` | ✅ created `plate_width` at 42 mm | 2706.1.17 | Create a new parameter |
@@ -779,7 +779,7 @@ parameter list
 
 ## Import / Export
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `import_mesh` | ✅ imported `block.stl` twice as mesh bodies | 2706.1.17 | Import STL/OBJ/3MF as mesh body via `MeshBodies.add()`. Unit-aware (`mm`/`cm`/`m`/`in`/`ft`). Returns the mesh name and bounding box |
 | `export_stl` | ✅ wrote a 10x10x10 cm body to `block.stl` | 2706.1.17 | Export body as STL (supports bodies inside components) |
@@ -817,7 +817,7 @@ does
 
 ## CAM / Manufacturing
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `cam_create_setup` | ✅ created `Setup1` over a body with relative-box stock offsets | 2706.1.17 | Create a manufacturing setup (milling/turning/cutting); applies stock mode/offsets |
 | `cam_create_operation` | ✅ aimed a `face` operation through its `stockContours`<br>✅ aimed `slot` at `pockets` and `trace` at `curves`; both generated `has_toolpath: true`<br>✅ aimed `engrave` at `contours`<br>❌ `engrave` generation — Fusion refused the tool: `Tool (flat end mill) is not supported for the strategy.`<br>❌ no tool selected — `hasError` at `generateToolpath`: `Toolpath requires tool to be selected.` (2706.1.17) | 2707.1.23 | Add a machining operation (Fusion's strategy names only); applies stepdown/feed/speed/coolant, `face_indices` selects geometry for the nine strategies a selection can be applied to, and `tool_diameter` (cm) attaches a flat end mill so the operation can generate — `tool_json` takes a complete tool object instead, and `tool_number` alone reuses one the document library already holds; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
@@ -924,7 +924,7 @@ and `Operation.tool` takes the result without the library count changing.
 
 ## Code Execution
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `execute_code` | ✅ ran a script<br>✅ `design.rootComponent.bRepBodies.count` answered `read_only: true` with no `deltas` and no warning (#213 — on 2707.1.23)<br>✅ the same call with a script that assigns an attribute kept the `deltas` block and the no-op warning<br>✅ a `print`/local-assignment probe answered `read_only: true` and still returned its `output`<br>❌ a `NameError` in the script — refused as `SCRIPT_ERROR` naming line 1 (2707.1.23) (#244)<br>❌ `bRepBodies.item(999)` inside the script — refused as `FUSION_REFUSED`, `3 : Bad index parameter`, not relabelled (2707.1.23) (#244) | 2707.1.23 | Run arbitrary Python in Fusion (REPL-style); a script that provably cannot write answers `read_only: true` and carries no `deltas`/warning; `checkpoint=True` saves the document first where it can and reports `saved_before` (`checkpoint_skipped` says why not) |
 
@@ -960,7 +960,7 @@ name, called `.item()` and `print(...)` answered `read_only: true` and returned 
 
 ## Perception
 
-| Tool | Use cases | Fusion360 version | Description |
+| Tool | Use cases | AutodeskFusion version | Description |
 | ---- | ---- | ---- | ---- |
 | `render_view` | ✅ returned a PNG | 2706.1.17 | Capture the active viewport as PNG (optional camera preset: iso/front/top/...). Returns an image block for visual verification |
 
@@ -973,15 +973,15 @@ name, called `.item()` and `print(...)` answered `read_only: true` and returned 
 
 ## Diagnostics
 
-| Tool | Use cases | fusion360-mcp-server version | Description |
+| Tool | Use cases | autodesk-fusion-mcp version | Description |
 | ---- | ---- | ---- | ---- |
 | `report_issue` | ✅ filed via `gh` and `GITHUB_TOKEN`, and degraded to the form<br>✅ via `gh`<br>✅ via `GITHUB_TOKEN`<br>✅ neither credential | 0.11.1 | File a GitHub issue from a failure this session recorded: a draft call returns the exact title and body (journal steps, envelope, environment), and only a second call carrying that `draft_id` files it. Uses `gh` then `GH_TOKEN`/`GITHUB_TOKEN`, and degrades to a prefilled form link; personal paths are scrubbed from every field |
 
 <details><summary>Record</summary>
 
 **`report_issue`** — 2026-11-29, `0.11.1`, #191: filed
-<https://github.com/shinobi81/fusion360-mcp-server/issues/192> via `gh` and
-<https://github.com/shinobi81/fusion360-mcp-server/issues/193> via `GITHUB_TOKEN` from a
+<https://github.com/shinobi81/autodesk-fusion-mcp/issues/192> via `gh` and
+<https://github.com/shinobi81/autodesk-fusion-mcp/issues/193> via `GITHUB_TOKEN` from a
 live session whose `fillet(radius=50)` on a 10 cm box was refused on 2706.1.17, and
 degraded to the prefilled form with neither credential; `grep` found no home path, user
 name or hostname in either body

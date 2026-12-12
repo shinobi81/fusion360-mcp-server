@@ -22,7 +22,7 @@ import inspect
 
 import pytest
 
-from fusion360_mcp.hints import classify
+from autodesk_fusion_mcp.hints import classify
 from tests.fakes.bodies import FakeBody, FakeFace
 from tests.fakes.collection import FakeCollection
 from tests.fakes.design import FakeComponent, FakeDesign, FakeOccurrence

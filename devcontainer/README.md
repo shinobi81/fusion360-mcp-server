@@ -1,11 +1,11 @@
 # Devcontainer setup
 
-Run `fusion360-mcp-server` from inside a Docker devcontainer (e.g. VS Code's Dev
-Containers extension) while Fusion 360 runs on the Windows host.
+Run `autodesk-fusion-mcp` from inside a Docker devcontainer (e.g. VS Code's Dev
+Containers extension) while Fusion runs on the Windows host.
 
 ## The problem
 
-`fusion360-mcp-server` connects to `localhost:9876` to reach the Fusion add-in. From
+`autodesk-fusion-mcp` connects to `localhost:9876` to reach the Fusion add-in. From
 inside a Docker container, `localhost` is the container's own loopback — not the Windows
 host where Fusion is running. Three things stand in the way:
 
@@ -21,7 +21,7 @@ Devcontainer
   MCP client
     └── spawns fusion-mcp-wrapper.sh (stdio MCP subprocess)
          ├── Python TCP relay  localhost:9876 ──────────────────────┐
-         └── uvx fusion360-mcp-server  (connects to localhost:9876) ┘
+         └── uvx autodesk-fusion-mcp  (connects to localhost:9876) ┘
                                                                      │ relayed to
                                                               host.docker.internal:9876
                                                                      │
@@ -39,7 +39,7 @@ Two scripts handle it:
    persist across reboots.
 2. **`fusion-mcp-wrapper.sh`** (devcontainer-side, configured as your MCP client's stdio
    command) — starts a Python TCP relay forwarding the container's `localhost:9876` to
-   `host.docker.internal:9876`, then execs `uvx fusion360-mcp-server --mode socket`. The
+   `host.docker.internal:9876`, then execs `uvx autodesk-fusion-mcp --mode socket`. The
    MCP server connects to `localhost:9876` unchanged; the relay bridges it to the
    Windows host.
 
@@ -48,7 +48,7 @@ Two scripts handle it:
 ### 1. Install the Fusion add-in (Windows)
 
 Follow the main README — copy the `addon` directory into Fusion's add-ins folder and
-start it via Shift+S → Add-Ins → Fusion360MCP → Run. Confirm in TEXT COMMANDS:
+start it via Shift+S → Add-Ins → AutodeskFusionMCP → Run. Confirm in TEXT COMMANDS:
 
 ```text
 [MCP] Server listening on localhost:9876
@@ -153,7 +153,7 @@ connected end-to-end.
 | MCP client shows server disconnected    | Wrapper failed to start                              | Run the wrapper manually (`bash devcontainer/fusion-mcp-wrapper.sh`) and check stderr |
 | `uvx: not found`                        | uv not installed in container                        | Install uv (see Prerequisites)                                                        |
 | Python relay error: address in use      | Stale relay from a previous run                      | `lsof -ti:9876 \| xargs kill`                                                         |
-| TCP test: connection refused            | Fusion add-in not running on host                    | Shift+S → Add-Ins → Fusion360MCP → Run                                                |
+| TCP test: connection refused            | Fusion add-in not running on host                    | Shift+S → Add-Ins → AutodeskFusionMCP → Run                                           |
 | TCP test: connection timed out          | Bridge script not run, or firewall blocking          | Re-run `fusion-mcp-bridge.ps1` as Administrator                                       |
 | Bridge script: no Docker adapters found | Docker Desktop not running, or unusual network setup | Check `Get-NetIPAddress` shows a 172.16–31.x adapter                                  |
 

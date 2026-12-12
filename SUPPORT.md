@@ -16,13 +16,13 @@ in it to act on.
 
 ## Asking a question
 
-Use [Discussions](https://github.com/shinobi81/fusion360-mcp-server/discussions) if
+Use [Discussions](https://github.com/shinobi81/autodesk-fusion-mcp/discussions) if
 enabled on the repository, otherwise open an issue and say it is a question. Include
 your Fusion build, the tag you installed, and the tool result.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/shinobi81/fusion360-mcp-server/issues/new/choose)
+Open an [issue](https://github.com/shinobi81/autodesk-fusion-mcp/issues/new/choose)
 using the bug template. The two fields that decide most reports are the **Fusion build**
 and the **full tool result**. This server returns failures as data, so paste the whole
 envelope — `ok`, `error_kind`, `error_message`, `hints`, `traceback` — rather than a
@@ -31,7 +31,7 @@ paraphrase.
 ## Reporting a vulnerability
 
 Do **not** open an issue. Use private reporting:
-<https://github.com/shinobi81/fusion360-mcp-server/security/advisories/new>. Details and
+<https://github.com/shinobi81/autodesk-fusion-mcp/security/advisories/new>. Details and
 scope are in [SECURITY.md](SECURITY.md).
 
 ## What gets prioritised
@@ -42,7 +42,7 @@ without doing what it says — then everything else.
 
 ## Not supported
 
-- Autodesk Fusion 360 itself. Report those to Autodesk. - The published PyPI 0.1.0,
+- Autodesk Fusion itself. Report those to Autodesk. - The published PyPI 0.1.0,
   which predates every fix here and breaks under mcp 2.x. Install a tag. - Running the
   add-in's socket across an untrusted network: it is unauthenticated by design (see
   [SECURITY.md](SECURITY.md)).

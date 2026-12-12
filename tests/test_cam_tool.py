@@ -9,7 +9,7 @@ whatever the caller passed:
   assigned to ``Operation.tool``, after which ``generateToolpath`` completes and
   ``hasToolpath`` answers ``True``.
 * A **partial** object (no ``holder``, an empty ``start-values``) did not raise
-  and did not refuse: Fusion 360 **exited** during ``createFromJson``, taking the
+  and did not refuse: Fusion **exited** during ``createFromJson``, taking the
   document's unsaved state with it. That is why every key is emitted, and why
   the key sets are pinned here rather than assumed.
 """

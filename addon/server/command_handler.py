@@ -1,5 +1,5 @@
 """
-Fusion360 Command Handler
+AutodeskFusion Command Handler
 
 The composed handler: ``CommandHandler`` is ``HandlerBase`` plus one class per
 domain and declares nothing itself.  Every command it answers is called on the

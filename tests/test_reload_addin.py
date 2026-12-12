@@ -210,7 +210,7 @@ def test_a_module_without_a_command_class_is_refused(one_command_module):
 
 
 class FakeConnection:
-    """Stands in for ``Fusion360Connection``: records calls, replays one reply."""
+    """Stands in for ``FusionConnection``: records calls, replays one reply."""
 
     def __init__(self, methods: list[str], file: str = "handler.py", raises=None):
         self.methods = methods
@@ -252,9 +252,9 @@ def _declared(module) -> set[str]:
 
 
 def _patched(monkeypatch, connection: FakeConnection):
-    """Point the script's ``Fusion360Connection`` at *connection*."""
+    """Point the script's ``FusionConnection`` at *connection*."""
     module = _script()
-    monkeypatch.setattr(module, "Fusion360Connection", lambda **kwargs: connection)
+    monkeypatch.setattr(module, "FusionConnection", lambda **kwargs: connection)
     return module
 
 
@@ -335,7 +335,7 @@ def test_a_foreign_checkout_is_refused_before_anything_changes(
     module = _script()
     connection = FakeConnection(
         sorted(_declared(module)),
-        file="C:/Users/someone/AppData/Roaming/Autodesk/AddIns/Fusion360MCP/addon/"
+        file="C:/Users/someone/AppData/Roaming/Autodesk/AddIns/AutodeskFusionMCP/addon/"
         "server/command_handler.py",
     )
     module = _patched(monkeypatch, connection)
@@ -348,7 +348,7 @@ def test_a_foreign_checkout_is_refused_before_anything_changes(
     # The answer printed before anything else, then the refusal naming both trees.
     assert "add-in loaded: C:/Users/someone/" in captured.out
     assert "not this checkout" in captured.err
-    assert "AddIns/Fusion360MCP" in captured.err
+    assert "AddIns/AutodeskFusionMCP" in captured.err
     assert str(module.SERVER) in captured.err
 
 
@@ -408,7 +408,7 @@ def test_the_command_line_survives_an_interpreter_that_strips_docstrings():
 
 def test_a_fused_addin_is_reported_not_raised(monkeypatch, capsys):
     """A TIMEOUT arrives as FusionError; the reader gets a line, not a traceback."""
-    from fusion360_mcp.connection import FusionError
+    from autodesk_fusion_mcp.connection import FusionError
 
     module = _patched(monkeypatch, FakeConnection([], raises=FusionError("timeout")))
 

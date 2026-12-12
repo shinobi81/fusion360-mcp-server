@@ -1,4 +1,4 @@
-"""Fusion360 MCP Server — bridges MCP clients to the Fusion360MCP add-in."""
+"""Autodesk Fusion MCP Server — bridges MCP clients to the AutodeskFusionMCP add-in."""
 
 from .server import main
 

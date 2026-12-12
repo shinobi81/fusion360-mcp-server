@@ -7,7 +7,8 @@ and plain strings and have no kind to state.
 
 These import the canonical module (``addon.server.hints``) rather than the package's
 name for it: this is the file the add-in raises from, and importing it here gives the
-test a ``Refusal`` class of its own.  ``fusion360_mcp.hints`` reaches the same file
+test a ``Refusal`` class of its own.  ``autodesk_fusion_mcp.hints`` reaches the same
+file
 through a shim, so a test that used that name would classify the shim's class, not the
 add-in's.  Reached through the module object, not by name, because ``reload_handler``
 re-executes that module and replaces the class — a by-name import kept pointing at the
@@ -22,7 +23,7 @@ import pathlib
 import pytest
 
 from addon.server import hints as addon_hints
-from fusion360_mcp import hints as shim
+from autodesk_fusion_mcp import hints as shim
 from tests.fakes.bodies import body_with_edges
 from tests.fakes.design import FakeDesign
 from tests.fakes.runtime import PARAMETRIC
@@ -142,7 +143,8 @@ def test_a_fusion_message_still_comes_from_the_table():
 def test_the_package_hints_refuses_identically(kind, message, hints):
     """Two module objects from one file, two ``Refusal`` classes, one behaviour.
 
-    ``src/fusion360_mcp/hints.py`` reaches the add-in's file through a shim, and the
+    ``src/autodesk_fusion_mcp/hints.py`` reaches the add-in's file through a shim, and
+    the
     add-in's own module is loaded a second time here — so each holds a class object of
     its own while both read one table.  The server only classifies the strings that
     cross the wire, so a drift would surface nowhere else.

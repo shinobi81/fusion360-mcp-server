@@ -12,7 +12,7 @@ shape can be tested without a running Fusion instance.
   ``Operation.tool`` registers it in ``documentToolLibrary`` and
   ``generateToolpath`` then finishes with ``hasToolpath`` ``True``.
 * A **partial** object (no ``holder``, an empty ``start-values``) neither raised
-  nor refused: Fusion 360 **exited** during ``createFromJson``. A trimmed shape
+  nor refused: Fusion **exited** during ``createFromJson``. A trimmed shape
   is therefore not an optimisation available here, whatever it looks like.
 
 The units are millimetres because the shipped libraries are millimetres
@@ -135,7 +135,7 @@ def build_tool_json(
         or f"#{tool_number_value:g} Ø{diameter_mm:g}mm Flat Endmill",
         "unit": "millimeters",
         "type": "flat end mill",
-        "vendor": "fusion360-mcp-server",
+        "vendor": "autodesk-fusion-mcp",
         "product-id": "",
         "product-link": "",
         "guid": str(uuid.uuid4()),

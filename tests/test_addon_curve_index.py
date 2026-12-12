@@ -27,10 +27,10 @@ from __future__ import annotations
 
 import pytest
 
-import fusion360_mcp.mock as mock_mod
+import autodesk_fusion_mcp.mock as mock_mod
 from addon.server import hints as addon_hints
-from fusion360_mcp.hints import classify
-from fusion360_mcp.tools import TOOLS
+from autodesk_fusion_mcp.hints import classify
+from autodesk_fusion_mcp.tools import TOOLS
 from tests.fakes.design import FakeDesign
 from tests.fakes.runtime import FakePoint3D
 from tests.fakes.sketch import FakeSketch

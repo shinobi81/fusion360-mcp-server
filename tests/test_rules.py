@@ -18,7 +18,7 @@ import pytest
 from addon.server import hints as addon_hints
 from addon.server import rules
 from addon.server.cam_tool import build_tool_json
-from fusion360_mcp import _rules, mock
+from autodesk_fusion_mcp import _rules, mock
 from tests.fakes.bodies import FakeBody, FakeFace, body_with_edges
 from tests.fakes.collection import FakeCollection
 from tests.fakes.design import FakeComponent, FakeDesign, FakeOccurrence

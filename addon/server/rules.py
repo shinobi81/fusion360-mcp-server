@@ -11,9 +11,9 @@ Pure by design: no ``adsk``, no I/O, no import of the handler or of mock mode, s
 server package can import this file directly.
 
 This file is canonical — the addon is installed into Fusion's AddIns folder at deploy
-time and cannot import from the MCP server package, so ``src/fusion360_mcp/_rules.py``
-imports this file by path (see ``src/fusion360_mcp/_canonical.py``) instead of copying
-it.
+time and cannot import from the MCP server package, so
+``src/autodesk_fusion_mcp/_rules.py`` imports this file by path (see
+``src/autodesk_fusion_mcp/_canonical.py``) instead of copying it.
 """
 
 from __future__ import annotations

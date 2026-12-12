@@ -1,5 +1,5 @@
 """
-Fusion360 MCP Socket Server
+Autodesk Fusion MCP Socket Server
 
 TCP socket on 127.0.0.1:9876.  Each client gets its own daemon thread.
 All Fusion API work is dispatched through the EventBridge so it runs on
@@ -25,7 +25,7 @@ _MAX_RESTARTS = 10  # consecutive restart cap before giving up
 _MAX_BUFFER_BYTES = 16 * 1024 * 1024  # close clients that never frame a message
 
 
-class Fusion360MCPServer:
+class AutodeskFusionMCPServer:
     """TCP server that receives JSON commands and dispatches via EventBridge."""
 
     def __init__(self, event_bridge, host="127.0.0.1", port=9876):

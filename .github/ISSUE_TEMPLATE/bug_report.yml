@@ -13,7 +13,7 @@ body:
   - type: input
     id: fusion-build
     attributes:
-      label: Fusion 360 build
+      label: Fusion build
       description: |
         Fusion → Help → About (e.g. 2706.1.17). Behaviour differs across
         builds.
@@ -83,5 +83,5 @@ body:
     attributes:
       label: Add-in log tail (optional)
       description: |
-        Last lines of `~/fusion360mcp.log` while the problem occurred.
+        Last lines of `~/autodeskfusionmcp.log` while the problem occurred.
       render: text

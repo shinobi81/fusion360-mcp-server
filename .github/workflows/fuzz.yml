@@ -55,7 +55,7 @@ jobs:
       # in module mode, and module mode also puts the repo root on `sys.path` so
       # `from addon.server…` resolves.
       #
-      # `addon/server/__init__.py` opens `~/fusion360mcp.log` at import, so the
+      # `addon/server/__init__.py` opens `~/autodeskfusionmcp.log` at import, so the
       # runner needs a writable `$HOME`. GitHub's ubuntu runners have one; a
       # locked-down container would fail each target at import, before a single
       # input runs.

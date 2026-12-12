@@ -33,7 +33,7 @@ import json
 import sys
 from pathlib import Path
 
-from fusion360_mcp.connection import Fusion360Connection
+from autodesk_fusion_mcp.connection import FusionConnection
 
 SERVER = Path(__file__).resolve().parent.parent / "addon" / "server"
 
@@ -64,15 +64,17 @@ print(json.dumps({{"refs": refs, "missing": sorted(missing), "version": app.vers
 def _audit(host: str | None, port: int | None) -> tuple[int, dict | None]:
     """Send the audit to Fusion and return (exit code, its report)."""
     if host is not None and port is not None:
-        connection = Fusion360Connection(host=host, port=port)
+        connection = FusionConnection(host=host, port=port)
     elif host is not None:
-        connection = Fusion360Connection(host=host)
+        connection = FusionConnection(host=host)
     elif port is not None:
-        connection = Fusion360Connection(port=port)
+        connection = FusionConnection(port=port)
     else:
-        connection = Fusion360Connection()
+        connection = FusionConnection()
     if not connection.connect():
-        print("not connected: is the Fusion360MCP add-in running?", file=sys.stderr)
+        print(
+            "not connected: is the AutodeskFusionMCP add-in running?", file=sys.stderr
+        )
         return 1, None
 
     try:

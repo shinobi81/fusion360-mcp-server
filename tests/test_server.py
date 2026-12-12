@@ -5,8 +5,8 @@ import re
 
 import pytest
 
-from fusion360_mcp import connection, hints, reporting, server
-from fusion360_mcp.server import _send
+from autodesk_fusion_mcp import connection, hints, reporting, server
+from autodesk_fusion_mcp.server import _send
 
 
 def _example_value(prop: dict):
@@ -111,7 +111,7 @@ class TestSendRouting:
 
     def test_mock_mode_all_tools_succeed(self):
         """Every registered tool should succeed through mock routing."""
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.tools import TOOLS
 
         # ``report_issue`` is exempt from the marker: `mode: "mock"` means "this
         # answer is mock data instead of Fusion's", and its draft is built from a real
@@ -195,7 +195,7 @@ class TestSendJournals:
     def test_an_add_in_error_is_journaled_with_its_traceback_and_still_raised(
         self, monkeypatch
     ):
-        from fusion360_mcp.connection import FusionError
+        from autodesk_fusion_mcp.connection import FusionError
 
         class _Broken:
             def send_command(self, *args, **kwargs):
@@ -250,7 +250,7 @@ class TestSendJournals:
         """``report_issue`` never touches Fusion, so its failures are not socket ones.
 
         A raise here used to reach ``call_tool``'s generic handler, which answers
-        "make sure Fusion 360 is running" and calls ``reset_connection()`` — advice for
+        "make sure Fusion is running" and calls ``reset_connection()`` — advice for
         a dead add-in, and a dropped connection for a path that never opened one.
         """
 
@@ -320,7 +320,7 @@ class TestToolAnnotations:
     """Verify tool annotations are present and correct."""
 
     def test_all_tools_have_annotations(self):
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.tools import TOOLS
 
         for t in TOOLS:
             ann = t.get("annotations")
@@ -330,7 +330,7 @@ class TestToolAnnotations:
             assert "idempotentHint" in ann
 
     def test_read_only_tools(self):
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.tools import TOOLS
 
         read_only_names = {
             "health",
@@ -364,7 +364,7 @@ class TestToolAnnotations:
                 )
 
     def test_destructive_tools(self):
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.tools import TOOLS
 
         destructive = {
             "delete_all",
@@ -390,7 +390,7 @@ class TestToolAnnotations:
         one, or adding `set_joint_value` (pinned `False` today), is its own change to a
         shipped tool's annotation: this test holds the line at what is there.
         """
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.tools import TOOLS
 
         read_only = {
             "health",
@@ -428,7 +428,7 @@ class TestToolAnnotations:
             assert ann["idempotentHint"] is (t["name"] in idempotent), t["name"]
 
     def test_annotations_in_mcp_tool_objects(self):
-        from fusion360_mcp.tools import get_tool_list
+        from autodesk_fusion_mcp.tools import get_tool_list
 
         tools = get_tool_list()
         for tool in tools:
@@ -456,7 +456,7 @@ class TestMCPPrompts:
         # Simulate what the get_prompt handler does
         length, width, height = "10", "5", "3"
         text = (
-            f"Create a parametric box in Fusion 360:\n"
+            f"Create a parametric box in Fusion:\n"
             f"1. create_sketch on xy plane\n"
             f"2. draw_rectangle width={width} height={length}\n"
             f"3. extrude height={height}\n"
@@ -490,26 +490,29 @@ class TestResourceTemplates:
         assert hasattr(types, "ResourceTemplate")
 
     def test_body_template_read(self):
-        """Reading fusion360://body/{name} should return object info."""
+        """Reading autodesk-fusion-mcp://body/{name} should return object info."""
         result = _send("mock", "get_object_info", {"name": "TestBody"})
         assert result["name"] == "TestBody"
         assert "faces" in result
 
     def test_component_template_read(self):
-        """Reading fusion360://component/{name} delegates to get_object_info."""
+        """Reading autodesk-fusion-mcp://component/{name} delegates to
+        get_object_info."""
         result = _send("mock", "get_object_info", {"name": "Bracket"})
         assert result["name"] == "Bracket"
 
     def test_body_uri_regex_match(self):
         """The body URI regex should extract the name."""
-        m = re.match(r"^fusion360://body/(.+)$", "fusion360://body/Box1")
+        m = re.match(
+            r"^autodesk-fusion-mcp://body/(.+)$", "autodesk-fusion-mcp://body/Box1"
+        )
         assert m is not None
         assert m.group(1) == "Box1"
 
     def test_component_uri_regex_match(self):
         m = re.match(
-            r"^fusion360://component/(.+)$",
-            "fusion360://component/Arm",
+            r"^autodesk-fusion-mcp://component/(.+)$",
+            "autodesk-fusion-mcp://component/Arm",
         )
         assert m is not None
         assert m.group(1) == "Arm"
@@ -539,8 +542,8 @@ class TestStructuredErrors:
     def test_a_structured_error_renders_the_traceback(self):
         import mcp.types as mcp_types
 
-        from fusion360_mcp.connection import FusionError
-        from fusion360_mcp.server import _fusion_error_result
+        from autodesk_fusion_mcp.connection import FusionError
+        from autodesk_fusion_mcp.server import _fusion_error_result
 
         result = _fusion_error_result(
             "fillet",
@@ -576,10 +579,10 @@ class TestResourceTemplateReads:
     """Verify resource template URI matching and data flow."""
 
     def test_body_uri_extracts_name_and_returns_data(self):
-        """fusion360://body/{name} should call get_object_info."""
+        """autodesk-fusion-mcp://body/{name} should call get_object_info."""
         # Simulate what read_resource does
-        uri = "fusion360://body/MyBox"
-        m = re.match(r"^fusion360://body/(.+)$", uri)
+        uri = "autodesk-fusion-mcp://body/MyBox"
+        m = re.match(r"^autodesk-fusion-mcp://body/(.+)$", uri)
         assert m is not None
         name = m.group(1)
         result = _send("mock", "get_object_info", {"name": name})
@@ -587,39 +590,39 @@ class TestResourceTemplateReads:
         assert "faces" in result
 
     def test_component_uri_extracts_name(self):
-        uri = "fusion360://component/Bracket_v2"
-        m = re.match(r"^fusion360://component/(.+)$", uri)
+        uri = "autodesk-fusion-mcp://component/Bracket_v2"
+        m = re.match(r"^autodesk-fusion-mcp://component/(.+)$", uri)
         assert m is not None
         name = m.group(1)
         result = _send("mock", "get_object_info", {"name": name})
         assert result["name"] == "Bracket_v2"
 
     def test_body_uri_with_spaces(self):
-        uri = "fusion360://body/My%20Body"
-        m = re.match(r"^fusion360://body/(.+)$", uri)
+        uri = "autodesk-fusion-mcp://body/My%20Body"
+        m = re.match(r"^autodesk-fusion-mcp://body/(.+)$", uri)
         assert m is not None
         assert m.group(1) == "My%20Body"
 
     def test_static_uri_does_not_match_templates(self):
         """Static URIs should not match template patterns."""
         for static in [
-            "fusion360://status",
-            "fusion360://design",
-            "fusion360://parameters",
+            "autodesk-fusion-mcp://status",
+            "autodesk-fusion-mcp://design",
+            "autodesk-fusion-mcp://parameters",
         ]:
-            assert re.match(r"^fusion360://body/(.+)$", static) is None
+            assert re.match(r"^autodesk-fusion-mcp://body/(.+)$", static) is None
             assert (
                 re.match(
-                    r"^fusion360://component/(.+)$",
+                    r"^autodesk-fusion-mcp://component/(.+)$",
                     static,
                 )
                 is None
             )
 
     def test_unknown_uri_does_not_match(self):
-        uri = "fusion360://unknown/thing"
-        body = re.match(r"^fusion360://body/(.+)$", uri)
-        comp = re.match(r"^fusion360://component/(.+)$", uri)
+        uri = "autodesk-fusion-mcp://unknown/thing"
+        body = re.match(r"^autodesk-fusion-mcp://body/(.+)$", uri)
+        comp = re.match(r"^autodesk-fusion-mcp://component/(.+)$", uri)
         assert body is None
         assert comp is None
 
@@ -634,7 +637,7 @@ class TestPromptGeneration:
         width = args.get("width", "5")
         height = args.get("height", "3")
         text = (
-            f"Create a parametric box in Fusion 360:\n"
+            f"Create a parametric box in Fusion:\n"
             f"1. create_sketch on xy plane\n"
             f"2. draw_rectangle width={width} height={length}\n"
             f"3. extrude height={height}\n"
@@ -647,7 +650,7 @@ class TestPromptGeneration:
     def test_create_box_custom_args(self):
         args = {"length": "20", "width": "15", "height": "8"}
         text = (
-            f"Create a parametric box in Fusion 360:\n"
+            f"Create a parametric box in Fusion:\n"
             f"1. create_sketch on xy plane\n"
             f"2. draw_rectangle width={args['width']}"
             f" height={args['length']}\n"
@@ -726,8 +729,8 @@ class TestMockDispatchCompleteness:
     """
 
     def test_no_extra_handlers(self):
-        from fusion360_mcp.mock import _DISPATCH
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.mock import _DISPATCH
+        from autodesk_fusion_mcp.tools import TOOLS
 
         tool_names = {t["name"] for t in TOOLS}
         dispatch_names = set(_DISPATCH.keys())
@@ -735,8 +738,8 @@ class TestMockDispatchCompleteness:
         assert not extra, f"Handlers without tools: {extra}"
 
     def test_dispatch_count_matches_tool_count(self):
-        from fusion360_mcp.mock import _DISPATCH
-        from fusion360_mcp.tools import TOOLS
+        from autodesk_fusion_mcp.mock import _DISPATCH
+        from autodesk_fusion_mcp.tools import TOOLS
 
         assert len(_DISPATCH) == len(TOOLS)
 
@@ -749,7 +752,7 @@ class TestAnnotationConsistency:
     )
     def test_every_annotated_name_is_a_real_tool(self, annotation):
         """A typo in one of the three sets would otherwise annotate nothing."""
-        from fusion360_mcp import tools
+        from autodesk_fusion_mcp import tools
 
         named = set(getattr(tools, annotation))
         tool_names = {t["name"] for t in tools.TOOLS}
@@ -765,7 +768,7 @@ class TestAnnotationConsistency:
 
     def test_destructive_not_read_only(self):
         """No tool should be both destructive and read-only."""
-        from fusion360_mcp.tools import _DESTRUCTIVE, _READ_ONLY
+        from autodesk_fusion_mcp.tools import _DESTRUCTIVE, _READ_ONLY
 
         overlap = _DESTRUCTIVE & _READ_ONLY
         assert not overlap, f"Tools marked both destructive and read-only: {overlap}"

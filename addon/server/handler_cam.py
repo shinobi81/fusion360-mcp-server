@@ -117,7 +117,7 @@ class CamCommands(_Contract):
             raise _hints.Refusal(
                 "WORKSPACE_UNAVAILABLE",
                 "No CAM workspace found. Open the Manufacturing workspace "
-                "in Fusion 360 at least once to initialise it.",
+                "in Fusion at least once to initialise it.",
                 hints=("Open the Manufacturing workspace once, then retry.",),
             )
         return cam_product

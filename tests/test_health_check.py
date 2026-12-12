@@ -15,7 +15,7 @@ import pathlib
 
 import pytest
 
-from fusion360_mcp.connection import FusionError
+from autodesk_fusion_mcp.connection import FusionError
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -76,7 +76,7 @@ def connection_factory(monkeypatch):
         calls: list[dict] = []
         monkeypatch.setattr(
             CHECK,
-            "Fusion360Connection",
+            "FusionConnection",
             lambda **kwargs: FakeConnection(record=calls, **options, **kwargs),
         )
         return calls
@@ -160,7 +160,7 @@ def test_watch_mode_reports_the_first_failure_not_the_last(monkeypatch):
                 raise reply
             return reply
 
-    monkeypatch.setattr(CHECK, "Fusion360Connection", lambda **_: _Flaky())
+    monkeypatch.setattr(CHECK, "FusionConnection", lambda **_: _Flaky())
 
     assert CHECK.main(["--interval", "0", "-n", "2"]) == 1
 
@@ -174,7 +174,7 @@ def test_the_timeout_flag_reaches_the_client(monkeypatch):
             seen.append(timeout)
             return GOOD
 
-    monkeypatch.setattr(CHECK, "Fusion360Connection", lambda **_: _Recording())
+    monkeypatch.setattr(CHECK, "FusionConnection", lambda **_: _Recording())
 
     assert CHECK.main(["--timeout", "3"]) == 0
     assert seen == [3.0], seen
@@ -224,7 +224,7 @@ def test_the_socket_is_released_after_the_poll(monkeypatch):
         made.append(connection)
         return connection
 
-    monkeypatch.setattr(CHECK, "Fusion360Connection", factory)
+    monkeypatch.setattr(CHECK, "FusionConnection", factory)
 
     assert CHECK.main([]) == 0
     assert made and all(c.disconnected for c in made)

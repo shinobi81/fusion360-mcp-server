@@ -1,7 +1,7 @@
 """Copy the add-in out of the installed package into Fusion's AddIns folder.
 
 The add-in is data for Fusion, not a supported import path: Fusion runs
-`Fusion360MCP.py` on its own interpreter, so this module copies files into place
+`AutodeskFusionMCP.py` on its own interpreter, so this module copies files into place
 rather than importing them.  What travels is a whitelist — `.py` at any depth, and
 `*.manifest` only at the add-on's root — which is why a `.env`, a `.vscode/` or a
 `__pycache__/` living inside `addon/` cannot reach Fusion.
@@ -12,7 +12,7 @@ not shipped and cannot be imported from here, so the predicate is spelled twice;
 `test_the_copy_rule_matches_the_release_check` fails if the two ever disagree.
 
 Where it lands is Fusion's per-user `AddIns` folder, read from `APPDATA` on Windows and
-`HOME` on macOS.  Nothing there is guessed and nothing above `Autodesk Fusion 360` is
+`HOME` on macOS.  Nothing there is guessed and nothing above `Autodesk Fusion` is
 created: a missing install is refused, not invented.
 """
 
@@ -32,8 +32,15 @@ WHITELIST: tuple[str, ...] = (".py", ".manifest")
 # own interpreter and can only be loaded from here, so the two spellings are the whole
 # reason this module knows a platform at all.  `scripts/install-addon.sh` resolves the
 # same two folders for the development path.
-ADD_INS_TAIL = "Autodesk/Autodesk Fusion 360/API/AddIns"
-DARWIN_TAIL = "Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns"
+#: Autodesk's own directory is still spelled with the number Autodesk dropped from the
+#: product's name - measured on 2707.1.23, where ``%APPDATA%`` holds
+#: ``Autodesk/Autodesk Fusion 360``.  It is Autodesk's name for their folder, not this
+#: project's name for itself, and installing anywhere else is an install Fusion never
+#: looks at.  One constant, so the two tails and their tests cannot disagree.
+FUSION_ROOT_NAME = "Autodesk Fusion 360"
+
+ADD_INS_TAIL = f"Autodesk/{FUSION_ROOT_NAME}/API/AddIns"
+DARWIN_TAIL = f"Library/Application Support/Autodesk/{FUSION_ROOT_NAME}/API/AddIns"
 
 
 class InstallRefused(Exception):
@@ -168,7 +175,7 @@ def add_ins_dir(
     """Fusion's ``AddIns`` directory, created when Fusion's own folder is there.
 
     ``mkdir(parents=True)`` makes ``API`` as well as ``AddIns``, and nothing above
-    ``Autodesk Fusion 360``: that folder is Fusion's own rather than this install's, so
+    ``FUSION_ROOT_NAME``: that folder is Autodesk's rather than this install's, so
     its absence means Fusion is not installed here — and a directory tree invented
     under it would be an install nobody can find.
 
@@ -187,12 +194,12 @@ def add_ins_dir(
         path = _required_dir(env, "HOME") / DARWIN_TAIL
     else:
         raise InstallRefused(
-            f"Fusion 360 runs on Windows and macOS only; this system is {system!r}"
+            f"Fusion runs on Windows and macOS only; this system is {system!r}"
         )
     fusion_root = path.parents[1]
     if not fusion_root.is_dir():
         raise InstallRefused(
-            f"{_one_line(fusion_root)} does not exist: that folder is Fusion 360's "
+            f"{_one_line(fusion_root)} does not exist: that folder is Fusion's "
             f"own, so Fusion is not installed here, and an AddIns folder invented "
             f"beneath it would be an install Fusion never looks at"
         )
@@ -324,7 +331,7 @@ def install_addon(addin_dir: Path | None = None, source: Path | None = None) -> 
         print(f"  Version: {_one_line(version)}")
         print()
         print("Next steps:")
-        print("  1. Open Fusion 360")
+        print("  1. Open Fusion")
         print("  2. Press Shift+S to open Scripts and Add-Ins")
         print(f"  3. Find '{_one_line(manifest.stem)}' in the Add-Ins tab")
         print("  4. Click 'Run' to start the add-in")

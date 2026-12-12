@@ -1,10 +1,10 @@
 {
-  "autodeskProduct": "Fusion360",
+  "autodeskProduct": "Fusion",
   "type": "addin",
-  "id": "6b98393d-7998-4d19-a8e5-c8b5e3d7f4a2",
+  "id": "76196c3d-7465-4e7f-964c-3535c78246f1",
   "author": "Faust Machines",
   "description": {
-    "": "Fusion360 MCP Server"
+    "": "Autodesk Fusion MCP Server"
   },
   "version": "0.15.0",
   "runOnStartup": false,

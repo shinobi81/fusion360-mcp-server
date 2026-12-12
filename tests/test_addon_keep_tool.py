@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from fusion360_mcp.mock import mock_command
+from autodesk_fusion_mcp.mock import mock_command
 from tests.fakes.bodies import FakeBody
 from tests.fakes.design import FakeDesign
 

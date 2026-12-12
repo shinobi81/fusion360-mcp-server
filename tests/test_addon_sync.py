@@ -1,7 +1,8 @@
 """Drift guards: assert addon-side and package-side tables stay in agreement.
 
 The add-in's hint table, validation rules and mutation set are imported by the package,
-not copied (``src/fusion360_mcp/_canonical.py``), so what is left to guard here is the
+not copied (``src/autodesk_fusion_mcp/_canonical.py``), so what is left to guard here is
+the
 pair still written in two places:
 
 * ``HandlerBase._COMMAND_NAMES``  ↔  ``tools.py``'s tool names
@@ -102,8 +103,8 @@ def test_the_mutation_list_has_one_source():
     assert is that both import sites reach it.  The content is pinned by
     ``test_the_mutation_set_is_exactly_these_commands``.
     """
-    from fusion360_mcp import _mutation_commands, mock
-    from fusion360_mcp.connection import _MUTATION_COMMANDS
+    from autodesk_fusion_mcp import _mutation_commands, mock
+    from autodesk_fusion_mcp.connection import _MUTATION_COMMANDS
 
     assert mock._MUTATION_MOCKS is _mutation_commands.MUTATION_COMMANDS
     assert _MUTATION_COMMANDS is mock._MUTATION_MOCKS
@@ -190,7 +191,7 @@ def test_the_advertised_view_presets_are_the_ones_the_handler_handles():
     diagonals were handled and unadvertised, so a caller that asked for ``iso_ne`` was
     refused by the schema and understood by the handler.
     """
-    from fusion360_mcp import tools
+    from autodesk_fusion_mcp import tools
 
     advertised = tools.get_tool_by_name("render_view")
     assert advertised is not None
@@ -206,7 +207,7 @@ def test_export_view_sheet_offers_the_presets_without_current():
     "current" is not a view to render — the schema refuses it — so adopting the
     wider tuple here would advertise a refusal.
     """
-    from fusion360_mcp import tools
+    from autodesk_fusion_mcp import tools
 
     tool = tools.get_tool_by_name("export_view_sheet")
     assert tool is not None
@@ -223,7 +224,7 @@ def test_tools_match_addon_dispatch():
     ``SERVER_LOCAL_TOOLS`` are the documented exception: the server answers them
     itself, before the wire, so no handler exists to declare them.
     """
-    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
+    from autodesk_fusion_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
 
     tool_names = {t["name"] for t in TOOLS}
     dispatch = _extract_class_attr_set(HANDLER_BASE, "HandlerBase", "_COMMAND_NAMES")
@@ -238,8 +239,8 @@ def test_tools_match_addon_dispatch():
 
 def test_the_server_local_tools_are_ones_the_add_in_must_not_carry():
     """Every exempted name is answered by the MCP server itself, before the wire."""
-    from fusion360_mcp import server
-    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS
+    from autodesk_fusion_mcp import server
+    from autodesk_fusion_mcp.tools import SERVER_LOCAL_TOOLS
 
     assert sorted(SERVER_LOCAL_TOOLS) == ["report_issue"]
     source = Path(server.__file__).read_text(encoding="utf-8")
@@ -272,7 +273,7 @@ def test_every_handler_declares_exactly_its_schema_properties(handler_module):
     ``NONE_DEFAULT_REQUIRED`` names: a new one fails this test until it is added
     there with the reason it is safe.
     """
-    from fusion360_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
+    from autodesk_fusion_mcp.tools import SERVER_LOCAL_TOOLS, TOOLS
 
     mismatched = {}
     for tool in TOOLS:

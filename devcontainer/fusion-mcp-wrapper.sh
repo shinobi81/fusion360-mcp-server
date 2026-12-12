@@ -1,7 +1,7 @@
 #!/bin/bash
-# Wrapper for running fusion360-mcp-server from inside a Docker devcontainer.
+# Wrapper for running autodesk-fusion-mcp from inside a Docker devcontainer.
 #
-# The fusion360-mcp-server Python process connects to localhost:9876 to reach
+# The autodesk-fusion-mcp Python process connects to localhost:9876 to reach
 # the Fusion add-in. From inside a Docker container, "localhost" is the
 # container itself — not the host running Fusion. This wrapper starts a Python
 # TCP relay that forwards localhost:9876 → host.docker.internal:9876, then
@@ -58,4 +58,4 @@ if [ -z "$UVX" ]; then
     exit 1
 fi
 
-exec "$UVX" fusion360-mcp-server --mode socket
+exec "$UVX" autodesk-fusion-mcp --mode socket

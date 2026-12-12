@@ -92,7 +92,7 @@ _DESIGN_PATTERNS = (
 # says "under home" without saying whose. A UNC root is absolute too, and the server and
 # the share above the file name are network identity, so it is reduced the same way.
 # A directory with a space in it is the normal case on Windows (`My Client`,
-# `Autodesk Fusion 360`), so the directories above the file name may cross a space: a
+# `Autodesk Fusion`), so the directories above the file name may cross a space: a
 # pattern that stopped at the first one would leave the rest of the directory behind,
 # which is the leak it exists to close. What such a chain may *not* cross is a `:`, a
 # `/`, or a second path — measured on 2706.1.17, a middle that could cross anything ran
@@ -132,7 +132,7 @@ def record(
     """
     # A journal entry is never worth failing a tool call over. This runs on the hot path
     # of every routed call, outside any `try`: a raise here would reach `call_tool`'s
-    # generic handler and answer "make sure Fusion 360 is running" — plus a dropped
+    # generic handler and answer "make sure Fusion is running" — plus a dropped
     # connection — for a call that had already succeeded. A reply whose `hints` is not
     # a list is such a raise (`list(7)`), and so is anything else unforeseen below.
     try:
@@ -256,7 +256,7 @@ _FAILED_HERE = "   ← failed here"
 _CLAUSE_LIMIT = 72
 _SUMMARY_LIMIT = 80
 _TRACEBACK_LIMIT = 4000
-_MARKER = "<!-- filed from fusion360-mcp-server, with the user's approval -->"
+_MARKER = "<!-- filed from autodesk-fusion-mcp, with the user's approval -->"
 _NO_STEPS = "(no tool calls recorded in this session)"
 _NO_FAILURE_ENVELOPE = (
     "No failure was recorded: this report describes something the envelope "
@@ -284,7 +284,7 @@ PREFILLED_FIELDS: frozenset[str] = TEMPLATE_FIELDS - {"log"}
 def _package_version() -> str:
     """The installed server's version, read rather than typed."""
     try:
-        return importlib.metadata.version("fusion360-mcp-server")
+        return importlib.metadata.version("autodesk-fusion-mcp")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
 
@@ -560,7 +560,7 @@ def template_url(
 
 # Where a report goes unless `FUSION_MCP_ISSUE_REPO` names somewhere else: the
 # repository this server was published from. A fork reports to itself by setting it.
-DEFAULT_REPO: str = "shinobi81/fusion360-mcp-server"
+DEFAULT_REPO: str = "shinobi81/autodesk-fusion-mcp"
 REPO_ENV: str = "FUSION_MCP_ISSUE_REPO"
 # Both attempts are bounded here, and this is the only bound the filing path has: one
 # ``gh`` filing is up to two stages — ``gh auth status``, then ``gh issue create`` —

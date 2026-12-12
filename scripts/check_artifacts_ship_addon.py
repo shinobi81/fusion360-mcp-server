@@ -43,9 +43,9 @@ NESTED_WHITELIST: tuple[str, ...] = (".py",)
 
 ADD_ON_DIR = "addon"
 
-# Where the add-in lands inside the wheel: `fusion360_mcp.addon` is mapped to `addon/`
-# as a package, so its files are stored under this prefix rather than at the root.
-PACKAGE_PREFIX = "fusion360_mcp/addon/"
+# Where the add-in lands inside the wheel: `autodesk_fusion_mcp.addon` is mapped to
+# `addon/` as a package, so its files are stored under this prefix, not at the root.
+PACKAGE_PREFIX = "autodesk_fusion_mcp/addon/"
 
 _WHEEL_SUFFIX = ".whl"
 _SDIST_SUFFIX = ".tar.gz"

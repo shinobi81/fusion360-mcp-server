@@ -38,7 +38,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
-ADD_IN_MANIFEST = REPO_ROOT / "addon" / "Fusion360MCP.manifest"
+ADD_IN_MANIFEST = REPO_ROOT / "addon" / "AutodeskFusionMCP.manifest"
 """The add-in's manifest. Its filename is the add-in's name - see ``ADD_IN_NAME``."""
 
 ADD_IN_NAME = ADD_IN_MANIFEST.stem
@@ -314,7 +314,7 @@ def _add_in_manifest() -> dict:
     """
     manifest = ADD_IN_MANIFEST
     assert manifest.exists(), (
-        "addon/Fusion360MCP.manifest is gone; these guards would pass vacuously"
+        "addon/AutodeskFusionMCP.manifest is gone; these guards would pass vacuously"
     )
     return json.loads(manifest.read_text(encoding="utf-8"))
 
@@ -329,13 +329,15 @@ def test_the_add_in_manifest_declares_the_version_being_released():
     """
     facts = _add_in_manifest()
     assert "version" in facts, (
-        "addon/Fusion360MCP.manifest states no version; this guard would pass vacuously"
+        "addon/AutodeskFusionMCP.manifest states no version; "
+        "this guard would pass vacuously"
     )
     declared = facts["version"]
     packaged = _pyproject()["project"]["version"]
 
     assert declared == packaged, (
-        f"addon/Fusion360MCP.manifest declares {declared}, pyproject.toml {packaged}; "
+        f"addon/AutodeskFusionMCP.manifest declares {declared}, "
+        f"pyproject.toml {packaged}; "
         "bump both in the release PR (CONTRIBUTING.md, Releasing)"
     )
 
@@ -363,7 +365,7 @@ def _tracked_markdown(*, exclude: tuple[str, ...] = ()) -> list[str]:
 
 
 INSTALL_PIN = re.compile(
-    r"git\+https://github\.com/shinobi81/fusion360-mcp-server@v(?P<version>[0-9][\w.+-]*)"
+    r"git\+https://github\.com/shinobi81/autodesk-fusion-mcp@v(?P<version>[0-9][\w.+-]*)"
 )
 """A pinned install command: ``git+https://…@vX.Y.Z``.
 
@@ -430,8 +432,8 @@ def _install_snippet(version: str) -> str:
     """The install command the README's snippets are built from."""
     return (
         "uvx --from "
-        f"'git+https://github.com/shinobi81/fusion360-mcp-server@v{version}' "
-        "fusion360-mcp-server --mode socket"
+        f"'git+https://github.com/shinobi81/autodesk-fusion-mcp@v{version}' "
+        "autodesk-fusion-mcp --mode socket"
     )
 
 
@@ -498,11 +500,11 @@ def test_the_quick_start_installs_the_add_in_from_the_release():
     )
 
 
-ADD_IN_INSTALL_ID = "6b98393d-7998-4d19-a8e5-c8b5e3d7f4a2"
+ADD_IN_INSTALL_ID = "76196c3d-7465-4e7f-964c-3535c78246f1"
 """The ``id`` the manifest declares, pinned so that changing it is a deliberate act.
 
 Nothing in this repository reads the value, and Fusion's own persisted registration
-record (``%APPDATA%/Autodesk/Autodesk Fusion 360/<install>/JSLoadedScriptsinfo``)
+record (``%APPDATA%/Autodesk/Autodesk Fusion/<install>/JSLoadedScriptsinfo``)
 keys an installed add-in on its name and the path of its entry module, not on this
 id - so there is no second copy to compare against and no install to check from here.
 The pin buys exactly one thing, and states it: an edit to the constant accompanied by
@@ -524,12 +526,13 @@ def test_the_add_in_manifest_keeps_the_id_it_declares():
     facts = _add_in_manifest()
 
     assert "id" in facts, (
-        "addon/Fusion360MCP.manifest declares no id; this guard would pass vacuously"
+        "addon/AutodeskFusionMCP.manifest declares no id; "
+        "this guard would pass vacuously"
     )
     declared = str(facts["id"]).strip("{} ").lower()
 
     assert declared == ADD_IN_INSTALL_ID, (
-        f"addon/Fusion360MCP.manifest declares the id {facts['id']!r}, not "
+        f"addon/AutodeskFusionMCP.manifest declares the id {facts['id']!r}, not "
         f"{ADD_IN_INSTALL_ID!r}. No install can be checked from here, so this pin "
         "exists to make an id change deliberate: if the change is intended, update "
         "ADD_IN_INSTALL_ID and say why in the change."
@@ -846,9 +849,9 @@ def test_a_targeted_type_check_does_not_satisfy_the_gate():
     """A page naming one file has not named the gate, so the match must end.
 
     Without the trailing-boundary rule this is a substring test, and a document that
-    shows `uv run mypy src/fusion360_mcp/mock.py` would keep the guard quiet.
+    shows `uv run mypy src/autodesk_fusion_mcp/mock.py` would keep the guard quiet.
     """
-    targeted = "uv run mypy src/fusion360_mcp/mock.py\n"
+    targeted = "uv run mypy src/autodesk_fusion_mcp/mock.py\n"
 
     assert _documents_command(f"{TYPE_CHECK_GATE}\n", TYPE_CHECK_GATE)
     assert _documents_command(f"- [ ] `{TYPE_CHECK_GATE}`\n", TYPE_CHECK_GATE)
@@ -1141,7 +1144,7 @@ def test_the_install_script_installs_under_the_name_its_manifest_declares(
     """The installed folder follows the manifest's filename, whatever it is called.
 
     ``RenamedAddIn`` is the case that can fail: the script used to spell the name, so a
-    manifest called anything else still installed as ``Fusion360MCP``.  The first
+    manifest called anything else still installed as ``AutodeskFusionMCP``.  The first
     parameter keeps a failure naming the real add-in instead of a fixture.
 
     Both of the script's install branches are driven, because one of them existed with
@@ -1180,7 +1183,7 @@ def test_the_install_script_installs_under_the_name_its_manifest_declares(
     [
         ((), "found 0"),
         ((".hidden",), "found 0"),
-        (("Fusion360MCP", "Second"), "Second.manifest"),
+        (("AutodeskFusionMCP", "Second"), "Second.manifest"),
     ],
 )
 def test_the_install_script_refuses_when_addon_holds_no_single_manifest(
@@ -1426,7 +1429,7 @@ def test_a_document_naming_the_add_in_uses_its_name():
 
 def test_the_documents_that_install_the_add_in_still_name_it():
     pages = {name: "nothing here\n" for name in ADD_IN_DOCUMENTS}
-    pages["README.md"] = "Shift+S → Add-Ins → Fusion360MCP → Run\n"
+    pages["README.md"] = "Shift+S → Add-Ins → AutodeskFusionMCP → Run\n"
 
     missing = _documents_naming_the_add_in(pages)
 
@@ -1470,10 +1473,17 @@ def test_every_document_naming_the_add_in_uses_its_name():
 
 
 def test_a_path_naming_the_manifest_file_still_calls_the_add_in_by_name():
-    """`AddIns/Fusion360MCP.manifest` names the add-in, not a differently-named one."""
-    text = "copy it to AddIns/Fusion360MCP.manifest, beside AddIns/Fusion360MCP.py\n"
+    """`AddIns/AutodeskFusionMCP.manifest` names the add-in, not a differently-named
+    one."""
+    text = (
+        "copy it to AddIns/AutodeskFusionMCP.manifest, "
+        "beside AddIns/AutodeskFusionMCP.py\n"
+    )
 
-    assert _add_in_name_claims(text) == [(1, "Fusion360MCP"), (1, "Fusion360MCP")]
+    assert _add_in_name_claims(text) == [
+        (1, "AutodeskFusionMCP"),
+        (1, "AutodeskFusionMCP"),
+    ]
 
 
 def test_the_dialog_entry_is_read_through_ascii_arrows_too():
@@ -1498,11 +1508,11 @@ def test_the_build_maps_the_add_on_into_the_package():
     """
     tool = _pyproject()["tool"]["setuptools"]
 
-    assert tool["package-dir"]["fusion360_mcp.addon"] == "addon"
-    assert tool["package-dir"]["fusion360_mcp.addon.server"] == "addon/server"
-    assert "fusion360_mcp.addon" in tool["packages"]
-    assert "fusion360_mcp.addon.server" in tool["packages"]
-    assert tool["package-data"]["fusion360_mcp.addon"] == ["*.manifest"]
+    assert tool["package-dir"]["autodesk_fusion_mcp.addon"] == "addon"
+    assert tool["package-dir"]["autodesk_fusion_mcp.addon.server"] == "addon/server"
+    assert "autodesk_fusion_mcp.addon" in tool["packages"]
+    assert "autodesk_fusion_mcp.addon.server" in tool["packages"]
+    assert tool["package-data"]["autodesk_fusion_mcp.addon"] == ["*.manifest"]
 
 
 def test_every_package_under_src_is_listed_explicitly():
@@ -1529,17 +1539,18 @@ def _add_on_packages() -> set[str]:
     """
     root = REPO_ROOT / "addon"
     return {
-        "fusion360_mcp.addon." + ".".join(init.parent.relative_to(root).parts)
+        "autodesk_fusion_mcp.addon." + ".".join(init.parent.relative_to(root).parts)
         for init in root.rglob("__init__.py")
         if init.parent != root
     }
 
 
 def test_the_add_on_subpackages_are_the_ones_on_disk():
-    """`fusion360_mcp.addon` has no `__init__.py`; every directory that has one is a
+    """`autodesk_fusion_mcp.addon` has no `__init__.py`; every directory that has one
+    is a
     package, and a package the build never sees ships in no artifact."""
     listed = set(_pyproject()["tool"]["setuptools"]["packages"])
-    mapped = {name for name in listed if name.startswith("fusion360_mcp.addon.")}
+    mapped = {name for name in listed if name.startswith("autodesk_fusion_mcp.addon.")}
 
     assert mapped == _add_on_packages(), (
         "the packages under addon/ are the ones holding an __init__.py, and each must "
@@ -1885,7 +1896,7 @@ def test_the_catalogue_lists_exactly_the_tools(path, spec):
     stops a row naming something that is not a tool, which is how a rename leaves a
     ghost that still reads as documentation.
     """
-    from fusion360_mcp.tools import TOOLS
+    from autodesk_fusion_mcp.tools import TOOLS
 
     column, header = spec
     text = (REPO_ROOT / path).read_text(encoding="utf-8")
@@ -1969,7 +1980,7 @@ def test_the_prose_tool_count_matches_the_registry():
     interpolation fails the next tool; the "no other number" pass below catches a stale
     count in a sentence nobody thought to list, which a listed-strings guard missed.
     """
-    from fusion360_mcp.tools import TOOLS
+    from autodesk_fusion_mcp.tools import TOOLS
 
     count = len(TOOLS)
     surfaces = {
@@ -1981,7 +1992,7 @@ def test_the_prose_tool_count_matches_the_registry():
         "docs/TOOLS.md": (f"All {count} tools this server exposes",),
         "llms.txt": (f"all {count} tools",),
         ".github/ISSUE_TEMPLATE/config.yml": (f"the {count} tools",),
-        "src/fusion360_mcp/tools.py": (
+        "src/autodesk_fusion_mcp/tools.py": (
             f"all {count} of them share",
             f"rather than {count} schema edits",
         ),
@@ -2013,11 +2024,20 @@ def test_the_prose_group_count_matches_the_index():
     assert f"{len(rows)} groups" in readme, (len(rows), rows[:2])
 
 
-OLD_NAME = re.compile(r"fusion360", re.IGNORECASE)
-"""The identifiers this project carried: `fusion360_mcp`, `Fusion360MCP`, the slug."""
+# Assembled so this guard does not have to exempt its own file.
+OLD_NAME = re.compile(r"fusion" + "360", re.IGNORECASE)
+"""The identifiers this project carried: the module, the add-in folder and the slug."""
 
-OLD_NAME_PROSE = re.compile(r"Fusion 360")
+OLD_NAME_PROSE = re.compile("Fusion" + " " + "360")
+
+_AUTODESK_OWNS = (
+    "Autodesk Fusion 360/API",  # their install path, with the API tail
+    "/Autodesk Fusion 360",  # the same path, written without it
+    "FUSION_ROOT_NAME",  # the constant that spells their folder, once
+    "formerly Fusion 360",  # the one historical note
+)
 """The product's former marketing name, which is not always written as an identifier."""
+
 
 def _tracked_text_files() -> list[Path]:
     """Every tracked file that decodes as text, repo-relative paths resolved.
@@ -2067,15 +2087,19 @@ def test_the_old_name_survives_only_where_it_names_someone_else():
                 continue
             if "faust-machines" in line:
                 continue
+            if "keep: former name" in line:
+                # The one place a reader is told what to delete: a migration note
+                # that cannot name the old add-in folder is not a note.
+                continue
             if relative == "CHANGELOG.md":
                 continue
-            if identifier is None and (
-                "Autodesk Fusion 360/API" in line or "formerly Fusion 360" in line
+            if identifier is None and any(
+                marker in line for marker in _AUTODESK_OWNS
             ):
-                # Autodesk's own directory segment and one historical note: neither is
-                # this project's name.  Narrow on purpose - a line that also spells an
-                # old identifier is still a miss, or the install paths would excuse the
-                # add-in folder they contain.
+                # Autodesk's name for their own folder, and one historical note -
+                # neither is this project's name.  Narrow on purpose: a line that also
+                # spells an old identifier is still a miss, or the install paths would
+                # excuse the add-in folder they contain.
                 continue
             offenders.append(f"{relative}:{number}: {line.strip()[:70]}")
 

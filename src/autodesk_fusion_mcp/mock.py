@@ -1,5 +1,5 @@
 """
-Mock responses for every Fusion 360 MCP command.
+Mock responses for every Fusion MCP command.
 
 Used when the server is started with ``--mode mock`` so the full
 tool→response pipeline can be tested without a running Fusion instance.

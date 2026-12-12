@@ -33,7 +33,7 @@ if str(ROOT) not in sys.path:
 
 from addon.server import hints as addon_hints  # noqa: E402
 from addon.server import socket_server  # noqa: E402
-from addon.server.socket_server import Fusion360MCPServer  # noqa: E402
+from addon.server.socket_server import AutodeskFusionMCPServer  # noqa: E402
 from tests.fakes.design import FakeDesign  # noqa: E402
 
 _TIMEOUT = 5.0  # bounds every wait: a handler that never answers must fail the test
@@ -79,7 +79,7 @@ def _exchange(payload: bytes, timeout: float = _TIMEOUT, bridge=None):
     ``submit`` raise.
     """
     bridge = _RecordingBridge() if bridge is None else bridge
-    server = Fusion360MCPServer(bridge)
+    server = AutodeskFusionMCPServer(bridge)
     server._running = True
 
     addin_end, client_end = socket.socketpair()
@@ -171,14 +171,14 @@ class _Peer:
             self._conn.close()
 
 
-def _started(bridge=None) -> Fusion360MCPServer:
+def _started(bridge=None) -> AutodeskFusionMCPServer:
     """A server already serving on an ephemeral port.
 
     Port 0 rather than a fixed one, so nothing else on the machine can hold it.
     ``_bind_socket`` runs in the accept thread, so the wait is for what that
     thread leaves behind rather than for ``start()``, which only starts it.
     """
-    server = Fusion360MCPServer(
+    server = AutodeskFusionMCPServer(
         _RecordingBridge() if bridge is None else bridge, port=0
     )
     assert server.start() is True
@@ -318,7 +318,7 @@ def test_a_line_that_is_not_text_closes_without_answering(caplog):
     ``json.loads`` decodes to the empty string and then refuses as JSON, so it
     reaches the other arm.
     """
-    caplog.set_level(logging.DEBUG, logger="fusion360mcp.socket")
+    caplog.set_level(logging.DEBUG, logger="autodeskfusionmcp.socket")
 
     bridge, _ = _exchange(b"\x80\n")
 
@@ -428,7 +428,7 @@ def test_a_reply_to_a_client_that_is_gone_is_logged_not_raised(caplog):
     client, other_end = socket.socketpair()
     client.close()
 
-    Fusion360MCPServer._send(client, {"status": "success"})
+    AutodeskFusionMCPServer._send(client, {"status": "success"})
 
     other_end.close()
     assert "Failed to send response" in caplog.text
@@ -492,7 +492,7 @@ def test_a_port_that_cannot_be_bound_is_reported_rather_than_raised(caplog):
     interface, so the bind is refused on every platform without needing an
     occupied or privileged port.
     """
-    server = Fusion360MCPServer(_RecordingBridge(), host="192.0.2.1", port=0)
+    server = AutodeskFusionMCPServer(_RecordingBridge(), host="192.0.2.1", port=0)
 
     assert server._bind_socket() is False
     assert server._socket is None
@@ -501,7 +501,7 @@ def test_a_port_that_cannot_be_bound_is_reported_rather_than_raised(caplog):
 
 def test_the_accept_loop_returns_when_nothing_is_bound():
     """No socket means nothing to accept: rebind in the outer loop, not spin here."""
-    server = Fusion360MCPServer(_RecordingBridge())
+    server = AutodeskFusionMCPServer(_RecordingBridge())
     server._running = True
 
     server._accept_loop()
@@ -515,7 +515,7 @@ def test_a_quiet_accept_loop_waits_out_its_timeouts_then_fails_loudly():
     Bubbling is the contract the outer loop restarts on: swallowing the ``OSError``
     would leave a running server that accepts nothing.
     """
-    server = Fusion360MCPServer(_RecordingBridge())
+    server = AutodeskFusionMCPServer(_RecordingBridge())
     server._running = True
     listener = _ScriptedListener(
         socket.timeout(), socket.timeout(), OSError("listener died")
@@ -530,7 +530,7 @@ def test_a_quiet_accept_loop_waits_out_its_timeouts_then_fails_loudly():
 
 def test_an_accept_error_after_stop_ends_the_loop_quietly():
     """Once ``_running`` is false the error is the stop, not a fault to restart."""
-    server = Fusion360MCPServer(_RecordingBridge())
+    server = AutodeskFusionMCPServer(_RecordingBridge())
     server._running = True
     listener = _ScriptedListener(
         lambda: setattr(server, "_running", False), OSError("stopped")
@@ -547,7 +547,7 @@ def test_a_listener_that_cannot_bind_gives_up_after_the_restart_cap(
 ):
     """Ten retries, then stop trying: a loop that never binds would retry forever."""
     monkeypatch.setattr(socket_server, "_RESTART_DELAY", 0.0)
-    server = Fusion360MCPServer(_RecordingBridge())
+    server = AutodeskFusionMCPServer(_RecordingBridge())
     server._running = True
     attempts = []
 
@@ -570,7 +570,7 @@ def test_a_crashed_accept_loop_is_rebound_rather_than_left_dead(monkeypatch, cap
     stop when the server has been told to - not the timing of a real socket loss.
     """
     monkeypatch.setattr(socket_server, "_RESTART_DELAY", 0.0)
-    server = Fusion360MCPServer(_RecordingBridge())
+    server = AutodeskFusionMCPServer(_RecordingBridge())
     server._running = True
     lives = []
 

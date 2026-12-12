@@ -22,7 +22,8 @@ import pytest
 
 # Imported from the add-in's own module rather than the package's name for it: this is
 # the file the add-in executes.  The package's ``_mutation_commands`` adopts the objects
-# of the copy it loads under ``fusion360_mcp._addon_server``, so this import is a second
+# of the copy it loads under ``autodesk_fusion_mcp._addon_server``, so this import is a
+# second
 # module object from the same file - not a second copy of the source.
 from addon.server.mutation_commands import (
     MUTATION_COMMANDS,
