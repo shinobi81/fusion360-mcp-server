@@ -7,6 +7,46 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Versions before 0.3.0 use the shared date 2026-11-01, the day this project was tagged
 and published; they are the fork history.
 
+## [0.15.0] - 2026-12-12
+
+`face_indices` aims nine of the ten advertised CAM strategies, and `bore` says why it
+cannot be aimed.
+
+### Added
+
+- **`slot`, `trace` and `engrave` take `face_indices`.** Six of the ten strategies could
+  be aimed; the other four were refused from the parameters alone, so which parameter
+  each would expose was unmeasured and `docs/TOOLS.md` said so. Measured on 2707.1.23 by
+  creating one operation per strategy and reading every parameter whose value exposes a
+  selection-shaped member: `slot` exposes `pockets`, `trace` `curves` and `engrave`
+  `contours`, and none of the three has a `stockContours`, so each has exactly one
+  contour parameter. `slot` and `trace` were then proved end to end — a
+  `FaceContourSelection` written into the named parameter, a Ø6 mm flat end mill
+  attached, `has_toolpath: true` after generating. `engrave` took the same selection and
+  Fusion refused the *tool* for the strategy (`Tool (flat end mill) is not supported for
+  the strategy`); what makes `engrave` accept a tool is unmeasured, and nothing claims a
+  toolpath. All six earlier mappings were re-confirmed unchanged on the newer build.
+- **The `bore` refusal carries its reason.** `bore` is the one advertised strategy with
+  no selection this tool can write to: of its 385 parameters the only contour value is
+  `containmentBoundary`, and a face selection written there answers `No machinable faces
+  found`; the alternative, `circularFaces`, is a `CadObjectParameterValue` whose
+  `BaseVector` reads back a copy, so it is not writable. The refusal now says holes come
+  from the model.
+
+### Fixed
+
+- **`cam_geometry_refusal` raised for a non-string strategy.** Its `isinstance` guard sat
+  behind a membership test that raised `TypeError: unhashable type` first, so a direct
+  caller holding a socket payload got `UNKNOWN` with no hints. It is a judged branch with
+  its own sentence now.
+- **The `bore` refusal dropped "nothing was written".** A `Refusal`'s own hints replace
+  `INVALID_INPUT`'s generic pair, so carrying only the reason lost the promise that pair
+  makes. Both are carried.
+- **The schema's `face_indices` description listed the geometry parameters by hand** and
+  stopped at four values, which `trace`'s `curves` made wrong. It is derived from
+  `CAM_GEOMETRY_PARAMETERS` now, and a test pins that every value the table holds appears
+  in it.
+
 ## [0.14.1] - 2026-12-09
 
 `execute_code` types a failing script as `SCRIPT_ERROR`, and says what Fusion refused when
@@ -1516,6 +1556,7 @@ reporting a result it had only echoed back.
 - First tagged release: the MCP server, the Fusion add-in, 90+ tools, mock mode, and
   the structured error envelope (`ok`, `error_kind`, `hints`, `traceback`).
 
+[0.15.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/shinobi81/fusion360-mcp-server/compare/v0.13.3...v0.13.4
