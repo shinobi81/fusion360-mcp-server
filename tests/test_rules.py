@@ -1137,12 +1137,19 @@ def test_bore_is_refused_with_the_reason_it_cannot_be_aimed():
     assert refused.error_kind == "INVALID_INPUT"
     assert "bore" in str(refused)
     assert "holes from the model" in " ".join(refused.hints or ())
+    assert any("nothing was written" in hint.lower() for hint in refused.hints), (
+        "a Refusal's own hints replace INVALID_INPUT's generic pair, so the reason "
+        "has to carry the promise the generic one made"
+    )
 
     mirrored = mock._cam_create_operation({"setup_name": "Setup1", **params})
 
     assert mirrored["error_kind"] == "INVALID_INPUT"
     assert mirrored["error_message"] == str(refused)
     assert any("holes from the model" in h for h in mirrored["hints"]), mirrored[
+        "hints"
+    ]
+    assert any("nothing was written" in h.lower() for h in mirrored["hints"]), mirrored[
         "hints"
     ]
 
@@ -2132,3 +2139,17 @@ def test_the_add_in_and_mock_agree_on_read_only(code, expected):
     reply = mock.mock_command("execute_code", {"code": code})
 
     assert reply.get("read_only") is expected
+
+
+def test_a_non_string_strategy_is_refused_rather_than_raising():
+    """``rules`` is called directly by tests and by callers holding a socket payload.
+
+    Both wire entry points run ``cam_strategy_refusal`` first, whose ``in`` on a tuple
+    refuses an unhashable strategy - so the guard here has to be judged, not merely
+    present, or a list reaches the dict lookup and raises ``TypeError`` as ``UNKNOWN``.
+    """
+    refused = rules.cam_geometry_refusal({"strategy": ["slot"], "face_indices": [0]})
+
+    assert refused is not None
+    assert refused.error_kind == "INVALID_INPUT"
+    assert "must be a string" in str(refused)

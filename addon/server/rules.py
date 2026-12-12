@@ -141,6 +141,13 @@ CAM_NO_GEOMETRY_REASONS = {
     ),
 }
 
+#: What a refusal built from ``CAM_NO_GEOMETRY_REASONS`` carries beside the reason.
+#: A ``Refusal``'s own hints replace the generic pair ``INVALID_INPUT`` would otherwise
+#: supply, so without this the caller loses the one promise that pair makes.
+CAM_NO_GEOMETRY_NOTE = (
+    "Nothing was written - the operation is refused before it exists."
+)
+
 
 def cam_strategy_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
     """The refusal an unknown CAM strategy earns, or None when it is usable.
@@ -200,15 +207,22 @@ def cam_geometry_refusal(params: Mapping[str, Any]) -> _hints.Refusal | None:
                 f"Face index {index!r} is not a whole number - faces are indexed "
                 "0-based in the body's own order",
             )
-    if strategy not in CAM_GEOMETRY_PARAMETERS:
-        reason = (
-            CAM_NO_GEOMETRY_REASONS.get(strategy) if isinstance(strategy, str) else None
+    if not isinstance(strategy, str):
+        # Judged, not merely guarded: ``strategy not in CAM_GEOMETRY_PARAMETERS`` raises
+        # ``TypeError: unhashable type`` for a list before any dict lookup, so a socket
+        # payload reaching here directly would arrive as ``UNKNOWN`` with no hints.
+        return _hints.Refusal(
+            "INVALID_INPUT",
+            f"strategy must be a string, not {type(strategy).__name__} - "
+            f"use one of: {', '.join(CAM_STRATEGIES)}",
         )
+    if strategy not in CAM_GEOMETRY_PARAMETERS:
+        reason = CAM_NO_GEOMETRY_REASONS.get(strategy)
         return _hints.Refusal(
             "INVALID_INPUT",
             f"Strategy {strategy!r} takes no geometry selection - use face_indices "
             f"with one of: {', '.join(CAM_GEOMETRY_STRATEGIES)}",
-            hints=(reason,) if reason else (),
+            hints=(reason, CAM_NO_GEOMETRY_NOTE) if reason else (),
         )
     if not body_name:
         # The same sentence ``_body_by_name`` would raise, from the parameters alone -

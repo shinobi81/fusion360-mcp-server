@@ -870,7 +870,8 @@ Nine: `contour2d`, `pocket2d`, `adaptive2d`, `adaptive`, `pocket_clearing`, `fac
 `slot`, `trace` and `engrave`, each with the selection parameter `addon/server/rules.py`
 names for it. `bore` is the one advertised strategy that takes no selection this tool can
 write to, and `face_indices` is refused for it before an operation is created — real and
-mock mode answering one sentence that names the nine, plus a hint saying why.
+mock mode answering one sentence that names the nine, with two hints in place of the
+generic pair: why `bore` cannot be aimed, and that nothing was written.
 
 Measured on 2707.1.23, one operation per strategy on a 10×8×2 cm box, reading every
 parameter whose value exposes a selection-shaped member: `slot` exposes `pockets`,
