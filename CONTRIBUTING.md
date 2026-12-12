@@ -177,9 +177,28 @@ and this rule replaces them.
 6. Annotated tag on the merge commit: `git tag -a vX.Y.Z -m "…"`, then
    `git push origin vX.Y.Z`.
 
-   **The push publishes the release.** `release.yml` triggers on `v*`, and its publish
-   step is `gh release create` with the wheel, the sdist, `sbom.cdx.json` and
-   `provenance.sigstore.json` — the four assets a tag is meant to carry. Do not run
+   **The push publishes the release, to GitHub *and* to PyPI.** `release.yml` triggers
+   on `v*`; its `Publish to PyPI` step uploads the wheel and sdist through Trusted
+   Publishing (no token, no secret — the OIDC token from `id-token: write` proves the
+   run is this repository, this workflow and the `pypi` environment), and the step after
+   it is `gh release create` with the wheel, the sdist, `sbom.cdx.json` and
+   `provenance.sigstore.json` — the four assets a tag is meant to carry.
+
+   The PyPI publisher is configured once, in the PyPI UI, before the first tag that
+   carries the step. A *pending* publisher creates the project on first upload:
+
+   | field | value |
+   | --- | --- |
+   | PyPI project name | `autodesk-fusion-mcp` |
+   | owner | `shinobi81` |
+   | repository name | `autodesk-fusion-mcp` |
+   | workflow name | `release.yml` |
+   | environment | `pypi` |
+
+   A mistake in any one of them fails the publish with `invalid-publisher` and uploads
+   nothing, which is the safe direction: the release step never runs, so the tag has no
+   release and no PyPI version, and re-running the workflow after the fix is the whole
+   recovery. Do not run
    `gh release create` yourself: a release that already exists makes that step fail with
    `a release with the same tag name already exists`, and what is left behind is a
    release with **no assets** — the attestation was produced, since
@@ -200,7 +219,12 @@ and this rule replaces them.
    gh release view vX.Y.Z --json assets --jq '.assets[].name'
    ```
 
-   Four names, or `gh run list --workflow release.yml -L 1` green.
+   Four names, or `gh run list --workflow release.yml -L 1` green. Then confirm PyPI
+   serves the release being verified:
+
+   ```bash
+   uvx autodesk-fusion-mcp --version
+   ```
 
 ### Correcting a published entry
 

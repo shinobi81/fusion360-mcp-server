@@ -10,9 +10,11 @@ create sketches and features, assemble components, run CAM setups, measure, expo
 look at the result. 104 tools over the [Model Context Protocol](https://modelcontextprotocol.io),
 with failures returned as structured data instead of exceptions.
 
-> **Beta.** Pre-1.0: tool behaviour can change between tags. Install a tag, not PyPI —
-> the package that used to carry this project's name there is the *upstream* project's
-> 0.1.0, which pins `mcp>=1.0` with no upper bound and breaks under mcp 2.x.
+> **Beta.** Pre-1.0: tool behaviour can change between tags. From 0.16.0 this project
+> publishes to PyPI as `autodesk-fusion-mcp`, so `uvx autodesk-fusion-mcp` installs the
+> newest release; pin a tag as below when a run has to be reproducible. The package that
+> used to carry this project's name there is the *upstream* project's 0.1.0, which pins
+> `mcp>=1.0` with no upper bound and breaks under mcp 2.x.
 >
 > **Upgrading from a release before 0.16.0?** The add-in's folder **and** its id
 > changed with this rename, so Fusion loads the new one as a separate add-in. Delete
