@@ -990,9 +990,7 @@ def test_a_newly_mapped_strategy_writes_the_parameter_the_table_names(
         name=None,
         strategy=strategy,
         parameters=[
-            SimpleNamespace(
-                name="decoyContours", value=_Value("decoyContours")
-            ),
+            SimpleNamespace(name="decoyContours", value=_Value("decoyContours")),
             SimpleNamespace(name=parameter, value=_Value(parameter)),
         ],
     )
